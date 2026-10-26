@@ -55,7 +55,7 @@ class PPOTrainer:
         gamma: float = 0.99,
         gae_lambda: float = 0.95,
         clip_coef: float = 0.2,
-        ent_coef: float = 0.01,
+        ent_coef: float = 0.0,
         vf_coef: float = 0.5,
         max_grad_norm: float = 0.5,
         num_steps: int = 128,
@@ -104,6 +104,7 @@ class PPOTrainer:
     def train_iteration(self) -> Dict[str, float]:
         """Bir rollout toplar ve PPO güncellemesini yapar."""
         episode_returns: List[float] = []
+        episode_lens: List[int] = []
 
         # 1. Rollout Toplama
         for _ in range(self.num_steps):
@@ -123,6 +124,7 @@ class PPOTrainer:
             for info in infos:
                 if "episode" in info:
                     episode_returns.append(info["episode"]["return"])
+                    episode_lens.append(info["episode"]["len"])
 
             # Hafızaya ekle
             self.buffer.add(
@@ -189,6 +191,7 @@ class PPOTrainer:
             "value_loss": total_vf_loss / max(1, n_updates),
             "entropy": total_entropy / max(1, n_updates),
             "mean_episode_return": float(np.mean(episode_returns)) if episode_returns else 0.0,
+            "mean_episode_len": float(np.mean(episode_lens)) if episode_lens else 0.0,
             "episodes_completed": len(episode_returns),
         }
 

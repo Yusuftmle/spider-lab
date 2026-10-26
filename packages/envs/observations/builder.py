@@ -29,6 +29,11 @@ def get_term_vector(term_name: str, ctx: StepContext) -> List[float]:
         if ctx.prev_action is not None:
             return list(ctx.prev_action)
         return [0.0] * ctx.robot_spec.num_dof
+    elif term_name == "gait_phase":
+        # 1.5 Hz periyodik faz saati: sin(2*pi*f*t), cos(2*pi*f*t)
+        freq = 1.5
+        phase = 2.0 * math.pi * freq * ctx.state.time
+        return [math.sin(phase), math.cos(phase)]
     else:
         raise ValueError(f"Unknown observation term: '{term_name}'")
 

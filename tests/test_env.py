@@ -47,10 +47,10 @@ def test_reward_terms():
     robot_yaml = WORKSPACE_ROOT / "robots" / "quadruped_8dof" / "robot.yaml"
     spec = load_robot_spec(robot_yaml)
 
-    # 1. TrackLinVel: mükemmel takip -> tam ödül
+    # 1. TrackLinVel: mükemmel takip -> gaussian (2.0) + linear bonus (2.0 * 0.6 = 1.2) = 3.2
     ctx_perfect = make_dummy_context(spec, lin_vel=(0.6, 0.0, 0), cmd_vel=(0.6, 0.0, 0))
-    r_track = TrackLinVel(weight=2.0)
-    assert abs(r_track(ctx_perfect) - 2.0) < 1e-4
+    r_track = TrackLinVel(weight=2.0, linear_weight=2.0)
+    assert abs(r_track(ctx_perfect) - 3.2) < 1e-4
 
     # Yanlış takip -> düşük ödül
     ctx_bad = make_dummy_context(spec, lin_vel=(0.0, 0.0, 0), cmd_vel=(0.8, 0.0, 0))

@@ -17,7 +17,7 @@ class ActorCritic(nn.Module):
         obs_dim: int,
         action_dim: int,
         hidden_units: int = 64,
-        init_noise_std: float = 0.5,
+        init_noise_std: float = 0.3,
     ) -> None:
         super().__init__()
         self.obs_dim = obs_dim
@@ -28,7 +28,7 @@ class ActorCritic(nn.Module):
         self.actor_fc2 = nn.Linear(hidden_units, action_dim)
         self.actor_act = nn.ELU()
 
-        # Öğrenilebilir log_std
+        # Öğrenilebilir log_std (başlangıç std = 0.3, log_std ~= -1.2)
         self.log_std = nn.Parameter(torch.ones(action_dim) * math.log(init_noise_std))
 
         # 2. Kritik (Değer Ağı)
@@ -50,7 +50,9 @@ class ActorCritic(nn.Module):
         """Aksiyon ortalaması (mean) ve standart sapmasını döner."""
         x = self.actor_act(self.actor_fc1(obs))
         mean = self.actor_fc2(x)
-        std = self.log_std.exp().expand_as(mean)
+        # log_std'yi [-2.5, 0.0] aralığında sınırla (std: 0.082 - 1.0)
+        clamped_log_std = torch.clamp(self.log_std, -2.5, 0.0)
+        std = clamped_log_std.exp().expand_as(mean)
         return mean, std
 
     def forward_critic(self, obs: torch.Tensor) -> torch.Tensor:

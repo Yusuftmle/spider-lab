@@ -12,9 +12,9 @@ from packages.core.types import Command
 class UniformCommandSampler:
     def __init__(
         self,
-        lin_vel_x_range: Tuple[float, float] = (-0.5, 1.0),
-        lin_vel_y_range: Tuple[float, float] = (-0.4, 0.4),
-        ang_vel_yaw_range: Tuple[float, float] = (-1.0, 1.0),
+        lin_vel_x_range: Tuple[float, float] = (0.3, 0.6),
+        lin_vel_y_range: Tuple[float, float] = (0.0, 0.0),
+        ang_vel_yaw_range: Tuple[float, float] = (0.0, 0.0),
         resample_interval_s: float = 6.0,
         dt: float = 0.02,
     ) -> None:

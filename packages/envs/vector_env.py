@@ -42,6 +42,7 @@ class SpiderVectorEnv:
         action_delay_steps: int = 1,
         obs_noise_std: float = 0.005,
         max_episode_steps: int = 1000,
+        termination_penalty: float = 10.0,
     ) -> None:
         self.robot_spec = robot_spec
         self.obs_spec = obs_spec
@@ -53,6 +54,7 @@ class SpiderVectorEnv:
         self.action_delay_steps = action_delay_steps
         self.obs_noise_std = obs_noise_std
         self.max_episode_steps = max_episode_steps
+        self.termination_penalty = termination_penalty
 
         # Boyutlar
         self.action_dim = robot_spec.num_dof
@@ -145,14 +147,16 @@ class SpiderVectorEnv:
             # Ödülleri hesapla
             total_reward = sum(term(ctx) for term in self.reward_terms)
 
-            # Sonlandırma kontrolleri
-            rec.step_count += 1
-            rec.episode_len += 1
-            rec.episode_return += total_reward
-
             terminated = any(term(ctx) for term in self.termination_terms)
             truncated = rec.episode_len >= self.max_episode_steps
             done = terminated or truncated
+
+            if terminated:
+                total_reward -= self.termination_penalty
+
+            rec.step_count += 1
+            rec.episode_len += 1
+            rec.episode_return += total_reward
 
             info: Dict[str, Any] = {"terminated": terminated, "truncated": truncated}
             if done:
