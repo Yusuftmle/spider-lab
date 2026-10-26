@@ -1,0 +1,117 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PolicyArtifact",
+  "description": "Eğitilmiş politika modelinin dışa aktarılan versiyonlu manifest ve ağırlıkları",
+  "type": "object",
+  "required": ["manifest", "weights"],
+  "additionalProperties": false,
+  "properties": {
+    "manifest": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "robot",
+        "robot_hash",
+        "obs_spec",
+        "action_spec",
+        "normalizer",
+        "control",
+        "network",
+        "weights_sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "type": "integer", "minimum": 1 },
+        "robot": { "type": "string" },
+        "robot_hash": {
+          "type": "string",
+          "pattern": "^sha256:[a-fA-F0-9]{64}$"
+        },
+        "obs_spec": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["term", "dim"],
+            "additionalProperties": false,
+            "properties": {
+              "term": { "type": "string" },
+              "dim": { "type": "integer", "minimum": 1 },
+              "scale": { "type": "number" },
+              "clip": { "type": "number" }
+            }
+          }
+        },
+        "action_spec": {
+          "type": "object",
+          "required": ["type", "scale", "clip", "dim"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "type": "string", "enum": ["pd_target_offset", "torque"] },
+            "scale": { "type": "number" },
+            "clip": { "type": "number" },
+            "dim": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "normalizer": {
+          "type": "object",
+          "required": ["mean", "var", "eps"],
+          "additionalProperties": false,
+          "properties": {
+            "mean": {
+              "type": "array",
+              "items": { "type": "number" }
+            },
+            "var": {
+              "type": "array",
+              "items": { "type": "number" }
+            },
+            "eps": { "type": "number", "minimum": 0 }
+          }
+        },
+        "control": {
+          "type": "object",
+          "required": ["physics_dt", "decimation"],
+          "additionalProperties": false,
+          "properties": {
+            "physics_dt": { "type": "number", "exclusiveMinimum": 0 },
+            "decimation": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "network": {
+          "type": "object",
+          "required": ["layers"],
+          "additionalProperties": false,
+          "properties": {
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["type"],
+                "properties": {
+                  "type": { "type": "string", "enum": ["dense"] },
+                  "units": { "type": "integer", "minimum": 1 },
+                  "act": { "type": "string", "enum": ["elu", "relu", "tanh", "linear"] }
+                }
+              }
+            }
+          }
+        },
+        "weights_sha256": {
+          "type": "string",
+          "pattern": "^sha256:[a-fA-F0-9]{64}$"
+        }
+      }
+    },
+    "weights": {
+      "type": "object",
+      "description": "Katman ağırlıkları ve bias vektörleri (örn: layer_0_w, layer_0_b)",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "array", "items": { "type": "number" } },
+          { "type": "array", "items": { "type": "array", "items": { "type": "number" } } }
+        ]
+      }
+    }
+  }
+}

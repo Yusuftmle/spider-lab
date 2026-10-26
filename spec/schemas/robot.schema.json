@@ -1,0 +1,89 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RobotSpec",
+  "description": "Robot fiziksel ve kontrol spesifikasyonu",
+  "type": "object",
+  "required": [
+    "name",
+    "schema_version",
+    "units",
+    "frame",
+    "joints",
+    "default_pose",
+    "feet",
+    "control"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Robotun benzersiz tanımlayıcısı, örn. quadruped_8dof"
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "units": {
+      "type": "string",
+      "enum": ["SI"]
+    },
+    "frame": {
+      "type": "object",
+      "required": ["up", "forward"],
+      "additionalProperties": false,
+      "properties": {
+        "up": { "type": "string", "enum": ["+Z", "-Z", "+Y", "-Y"] },
+        "forward": { "type": "string", "enum": ["+X", "-X", "+Y", "-Y", "+Z", "-Z"] }
+      }
+    },
+    "joints": {
+      "type": "array",
+      "description": "Eklem listesi. Bu sıra tüm vektörlerde (gözlem, aksiyon, PD) bağlayıcıdır.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "limit", "kp", "kd", "effort_max"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "limit": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "[min_rad, max_rad]"
+          },
+          "kp": { "type": "number", "minimum": 0 },
+          "kd": { "type": "number", "minimum": 0 },
+          "effort_max": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "default_pose": {
+      "type": "array",
+      "description": "Eklem sırasıyla varsayılan ayakta duruş radyan açıları",
+      "items": { "type": "number" }
+    },
+    "feet": {
+      "type": "array",
+      "description": "Ayak temas cisim/geom isimleri",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "control": {
+      "type": "object",
+      "required": ["physics_dt", "decimation"],
+      "additionalProperties": false,
+      "properties": {
+        "physics_dt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "decimation": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ExperimentSpec",
+  "description": "RL Deney ve ortam yapılandırma sözleşmesi",
+  "type": "object",
+  "required": [
+    "experiment",
+    "backend",
+    "robot",
+    "num_envs",
+    "seed",
+    "rewards",
+    "terminations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "experiment": { "type": "string" },
+    "backend": {
+      "type": "string",
+      "enum": ["mujoco_mjx", "warp_newton", "cpu_reference"]
+    },
+    "robot": { "type": "string" },
+    "num_envs": { "type": "integer", "minimum": 1 },
+    "seed": { "type": "integer" },
+    "rewards": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["weight"],
+        "properties": {
+          "weight": { "type": "number" },
+          "sigma": { "type": "number" }
+        }
+      }
+    },
+    "events": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "terminations": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "curriculum": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

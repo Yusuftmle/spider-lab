@@ -1,0 +1,16 @@
+{
+  "name": "spider-lab-web",
+  "version": "0.2.0",
+  "description": "Spider Robot Web Physics and Policy Runtime",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --loader ts-node/esm tests/test_parity.ts",
+    "build": "tsc -b"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.3.3"
+  }
+}

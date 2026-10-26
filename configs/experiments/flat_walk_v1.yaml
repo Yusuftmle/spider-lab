@@ -1,0 +1,34 @@
+experiment: flat_walk_v1
+backend: mujoco_mjx
+robot: quadruped_8dof
+num_envs: 4096
+seed: 42
+
+rewards:
+  track_lin_vel:
+    weight: 1.5
+    sigma: 0.25
+  upright:
+    weight: 0.5
+  action_rate:
+    weight: -0.01
+  energy:
+    weight: -0.001
+
+events:
+  push:
+    interval_s: [2, 5]
+    max_vel: 0.6
+  friction:
+    range: [0.4, 1.25]
+  base_mass:
+    range: [-0.2, 0.2]
+
+terminations:
+  - fell_over
+  - nan_state
+  - out_of_bounds
+
+curriculum:
+  - terrain_difficulty
+  - push_strength
