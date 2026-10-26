@@ -4,64 +4,80 @@ units: SI
 frame:
   up: +Z
   forward: +X
-
-# SIRA = Aksiyon ve gözlem vektörlerinde bağlayıcı eklem sırası
 joints:
-  - name: FL_hip
-    limit: [-0.8, 0.8]
-    kp: 40.0
-    kd: 1.0
-    effort_max: 12.0
-  - name: FL_knee
-    limit: [-2.2, -0.3]
-    kp: 40.0
-    kd: 1.0
-    effort_max: 12.0
-
-  - name: FR_hip
-    limit: [-0.8, 0.8]
-    kp: 40.0
-    kd: 1.0
-    effort_max: 12.0
-  - name: FR_knee
-    limit: [-2.2, -0.3]
-    kp: 40.0
-    kd: 1.0
-    effort_max: 12.0
-
-  - name: RL_hip
-    limit: [-0.8, 0.8]
-    kp: 40.0
-    kd: 1.0
-    effort_max: 12.0
-  - name: RL_knee
-    limit: [-2.2, -0.3]
-    kp: 40.0
-    kd: 1.0
-    effort_max: 12.0
-
-  - name: RR_hip
-    limit: [-0.8, 0.8]
-    kp: 40.0
-    kd: 1.0
-    effort_max: 12.0
-  - name: RR_knee
-    limit: [-2.2, -0.3]
-    kp: 40.0
-    kd: 1.0
-    effort_max: 12.0
-
-# 8 eklem için varsayılan stabil duruş pozisyonu (radyan)
-default_pose: [0.0, -1.0, 0.0, -1.0, 0.0, -1.0, 0.0, -1.0]
-
-# Ayak temas geom/body isimleri
+- name: FL_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 40.0
+  kd: 1.0
+  effort_max: 12.0
+- name: FL_knee
+  limit:
+  - -2.2
+  - -0.3
+  kp: 40.0
+  kd: 1.0
+  effort_max: 12.0
+- name: FR_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 40.0
+  kd: 1.0
+  effort_max: 12.0
+- name: FR_knee
+  limit:
+  - -2.2
+  - -0.3
+  kp: 40.0
+  kd: 1.0
+  effort_max: 12.0
+- name: RL_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 40.0
+  kd: 1.0
+  effort_max: 12.0
+- name: RL_knee
+  limit:
+  - -2.2
+  - -0.3
+  kp: 40.0
+  kd: 1.0
+  effort_max: 12.0
+- name: RR_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 40.0
+  kd: 1.0
+  effort_max: 12.0
+- name: RR_knee
+  limit:
+  - -2.2
+  - -0.3
+  kp: 40.0
+  kd: 1.0
+  effort_max: 12.0
+default_pose:
+- 0.4
+- -0.8
+- 0.4
+- -0.8
+- 0.4
+- -0.8
+- 0.4
+- -0.8
 feet:
-  - FL_foot
-  - FR_foot
-  - RL_foot
-  - RR_foot
-
-# Zaman adımı ve kontrol frekansı: 200Hz physics, 50Hz policy
+- FL_foot
+- FR_foot
+- RL_foot
+- RR_foot
 control:
   physics_dt: 0.005
   decimation: 4
+visual:
+  mesh: null
+  body_map: {}

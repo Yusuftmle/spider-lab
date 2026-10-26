@@ -84,6 +84,13 @@
           "minimum": 1
         }
       }
+    },
+    "visual": {
+      "type": "object",
+      "properties": {
+        "mesh": { "type": ["string", "null"] },
+        "body_map": { "type": "object" }
+      }
     }
   }
 }
