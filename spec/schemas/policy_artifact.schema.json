@@ -38,7 +38,15 @@
               "term": { "type": "string" },
               "dim": { "type": "integer", "minimum": 1 },
               "scale": { "type": "number" },
-              "clip": { "type": "number" }
+              "clip": { "type": "number" },
+              "real_sensor": {
+                "type": "object",
+                "properties": {
+                  "type": { "type": "string" },
+                  "rate_hz": { "type": "number" },
+                  "noise_std": { "type": "number" }
+                }
+              }
             }
           }
         },

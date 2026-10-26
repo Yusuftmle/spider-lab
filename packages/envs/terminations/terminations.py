@@ -31,3 +31,14 @@ class NanState:
             if math.isnan(v) or math.isinf(v):
                 return True
         return False
+
+
+@TERMINATIONS.register("out_of_bounds")
+class OutOfBounds:
+    def __init__(self, max_dist: float = 10.0) -> None:
+        self.name = "out_of_bounds"
+        self.max_dist = max_dist
+
+    def __call__(self, ctx: StepContext) -> bool:
+        x, y = ctx.state.base_pos[0], ctx.state.base_pos[1]
+        return (x ** 2 + y ** 2) > (self.max_dist ** 2)

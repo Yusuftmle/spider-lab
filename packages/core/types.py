@@ -107,6 +107,7 @@ class ObsTermSpec:
     dim: int
     scale: Optional[float] = None
     clip: Optional[float] = None
+    real_sensor: Optional[Dict[str, Any]] = None
 
 
 @dataclass(frozen=True)
