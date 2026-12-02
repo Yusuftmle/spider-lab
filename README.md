@@ -14,6 +14,7 @@
 [![Three.js 0.186](https://img.shields.io/badge/Three.js-0.186-black?logo=threedotjs&logoColor=white)](apps/web_demo/)
 [![Contract-First](https://img.shields.io/badge/Architecture-5--Gate%20Fail--Closed-0284c7)](docs/adr/0004-fail-closed-cad-to-rust-bundle.md)
 
+[Assembly Booklet](#-illustrated-lego-style-assembly--wiring-guide) ·
 [3D Web Infrastructure](#-3d-interactive-web-infrastructure-appsweb_demo) ·
 [System Architecture](#️-end-to-end-system-architecture) ·
 [CAD & 5-Gate Pipeline](#-hardware-morphologies-parametric-cad--5-gate-fail-closed-pipeline) ·
@@ -39,6 +40,24 @@
 2. **Single-Blueprint CAD-to-Sim Pipeline ([cad/](cad/), [robots/bundles/](robots/bundles/))** — A single `blueprint.yaml` drives watertight STLs, `180×180 mm` / `220×220 mm` print-bed layouts, 1:1 MuJoCo XMLs, BOM CSVs, and LEGO-style illustrated assembly manuals, all enforced by **ADR 0004's 5 fail-closed contract gates**.
 3. **Hierarchical Multi-Skill RL, BAM v3 & Reactive Reflexes ([packages/](packages/))** — A 10 Hz high-level ToF/vision navigator paired with 50 Hz specialist skills (`walk`, `wallclimb`, `squeeze`, `descent`, `righting`, `prowl`, `threat`), realistic **BAM v3** actuator/backlash/voltage-sag physics, a live **Weight-Space Surgery Lab**, and a 5-stage reactive fall-prevention & climbing reflex stack.
 4. **Fail-Closed 3-Process Rust Hardware Runtime ([runtime_rust/](runtime_rust/))** — Isolated `robotd`, `sensord`, and `linkd` daemons plus a `robotctl` CLI enforcing SHA-256 `bundle.seal.json` boot gates over strict JSON-RPC 2.0 NDJSON.
+
+---
+
+## 📖 Illustrated LEGO-Style Assembly & Wiring Guide
+
+Every printable component is designed around solder-free M3 nut pockets, internal color-coded power/UART/I2C wire channels, `Ø14 mm` coxa flex-cable pockets, and snap-fit femur spine wire bridges. *(Digitally verified in CAD; physical 3D-print tolerance calibration is pending.)*
+
+- 📄 Full generated assembly booklet: [KURULUM_KITAPCIGI.md](robots/bundles/hexapod_compact/release/manual/KURULUM_KITAPCIGI.md) · Bill of Materials: [BOM.csv](robots/bundles/hexapod_compact/release/manual/BOM.csv)
+
+<div align="center">
+<img src="apps/web_demo/public/assets/presentation/lego_manual_overview_v2_1794806348749.jpg" alt="Full Robot & 14 Printable Parts Overview" width="820" />
+</div>
+
+<br />
+
+| Chassis Assembly, M3 Nut Pockets & Color-Coded Wiring | 3-DOF Leg Clamshell, Ø14 Flex Cable Pocket & Snap Spine |
+| :---: | :---: |
+| <img src="apps/web_demo/public/assets/presentation/lego_manual_chassis_wiring_v3_1794806372058.jpg" alt="Chassis Assembly and Color-Coded Wiring" width="440" /> | <img src="apps/web_demo/public/assets/presentation/lego_manual_leg_assembly_v2_1794806381387.jpg" alt="3-DOF Leg Clamshell and Flex Cable Pocket" width="440" /> |
 
 ---
 
