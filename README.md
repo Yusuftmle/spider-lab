@@ -62,7 +62,7 @@ The browser runtime is a full engineering cockpit—not a passive viewer. Every 
 | `/` | [index.html](apps/web_demo/index.html) | **1:1 CAD MuJoCo WASM + Three.js Physics & Policy Simulator** with live 50 Hz telemetry & control |
 | `/presentation.html` | [presentation.html](apps/web_demo/presentation.html) | **Interactive Engineering Presentation Deck** with clickable hardware hotspots & animated system flows |
 | `/summary.html` | [summary.html](apps/web_demo/summary.html) | **Executive Summary & Hardware BOM Viewer** |
-| `/webinar.html` | [webinar.html](apps/web_demo/webinar.html) | **Interactive Technical Keynote** |
+| `/webinar.html` | [webinar.html](apps/web_demo/webinar.html) | **Interactive Engineering Guide** |
 
 ### Interactive Simulator Modes & Live Diagnostics
 
@@ -244,7 +244,7 @@ Once Vite starts, open:
 - `http://localhost:5173/` — 3D MuJoCo WASM + Three.js Simulator
 - `http://localhost:5173/presentation.html` — Interactive Engineering Presentation Deck
 - `http://localhost:5173/summary.html` — Executive Summary & Hardware BOM
-- `http://localhost:5173/webinar.html` — Interactive Technical Keynote
+- `http://localhost:5173/webinar.html` — Interactive Engineering Guide
 
 ### 2. Launch the Native Desktop R&D Simulator (OpenGL MuJoCo + Dear PyGui HUD)
 ```bash

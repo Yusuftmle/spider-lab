@@ -5,7 +5,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hexapod From Scratch — Nov 30 WiredWhite Webinar</title>
+  <title>Hexapod From Scratch — Interactive Engineering Guide</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -268,12 +268,22 @@
     .story-rail {
       background: var(--rail);
       border-right: 1px solid var(--border);
-      padding: 20px 20px 16px;
+      padding: 18px 18px 14px;
       display: flex;
       flex-direction: column;
-      gap: 15px;
+      gap: 12px;
       min-height: 0;
       z-index: 20;
+    }
+
+    .rail-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 4px;
     }
 
     .beat-meta {
@@ -317,10 +327,10 @@
     }
 
     .beat-headline {
-      font-size: 26px;
+      font-size: 22px;
       font-weight: 700;
       letter-spacing: -0.032em;
-      line-height: 1.16;
+      line-height: 1.18;
       color: var(--ink);
     }
 
@@ -331,8 +341,9 @@
       border-left: 3px solid var(--accent);
       box-shadow: var(--specular), 0 12px 28px rgba(0, 0, 0, 0.28);
       border-radius: 10px;
-      padding: 16px 18px;
+      padding: 12px 15px;
       position: relative;
+      flex: 0 0 auto;
     }
 
     .tp-tag {
@@ -345,14 +356,77 @@
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--dim);
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .tp-script {
-      font-size: 16.5px;
-      line-height: 1.62;
+      font-size: 14.5px;
+      line-height: 1.52;
       color: var(--ink-soft);
       font-weight: 400;
+    }
+
+    /* Always-Visible Interactive Guide Narrative Card */
+    .guide-card {
+      background: var(--surface-hi);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--steel);
+      box-shadow: var(--specular);
+      border-radius: 10px;
+      padding: 14px 16px;
+      flex: 0 0 auto;
+    }
+
+    .guide-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--steel);
+      margin-bottom: 8px;
+    }
+
+    .guide-body {
+      font-size: 13.5px;
+      line-height: 1.62;
+      color: var(--ink-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .guide-body p {
+      margin: 0;
+    }
+
+    .guide-faq-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .guide-faq-list {
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--ink-soft);
+    }
+
+    .guide-faq-list li strong {
+      color: var(--ink);
     }
 
     .hl-cyan,
@@ -393,8 +467,7 @@
 
     /* Tactile Controls Area */
     .rail-widget {
-      flex: 1;
-      min-height: 0;
+      flex: 0 0 auto;
       background: var(--surface);
       border: 1px solid var(--border);
       box-shadow: var(--specular);
@@ -403,7 +476,7 @@
       display: flex;
       flex-direction: column;
       gap: 11px;
-      overflow-y: auto;
+      overflow: visible;
     }
 
     .widget-title {
@@ -2090,7 +2163,7 @@
     <div class="brand">
       <span class="brand-mark"></span>
       <span class="brand-name">HEXAPOD</span>
-      <span class="brand-sub">/ NOV 30 WEBINAR</span>
+      <span class="brand-sub">/ INTERACTIVE GUIDE</span>
     </div>
 
     <nav class="chapter-tabs" aria-label="Chapters">
@@ -2105,7 +2178,7 @@
     </nav>
 
     <div class="topbar-actions">
-      <button class="btn-top" id="btn-timer" title="Click: Start/Pause · Double-Click: Reset">00:00</button>
+      <button class="btn-top" id="btn-timer" style="display:none;" title="Click: Start/Pause · Double-Click: Reset">00:00</button>
       <span id="beat-counter"
         style="font-family:var(--mono); font-size:11px; color:var(--dim); min-width:48px; text-align:center;">1 /
         18</span>
@@ -2128,12 +2201,19 @@
 
       <h1 class="beat-headline" id="rail-title">Start From an Empty Folder</h1>
 
-      <div class="teleprompter-card">
-        <div class="tp-tag">Key Takeaway</div>
-        <div class="tp-script" id="rail-script"></div>
-      </div>
+      <div class="rail-scroll" id="rail-scroll">
+        <div class="teleprompter-card">
+          <div class="tp-tag">Key Takeaway</div>
+          <div class="tp-script" id="rail-script"></div>
+        </div>
 
-      <div class="rail-widget" id="rail-widget"></div>
+        <div class="guide-card">
+          <div class="guide-tag">Engineering Guide</div>
+          <div class="guide-body" id="rail-guide"></div>
+        </div>
+
+        <div class="rail-widget" id="rail-widget"></div>
+      </div>
 
       <div class="rail-footer">
         <button class="btn-nav" id="btn-prev" title="Left Arrow">← Back</button>

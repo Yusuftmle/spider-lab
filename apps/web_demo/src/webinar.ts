@@ -225,7 +225,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'Pipeline overview: <span class="hl-cyan">Python CAD</span> → <span class="hl-orange">WiredWhite Sizing</span> → <span class="hl-cyan">MuJoCo RL</span> → <span class="hl-green">Browser WASM</span>.',
     speakerNotes:
-      "Hi everyone, I'm Yusuf Temel, a software developer working on interactive 3D simulations, and applied AI/RL pipelines. Today I'll walk you through how I built this 18-DOF hexapod simulation workflow and the engineering guardrails behind it.\n\nMy goal today is not to show you magic prompts. Instead, I want to share the core engineering logic, where we struggled, and how we turned critical engineering constraints into hard guardrails in code, manifests, and tests.\n\nIn this workflow, I lock the physical limits first and guide the AI assistant across four connected parts step by step: Python CAD, motor and battery sizing, MuJoCo reinforcement learning, and the browser simulator.\n\nTo keep changes across files from breaking each other, every trained policy carries a manifest contract with its sensor order, normalization stats, action scale, and a SHA-256 hash. Automated Python-to-TypeScript parity tests also check that the browser runs the exact same math as training.\n\nNow let us look at how we start on day one.",
+      "This interactive guide walks through the 18-DOF hexapod simulation workflow and the engineering guardrails behind it.\n\nRather than relying on ad-hoc prompts, the pipeline locks physical limits first and coordinates four connected layers step by step: parametric Python CAD, motor and battery sizing, MuJoCo reinforcement learning, and the browser WebAssembly simulator.\n\nTo prevent changes in one file from silently breaking another, every trained policy carries a manifest contract with its exact sensor order, normalization stats, action scale, and a SHA-256 hash. Automated Python-to-TypeScript parity tests also verify that the browser runs the exact same math as training.",
     stageMode: 'multiplayer',
     badgeText: 'MULTI-AGENT PIPELINE · 4 MODULES',
   },
@@ -236,7 +236,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'Day 1 rule: lock the <span class="hl-cyan">wireframe skeleton</span> and <span class="hl-orange">lever lengths</span> before drawing any 3D plastic parts.',
     speakerNotes:
-      "On day one, we do not draw any 3D-printed parts. We start with a simple wireframe skeleton on a grid.\n\nThe reason is simple: plastic brackets depend on servo size, and servo size depends on leg length. If you design 3D parts too early and find out the motors are too weak, you have to throw the CAD away.\n\nWhen guiding the AI agent here, we tell it to lock the stick lengths and joint axes first, and forbid any 3D meshes until the physics pass. Next, we need to pick the right learning algorithm for this skeleton.",
+      "Design starts with a simple wireframe skeleton on a grid rather than 3D-printed brackets.\n\nPlastic brackets depend on servo dimensions, and servo sizing depends on leg lever lengths. Designing 3D parts too early risks throwing away the CAD if the motors turn out to be underpowered.\n\nThe workflow locks stick lengths and joint axes first, deferring any 3D meshes until the physics and torque checks pass.",
     stageMode: '3d',
     camPos: [0.42, 0.28, 0.44],
     camTarget: [0, 0.01, 0],
@@ -252,7 +252,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       '<span class="hl-green">PPO</span> trains hundreds of parallel robots in minutes; <span class="hl-rose">SAC/TD3</span> bottlenecks on a heavy replay buffer.',
     speakerNotes:
-      "For training, we picked PPO instead of SAC or TD3.\n\nSAC works well when you have one slow real robot and every step is costly. In simulation, we can run hundreds of robots at the same time, so PPO converges in minutes without a huge replay buffer, and adding left-right symmetry takes one line of code.\n\nWe also use an asymmetric critic that sees ground-truth contacts during training while the actor only uses real sensor inputs, plus simple penalties so the robot does not drag its feet. Next, let us see why we chose MuJoCo as the physics engine.",
+      "For locomotion training, PPO is used instead of off-policy algorithms like SAC or TD3.\n\nSAC excels when a single slow physical robot makes every sample expensive. In simulation, hundreds of robots run in parallel, so on-policy PPO converges in minutes without a heavy replay buffer—and adding left-right symmetry takes a single line of code.\n\nAn asymmetric critic observes ground-truth contacts during training while the actor only receives real sensor inputs, paired with light penalties so the policy never drags its feet.",
     stageMode: '3d',
     camPos: [0.05, 0.92, 1.48],
     camTarget: [0.0, 0.04, 0.0],
@@ -268,7 +268,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       '<span class="hl-green">MuJoCo</span> runs the exact same C physics core in Python training and <span class="hl-cyan">Browser WASM</span>—zero ROS/Docker install.',
     speakerNotes:
-      "Why did we choose MuJoCo instead of Gazebo or Isaac?\n\nThere are two practical reasons: training speed and browser parity. MuJoCo has a fast C physics core for training, and that same core compiles directly to WebAssembly.\n\nBecause of this, anyone can open one link in a browser and test the real physics live with zero installation and no GPU server, instead of just trusting a short video. Next, here are the tools that actually build the 3D model.",
+      "MuJoCo is chosen over Gazebo or Isaac for two practical reasons: training speed and browser parity.\n\nMuJoCo provides a fast C physics core for parallel training, and that exact same C core compiles directly to WebAssembly.\n\nAs a result, anyone can open a single link in the browser and test the real physics live with zero installation and no GPU server.",
     stageMode: '3d',
     camPos: [0.15, 0.64, 1.05],
     camTarget: [0.0, 0.04, 0.0],
@@ -284,7 +284,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       '<span class="hl-cyan">build123d</span> builds printable parts, <span class="hl-orange">Trimesh</span> checks inertia &amp; GLB, <span class="hl-green">VTK + C++ MuJoCo</span> smooth normals and simulate hundreds of robots in parallel.',
     speakerNotes:
-      "Here is the toolchain behind the 3D robot.\n\nInstead of clicking shapes by hand in a GUI, we write parametric Python code with build123d. Then Trimesh checks that every mesh is closed and computes inertia, VTK smooths the surface normals, and MuJoCo with CUDA runs hundreds of parallel simulations.\n\nBecause everything comes from code, one script controls the whole robot. Now let us look at the body shape and walking pattern.",
+      "Behind the 3D robot is a fully code-driven CAD and mesh pipeline.\n\nInstead of manual GUI modeling, parametric Python scripts in build123d generate every printable part. Trimesh verifies watertightness and computes inertia, VTK smooths surface normals, and MuJoCo with CUDA simulates hundreds of environments in parallel.\n\nBecause every part originates from code, a single script updates the entire robot across CAD and simulation.",
     stageMode: '3d',
     camPos: [0.44, 0.34, 0.56],
     camTarget: [0.0, 0.02, 0.0],
@@ -302,7 +302,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'Pizza-box footprint, under <span class="hl-green">2 kg</span>. Asymmetric <span class="hl-cyan">hexagon body</span> prevents leg collisions during a <span class="hl-green">3-leg tripod gait</span>.',
     speakerNotes:
-      "To picture the size, the robot is roughly as wide as a large pizza box when standing, and it weighs under two kilos.\n\nWe made the center body a hexagon so neighboring legs have enough space and do not collide. For walking, we use a tripod gait: three legs stay on the floor in a stable triangle while the other three swing forward.\n\nThis keeps the robot balanced at all times while moving twice as fast as a single-leg wave gait. Next, let us zoom into one leg.",
+      "At real scale, the robot spans roughly the footprint of a large pizza box and weighs under 2 kg (1.93 kg).\n\nAn asymmetric hexagonal chassis gives neighboring legs enough clearance so they never collide. For locomotion, a 3-leg tripod gait keeps three feet planted in a stable triangle while the other three swing forward.\n\nThis maintains continuous static balance while moving twice as fast as a single-leg wave gait.",
     stageMode: '3d',
     camPos: [0.20, 0.62, 0.20],
     camTarget: [0, 0, 0],
@@ -318,7 +318,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'Each leg has <span class="hl-cyan">3 joints</span>: Coxa (yaw), Femur (lift), Tibia (reach). Longer links climb higher but multiply <span class="hl-orange">hip torque</span>.',
     speakerNotes:
-      "Each leg has three joints, which means three motors: the Coxa swings forward and back, the Femur lifts the body, and the Tibia reaches down to the floor.\n\nThree motors per leg is the minimum for rough ground. That third knee joint lets the foot land straight down without dragging across rocks, and lets the robot tuck its legs in for narrow tunnels.\n\nThere is a trade-off here: if you make the legs too long, the lever arm multiplies the torque on the hip motor. Now let us see how we compute those three angles.",
+      "Each leg uses three joints—and therefore three servos: the Coxa swings forward and back, the Femur lifts the body, and the Tibia reaches down to the ground.\n\nThree degrees of freedom per leg is the minimum for rough terrain. That third knee joint lets the foot land vertically without dragging across rubble, and lets the robot tuck its legs tight inside narrow tunnels.\n\nThe trade-off is lever arm physics: lengthening links increases step height but multiplies torque demand on the hip servo. Use the three sliders below to inspect Coxa, Femur, and Tibia articulation live.",
     stageMode: '3d',
     camPos: [0.34, 0.17, -0.32],
     camTarget: [0.08, 0.0, -0.05],
@@ -334,7 +334,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'Closed-form <span class="hl-green">trigonometry</span> solves foot targets in <span class="hl-cyan">zero loops</span>—deterministic and free of Jacobian singularities.',
     speakerNotes:
-      "When we know where the foot should go, we need the three motor angles. Instead of an iterative Jacobian solver that loops and can jitter near limits, we use closed-form analytic inverse kinematics.\n\nWith simple trigonometry, atan2 gives the hip angle and the Law of Cosines solves the knee triangle in one step.\n\nLater, our RL policy outputs joint angles directly. Still, Analytic IK is essential at the start: it lets us test leg lengths, collisions, and motor strength in seconds before training, and gives us an exact calibration mode. Next, we test those motors against real power limits.",
+      "Given a 3D foot target, closed-form analytic inverse kinematics computes the three joint angles directly without iterative Jacobian loops that can stall or jitter near singularities.\n\nSimple trigonometry—atan2 for the hip yaw and the Law of Cosines for the femur-tibia triangle—solves the pose in a single deterministic step.\n\nAlthough the final RL policies output joint targets directly, Analytic IK is indispensable early on for validating link lengths, self-collisions, and motor torque budgets before training.",
     stageMode: '3d',
     camPos: [0.32, 0.15, -0.34],
     camTarget: [0.09, -0.01, -0.06],
@@ -352,7 +352,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'One seamless film: <span class="hl-cyan">Antigravity Prompt</span> → <span class="hl-orange">WiredWhite</span> → <span class="hl-cyan">BAM v2 (Stribeck + Delay)</span> → <span class="hl-green">1:1 Check</span>.',
     speakerNotes:
-      "In this video, we send our hexapod specs to the WiredWhite calculator to check motor torque, current draw, and battery voltage drop. We test this with our deterministic Analytic IK gait because an untrained RL robot jumps randomly and cannot give clean power measurements.\n\nStandard simulators treat motors as ideal, with zero friction and zero delay. To keep the simulation realistic, we do not let it assume ideal motors: we lock the exact WiredWhite limits for gear friction, battery voltage sag, and 20 to 40 milliseconds of serial bus delay directly into MuJoCo.\n\nThis gives us a realistic Sim-to-Sim check before building hardware. Next, let us see what happens if the robot gets too heavy.",
+      "In this stage, the hexapod's physical specs are evaluated against the WiredWhite powertrain calculator for motor torque, current draw, and battery voltage sag. Deterministic Analytic IK is used for sizing because an untrained RL policy moves randomly and cannot yield clean power baselines.\n\nUnlike ideal-motor simulators with zero friction or latency, the exact WiredWhite limits—Stribeck gear friction, 3S LiPo voltage sag, and 20–40 ms serial bus delay—are embedded directly into MuJoCo via the BAM v2 actuator model.\n\nThis establishes a realistic Sim-to-Sim verification gate before any hardware is built.",
     stageMode: 'ww-video',
     badgeText: 'WIREDWHITE POWERTRAIN & BAM v2 ENGINE',
   },
@@ -363,7 +363,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       '<span class="hl-rose">Pi 5 → fan, bigger frame, bigger battery</span>. Fine on a table, but on <span class="hl-rose">stairs</span> 1–2 legs carry it while voltage drops. <span class="hl-green">ESP32-S3 + isolated 5V</span> keeps the margin.',
     speakerNotes:
-      "Staying under two kilos is critical. A heavier computer like a Raspberry Pi 5 adds its own weight, and it also forces a bigger frame, an active fan, and a heavier battery.\n\nA heavy robot can still stand on a flat table. The problem shows up during movement: on stairs or hard landings, weight shifts onto one or two legs right as battery voltage drops, so torque margin disappears and motors overheat.\n\nBy using a light ESP32-S3 on an isolated 5V power rail, we keep plenty of safety margin.\n\nWe did not stop at the calculator. We put these WiredWhite numbers into our BAM motor model, so during RL training the simulated motors have the same torque limit, voltage sag, and delay. On top of that, the reward has a torque budget penalty. When the policy pushes a motor too hard, it loses reward. So the RL brain learns to walk with less motor effort, not only to walk. To guide the agent here, we told it: use the measured WiredWhite values as hard limits, do not tune them to make training easier. Next, let us open up the CAD design.",
+      "Keeping total mass under 2 kg is critical. A heavier compute board like a Raspberry Pi 5 adds weight directly and triggers a compounding spiral: larger chassis, active cooling fan, and a heavier battery.\n\nA heavy build may stand fine on a flat table, but during stair climbs or hard landings, weight shifts onto one or two legs right as battery voltage sags—wiping out torque margin and overheating servos. Using an ESP32-S3 on an isolated 5V rail preserves a safe 1.57× torque margin.\n\nThose measured WiredWhite values act as hard constraints inside the BAM model during RL training, paired with a torque-budget penalty so the policy learns energy-efficient gaits rather than relying on motor saturation.",
     stageMode: '3d',
     camPos: [0.44, 0.20, 0.46],
     camTarget: [0, -0.01, 0],
@@ -382,7 +382,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'Open the hood → <span class="hl-cyan">ESP32-S3 pins</span>, <span class="hl-orange">Waveshare STEP</span>, <span class="hl-green">3S LiPo XT60</span>, and routed <span class="hl-cyan">cable channels</span>.',
     speakerNotes:
-      "Instead of drawing by hand, we give the AI agent our real hardware parts: the ESP32-S3 pinout, the Waveshare board, the 3S LiPo battery, and the leg dimensions. We also instruct it to keep power and signal wires in separate channels away from screw holes, then it writes build123d Python code to assemble everything.\n\nIn Exploded View, you can see that real internal layout. To be clear, this CAD is verified digitally for indoor layout, and physical printing comes next. Before printing, we still need printer tolerances and stress fillets, because this pipeline focuses on fast code-driven iteration and simulation parity.\n\nNow let us see how this CAD connects directly to the physics engine.",
+      "Rather than manual CAD drafting, real hardware components—ESP32-S3 pinout, Waveshare bus board, 3S LiPo battery, and leg dimensions—are passed into build123d Python code with explicit constraints to route power and signal wires in separate channels away from screw holes.\n\nUse the Exploded View controls below to inspect the internal layout. This CAD is digitally verified for internal clearances and simulation parity; physical 3D printing requires standard printer tolerances and stress fillets.",
     stageMode: '3d',
     camPos: [0.62, 0.42, 0.64],
     camTarget: [0, 0.02, 0],
@@ -398,7 +398,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'Snap assembly emits <span class="hl-cyan">MuJoCo XML</span> + 1:1 visual <span class="hl-green">GLB skin</span> (exact <span class="hl-cyan">54/70/92 mm</span> links)—zero manual rigging.',
     speakerNotes:
-      "There is no manual rigging between CAD and physics.\n\nThe same Python CAD script exports both the 3D visual meshes and the MuJoCo XML file, with matching link lengths, sensor positions, and motor limits from one source of truth.\n\nBecause they share one source, let us look at how we keep CAD, training, and the browser locked together.",
+      "There is zero manual rigging between CAD and physics.\n\nThe same Python CAD script exports both the 1:1 visual GLB meshes and the MuJoCo XML file, guaranteeing identical link lengths, sensor coordinates, and joint limits from a single source of truth.",
     stageMode: '3d',
     camPos: [0.48, 0.30, 0.50],
     camTarget: [0, 0.01, 0],
@@ -414,7 +414,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       '<span class="hl-green">±6° visor shroud</span> + FK masking clear L1; <span class="hl-cyan">front 8×8 ToF + IMU</span> project the 63-pt foot grid (<span class="hl-orange">no belly sensor</span>) + <span class="hl-cyan">top-lid ToF</span>.',
     speakerNotes:
-      "Simulating sensors early caught two issues before printing. First, physical visors and joint-angle masking stop the front ToF sensors from seeing the robot's own swinging front legs, while the front housing holds the RGB and thermal cameras.\n\nSecond, there is no sensor under the belly, because rubble and stairs would smash it. Instead, the two angled front ToF sensors scan ahead, and our code projects those rays onto a height grid under the feet. We also added a sixth ToF sensor on the top lid so the robot sees low ceilings before hitting them.\n\nNext, let us look at the second hidden failure we guard against.",
+      "Simulating sensors early caught two critical issues before printing. First, physical ±6° visor shrouds and forward-kinematics (FK) masking prevent the front ToF sensors from falsely detecting the robot's own swinging front legs, while the front housing stacks the RGB and thermal cameras.\n\nSecond, no sensor is mounted under the belly because rubble and stair edges would destroy it. Instead, the two angled front 8×8 ToF sensors scan ahead and project a 63-point height grid beneath all six feet, while a sixth ToF sensor on the top lid detects low ceilings before impact.",
     stageMode: '3d',
     camPos: [0.34, 0.22, -0.26],
     camTarget: [0.09, 0.01, -0.04],
@@ -430,7 +430,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'If <span class="hl-rose">CAD axes or link lengths</span> drift from the trained policy, legs collapse immediately. A <span class="hl-green">SHA-256 contract</span> blocks mismatched loads.',
     speakerNotes:
-      "One critical risk in this pipeline is geometry drift between CAD, training, and the browser. If you change a leg length or joint axis, an old trained policy will twist and collapse the robot on frame one. I can toggle a simulated mismatch here so you can see that failure.\n\nTo block this, our SHA-256 gate hashes the robot spec and policy weights. If anything changes in CAD, the browser refuses to load the old brain until it is re-verified.\n\nNow that the hardware and safety checks are locked, let us look at how the RL brains actually train.",
+      "A major risk in code-driven robotics is geometry drift between CAD, RL training, and the browser runtime. Changing a leg length or joint axis causes an older policy to twist and collapse the robot on frame one—use the mismatch toggle below to observe this failure mode.\n\nTo prevent silent drift, a SHA-256 contract gate hashes the robot specification alongside the policy weights. Any CAD change causes the browser to refuse loading stale policies until re-verified.",
     stageMode: '3d',
     camPos: [0.46, 0.28, 0.46],
     camTarget: [0, 0.01, 0],
@@ -448,7 +448,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       '512 parallel <span class="hl-green">MuJoCo + BAM v2</span> envs · <span class="hl-cyan">Asymmetric Critic</span> · <span class="hl-orange">Mirror Loss</span> · <span class="hl-cyan">4-Terrain Curriculum</span> (flat, rubble, tunnel, stairs+gap).',
     speakerNotes:
-      "Here you can see 25 MuJoCo robots training in parallel with BAM v2 motor delay, gear friction, voltage sag, and random payload mass. Noisy robots trip and reset while converged policies walk smoothly.\n\nThree choices make this 50 Hz Lower Brain work: an asymmetric critic for better value estimates, mirror symmetry loss so both sides walk evenly, and domain randomization across rubble, tunnels, stairs, and gaps.\n\nWhen guiding the agent on rewards, we tell it to reward steady progress, end the episode immediately on falls, and keep slip and torque penalties light so the robot never freezes or drags its feet. Next, let us see how the Upper Brain guides these skills.",
+      "The 3D stage shows 25 MuJoCo robots training in parallel with BAM v2 motor delay, gear friction, voltage sag, and randomized payload mass.\n\nThree design choices make this 50 Hz Lower Brain work reliably: an asymmetric critic for accurate value estimation, mirror symmetry loss so left and right legs walk evenly, and domain randomization across flat ground, rubble, low tunnels, and stairs with gaps.\n\nReward shaping emphasizes steady forward progress, terminates episodes immediately on falls, and keeps slip and torque penalties balanced so the policy never freezes or drags its feet.",
     stageMode: '3d',
     camPos: [1.58, 1.04, 1.68],
     camTarget: [0, -0.02, 0],
@@ -465,7 +465,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       '<span class="hl-cyan">6× VL53L8CX (Med-3 + FK)</span> → <span class="hl-cyan">10Hz 96D Upper RL</span> → <span class="hl-orange">U-Gap / Stair Bridge</span> → <span class="hl-green">50Hz BAM v2</span>.',
     speakerNotes:
-      "Instead of a heavy spinning LiDAR, we use six small ToF sensors around the body and on the top lid, plus a front RGB camera for live video.\n\nThe slower 10 Hz Upper Brain builds a live 2D SLAM map, plans an A-star path, and separates deep gaps from normal stairs. Then it sends simple velocity, height, and tuck commands to the fast 50 Hz Lower Brain.\n\nBecause navigation and balance are separate layers, scaling to multiple robots later only requires updating the Upper Brain. Next, let us look closely at how the under-belly grid works without a belly sensor.",
+      "Instead of a heavy spinning LiDAR, perception uses six compact solid-state VL53L8CX ToF sensors around the chassis and top lid, paired with a front RGB camera.\n\nThe slower 10 Hz Upper Brain builds a live 2D SLAM occupancy map, plans an A* path, and distinguishes deep gaps from climbable stairs, sending simple velocity, height, and tuck commands to the fast 50 Hz Lower Brain.\n\nDecoupling navigation from balance means scaling to different terrains or multi-robot coordination only requires updating the Upper Brain.",
     stageMode: '3d',
     camPos: [0.36, 0.42, -0.36],
     camTarget: [0.04, 0.0, 0.0],
@@ -481,7 +481,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'Empty <span class="hl-cyan">X-Ray belly</span> · <span class="hl-cyan">2× Front VL53L8CX + IMU</span> scan ahead → odometry scrolls <span class="hl-orange">9×7 (63-pt) ΔZ</span> under all 6 feet.',
     speakerNotes:
-      "We did not put a sensor under the belly because mud, rocks, and stair edges would break it.\n\nInstead, the two forward-tilted 8-by-8 ToF sensors measure steps and drop-offs before the front legs reach them. By combining those scans with IMU tilt and body motion, we shift a 63-point height map under the belly so every foot knows where the ground is.\n\nNext, let us see how we handle the side sensors when a leg lifts high.",
+      "There is no sensor mounted under the belly, where mud, rocks, and stair edges would quickly damage it.\n\nInstead, the two forward-tilted 8×8 ToF sensors measure steps and drop-offs before the front legs reach them. Combining those scans with IMU tilt and body odometry scrolls a 63-point (9×7) height map beneath the belly so every foot knows the ground elevation underneath.",
     stageMode: '3d',
     camPos: [0.35, 0.21, -0.35],
     camTarget: [0.08, -0.02, 0.0],
@@ -497,7 +497,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       '<span class="hl-cyan">Canopy Side VL53L8CX</span> sees raised <span class="hl-orange">L1 / L2 legs</span> at &lt;14 cm → <span class="hl-green">FK Mask + Median-3</span> keeps true <span class="hl-cyan">0.23 m wall</span>.',
     speakerNotes:
-      "While physical visors protect the front sensors, the left and right side sensors sit right above the front legs. When the robot climbs or lifts a leg high, that leg passes through the side beam and looks like a fake wall.\n\nOur smart servos have magnetic encoders that report the real live angle of every joint. Because of this, forward kinematics always knows each leg's exact 3D position, even if a foot snags on rubble.\n\nOur sensor filter uses those angles to ignore the robot's own legs while keeping real walls steady. Now let us run the whole stack live in the browser.",
+      "While physical visors shield the front sensors, the left and right canopy side ToF sensors sit directly above the front legs. When the robot climbs or lifts L1/L2 high, the leg enters the side ToF cone and looks like a false wall.\n\nBecause the smart servos report live magnetic-encoder joint angles, forward kinematics always knows each leg's exact 3D position—even when snagged on rubble.\n\nThe sensor filter (`sensor_filter.ts`) combines FK masking with a 3-sample median filter to discard leg hits while keeping real walls rock-steady.",
     stageMode: '3d',
     camPos: [0.38, 0.19, -0.18],
     camTarget: [0.04, 0.01, -0.14],
@@ -515,7 +515,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       'Toggle <span class="hl-orange">TEST: BAM v2</span> in <span class="hl-green">WebAssembly</span>: press <span class="hl-cyan">F</span> for 6× ToF + grid, <span class="hl-green">G</span> for 2D SLAM, inspect Course 6/7/8.',
     speakerNotes:
-      "Now let us drive the full stack live in WebAssembly. Every step here runs the real C physics engine, motor lag, and both brains right in the browser.\n\nPress F to see the ToF rays, G to open the live 2D SLAM map, or J to watch the live motor torque limits, showing how the policy stays within safe servo limits.\n\nAt the top, you will also see an experimental WSP toggle. With our AI assistant, we can do direct surgery on the neural network weights for quick fixes, instead of retraining from scratch.\n\nLooks like it got stuck here, let me help it out. The project is still under active development, and this live simulator is where we stress-test every change. Finally, let us wrap up with the full recipe.",
+      "The right-hand stage runs the complete stack live in WebAssembly—real C MuJoCo physics, BAM motor lag, and both neural brains directly in the browser.\n\nPress F to toggle the 6× ToF rays and 2.5D elevation grid, G for the live 2D SLAM occupancy map, or J to inspect real-time 18-joint STS3215 angles and torque limits.\n\nYou can also toggle the experimental WSP (Weight-Space Surgery) mode in the top bar to apply targeted runtime patches directly to MLP weights without retraining, or use Course 6/7/8 to stress-test parkour and rubble descent.",
     stageMode: 'live-sim',
     badgeText: 'LIVE MUJOCO WASM · TEST: BAM v2 ACTIVE',
   },
@@ -528,7 +528,7 @@ const BEATS: BeatSpec[] = [
     scriptHtml:
       '<span class="hl-cyan">1.</span> Skeleton &amp; IK → <span class="hl-orange">2.</span> BAM v2 Sizing → <span class="hl-cyan">3.</span> STEP/Pin CAD → <span class="hl-green">4.</span> 6× ToF Checks → <span class="hl-cyan">5.</span> Two-Brain RL → <span class="hl-green">6.</span> WASM.',
     speakerNotes:
-      "To wrap up, here is the six-step workflow: first, lock a simple skeleton and Analytic IK; second, size motors and battery sag with BAM v2; third, generate parametric CAD with real wiring channels; fourth, fix sensor blind spots in simulation before printing; fifth, train the Two-Brain PPO policies; and sixth, test everything live in WebAssembly.\n\nWhile this is not a general robotics factory, it is a reusable pipeline built specifically for legged and kinematic systems like hexapods and quadrupeds. Thank you for joining, and I am happy to take your questions.\n\n--- Q&A CHEAT SHEET ---\n• Sim-to-Real challenges? The biggest gap is actuator dynamics and contact physics: serial bus delay, gear backlash, thermal drift, and voltage sag. That is why we model motor delay and sag in BAM and use domain randomization.\n• Servo & powertrain trade-offs (18-DOF)? Weight multiplies fast. Keep total mass under 2 kg, size for worst-case stair climbs, and isolate the 5V logic rail from the 12V motor bus so current spikes never reboot the controller.\n• RL training resources & generalization? With compact obs/actions and parallel CPU MuJoCo envs, flat walking emerges quickly while climbing takes longer curriculum stages. Domain randomization and our Two-Brain split help generalize across friction, mass, and obstacles.\n• How to start a robotics project? Start in simulation before buying hardware. Learn basic kinematics, MuJoCo, and clean code-to-spec contracts. First milestone: a simple stick-figure model with analytic IK and verified torque/battery limits.",
+      "The complete six-step workflow: (1) lock a simple skeleton and Analytic IK, (2) size motors and battery sag with BAM v2, (3) generate parametric CAD with real wiring channels, (4) resolve sensor blind spots in simulation before printing, (5) train Two-Brain PPO policies, and (6) verify everything live in WebAssembly.\n\nThis is a reusable contract-first pipeline tailored for legged kinematic platforms such as hexapods and quadrupeds.\n\n--- ENGINEERING FAQ ---\n• Sim-to-Real challenges? The biggest gap is actuator dynamics and contact physics: serial bus delay, gear backlash, thermal drift, and voltage sag. Modeling motor delay and sag in BAM plus domain randomization bridges that gap.\n• Servo & powertrain trade-offs (18-DOF)? Weight compounds fast. Keep total mass under 2 kg, size for worst-case stair climbs, and isolate the 5V logic rail from the 12V motor bus so current spikes never reboot the controller.\n• RL training resources & generalization? With compact observations/actions and parallel MuJoCo envs, flat walking emerges quickly while climbing uses staged curricula. Domain randomization and the Two-Brain split generalize across friction, mass, and obstacles.\n• How to start a robotics project? Start in simulation before buying hardware. Learn basic kinematics, MuJoCo, and clean code-to-spec contracts—starting with a simple stick-figure model, analytic IK, and verified torque/battery limits.",
     stageMode: '3d',
     camPos: [0.46, 0.28, 0.48],
     camTarget: [0, 0.01, 0],
@@ -3636,6 +3636,17 @@ class WebinarKeynote {
       script.classList.add('beat-enter');
     }
 
+    const guideEl = document.getElementById('rail-guide');
+    if (guideEl) {
+      guideEl.innerHTML = this.renderGuideHtml(beat.speakerNotes);
+      guideEl.classList.remove('beat-enter');
+      void guideEl.offsetWidth;
+      guideEl.classList.add('beat-enter');
+    }
+
+    const railScroll = document.getElementById('rail-scroll');
+    if (railScroll) railScroll.scrollTop = 0;
+
     const dotsWrap = document.getElementById('rail-dots');
     if (dotsWrap) {
       dotsWrap.innerHTML = '';
@@ -3695,6 +3706,38 @@ class WebinarKeynote {
 
     this.apply3dStateForBeat(this.beatIdx);
     this.syncSpeakerNotesWindow();
+  }
+
+  private renderGuideHtml(raw: string): string {
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const blocks = raw.split(/\n\n+/);
+    const out: string[] = [];
+    for (const block of blocks) {
+      const trimmed = block.trim();
+      if (!trimmed) continue;
+      if (trimmed.startsWith('--- ENGINEERING FAQ ---')) {
+        const lines = trimmed.split('\n').slice(1);
+        out.push('<div class="guide-faq-title">Engineering FAQ</div>');
+        out.push('<ul class="guide-faq-list">');
+        for (const line of lines) {
+          const clean = line.replace(/^•\s*/, '').trim();
+          if (!clean) continue;
+          const qIdx = clean.indexOf('?');
+          if (qIdx !== -1) {
+            const q = esc(clean.slice(0, qIdx + 1));
+            const a = esc(clean.slice(qIdx + 1).trim());
+            out.push(`<li><strong>${q}</strong> ${a}</li>`);
+          } else {
+            out.push(`<li>${esc(clean)}</li>`);
+          }
+        }
+        out.push('</ul>');
+      } else {
+        out.push(`<p>${esc(trimmed)}</p>`);
+      }
+    }
+    return out.join('');
   }
 
   private configureSideInspector(bIdx: number): void {
