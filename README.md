@@ -175,14 +175,14 @@ flowchart TB
 | <img src="cad/renders/compact_hero_3_4.png" alt="Compact Hero" width="210" /> | <img src="cad/renders/compact_exploded_internals.png" alt="Exploded Internals" width="210" /> | <img src="cad/renders/compact_leg_detail.png" alt="Leg Detail" width="210" /> | <img src="cad/renders/comparison_compact_vs_pi5.png" alt="Compact vs Pi5 Comparison" width="210" /> |
 
 <details>
-<summary><b>📖 Illustrated LEGO-Style Assembly Manual Gallery (Click to Expand 6-Step Build Plates)</b></summary>
+<summary><b>📖 Complete 6-Sheet 1:1 VTK CAD Assembly & Wiring Manual (Click to Expand Print Plates, Wiring Schematic & Servo ID Map)</b></summary>
 <br />
 
-| 00 · Full vs. Parts | 01 · Print Plates Map | 02 · Chassis & Electronics |
+| 01 · Full Hexapod & 15 Parts | 02 · Chassis & Electronics | 03 · 3-DOF Leg Clamshell |
 | :---: | :---: | :---: |
-| <img src="cad/renders/manual/compact_manual_00_full_vs_parts.png" alt="Manual 00" width="260" /> | <img src="cad/renders/manual/compact_manual_01_print_plates_map.png" alt="Manual 01" width="260" /> | <img src="cad/renders/manual/compact_manual_02_chassis_electronics_wiring.png" alt="Manual 02" width="260" /> |
-| **03 · Visor & Brain Sled** | **04 · Leg Clamshell Exploded** | **05 · Wiring & Servo ID Map** |
-| <img src="cad/renders/manual/compact_manual_03_visor_and_brain_sled.png" alt="Manual 03" width="260" /> | <img src="cad/renders/manual/compact_manual_04_leg_clamshell_exploded.png" alt="Manual 04" width="260" /> | <img src="cad/renders/manual/compact_manual_05_wiring_and_servo_id_map.png" alt="Manual 05" width="260" /> |
+| <img src="docs/media/manual_en_01_overview.png" alt="Manual 01" width="260" /> | <img src="docs/media/manual_en_02_chassis_wiring.png" alt="Manual 02" width="260" /> | <img src="docs/media/manual_en_03_leg_assembly.png" alt="Manual 03" width="260" /> |
+| **04 · 180×180 mm Print Plates** | **05 · Power & GPIO Wiring** | **06 · 18-Servo ID Map** |
+| <img src="docs/media/manual_en_04_print_plates.png" alt="Manual 04" width="260" /> | <img src="docs/media/manual_en_05_wiring_diagram.png" alt="Manual 05" width="260" /> | <img src="docs/media/manual_en_06_servo_id_map.png" alt="Manual 06" width="260" /> |
 
 </details>
 

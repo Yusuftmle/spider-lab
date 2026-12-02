@@ -68,7 +68,9 @@
 
 ## 🖨️ Section 3 — Universal `180×180 mm` Print Plates (`cad/print_plates/`)
 
-![180x180 Print Plates Map](../robots/bundles/hexapod_compact/release/manual/manual_images/compact_manual_01_print_plates_map.png)
+<div align="center">
+<img src="media/manual_en_04_print_plates.png" alt="Universal 180x180 mm Print Plates" width="860" />
+</div>
 
 > [!TIP]
 > **First-Print Rule:** Print **`Plate_00_Test_Kuponu.stl`** (`~15 g`, ~25 min) first and test-fit an `M3` nut, one `STS3215` servo, and horn holes before printing the remaining plates.
@@ -97,18 +99,26 @@
 3. **Install 6 Yaw Servos:** Seat the 6 yaw servos into `01_CH_LOWER` with left-side connectors facing the `CH1-L` corridor and right-side connectors facing `CH2-R`.
 4. **Install Battery & Rear Switch:** Thread the `Velcro` strap under the lower bay for the `3S 1500mAh LiPo` and route the `XT60` lead through the rear `SW/XT60` cutout to the `KCD1` switch.
 
-### Step 2 — Internal Wire Channels & Electronics Sled
+### Step 2 — Complete Electrical, Power Isolation & Pinout Wiring
 
-| Wire Color | Bus / Rail | Origin | Embedded Channel | Destination |
+<div align="center">
+<img src="media/manual_en_05_wiring_diagram.png" alt="Complete Electrical, Power and GPIO Wiring Guide" width="860" />
+</div>
+
+> [!CAUTION]
+> **Power Rail Smoke-Test Rule:** Never power `STS3215` servos from the `ESP32-S3` `5V` pin. Before plugging in the `ESP32-S3`, connect the `3S LiPo`, toggle the `KCD1` switch ON, and verify with a multimeter that the `UBEC` output is **`5.0 V ± 0.1 V`** and the `Waveshare Bus Adapter` receives **`11.1–12.6 V`**. Share common `GND` only.
+
+| Wire Color | Bus / Rail | Origin | Embedded Channel & GPIO | Destination |
 | :--- | :--- | :--- | :--- | :--- |
-| 🔵 **Blue** | `CH1-L` (`UART1`) | `Bus Adapter UART-L` | `01_CH_LOWER` Left Corridor | Left leg servos (`L1, L2, L3`) |
-| 🟡 **Gold** | `CH2-R` (`UART2`) | `Bus Adapter UART-R` | `01_CH_LOWER` Right Corridor | Right leg servos (`R1, R2, R3`) |
+| 🔵 **Blue** | `CH1-L` (`UART1`) | `Bus Adapter UART-L` | `01_CH_LOWER` Left Corridor (`GPIO 17 TX / 18 RX`) | Left leg servos (`L1, L2, L3`) |
+| 🟡 **Gold** | `CH2-R` (`UART2`) | `Bus Adapter UART-R` | `01_CH_LOWER` Right Corridor (`GPIO 17 TX / 18 RX`) | Right leg servos (`R1, R2, R3`) |
 | 🔴 **Red / Black** | `12V + 5V Power` | `LiPo XT60` → `KCD1` | Rear power tunnel → Lower side rail | `12V → Bus Adapter` + `UBEC → 5V MCU` |
-| 🟢 **Green** | `I2C + Camera` | `02_VISOR_POD` | Center visor tunnel | `TCA9548A` Mux → `ESP32-S3 SDA/SCL` |
+| 🟢 **Green** | `I2C + Camera` | `02_VISOR_POD` | Center visor tunnel (`GPIO 8 SDA / 9 SCL`) | `TCA9548A (0x70)` → `ESP32-S3` |
 
-1. **Populate `03_BRAIN_SLED` (`M2.5×8`):** Mount `ESP32-S3` (USB-C facing the rear access window), `UBEC 5V`, `MPU-6050`, and `TCA9548A`, then slide the sled into the chassis rails.
-2. **Mount `03B_BUS_SHELF`:** Secure the `Waveshare Bus Servo Adapter (A)` above the brain sled (`TX-TX`, `RX-RX`, `GND`).
+1. **Populate `03_BRAIN_SLED` (`M2.5×8`):** Mount `ESP32-S3` (USB-C facing the rear access window; avoid Octal PSRAM pins `GPIO 33–37`), `UBEC 5V`, `MPU-6050 (0x68)`, and `TCA9548A`, then slide the sled into the chassis rails.
+2. **Mount `03B_BUS_SHELF`:** Secure the `Waveshare Bus Servo Adapter (A)` above the brain sled (`TX-TX`, `RX-RX`, `GND`, `1 Mbps` half-duplex).
 3. **Slide In `02_VISOR_POD`:** Seat the ToF, thermal, and RGB sensors inside `02_VISOR_POD` and slide the cartridge down into the front dovetail slot.
+4. **Per-Leg 3-Servo Daisy-Chain:** Route each leg cable from the chassis corridor into the Yaw servo, leave slack inside the **`Ø14 mm` Coxa flex-cable loop** (for full `±45°` Yaw & `±100°` Hip travel), pass through the Hip servo into the dorsal Femur channel under `10_FEMUR_SPINE_SNAP`, and terminate at the Knee servo.
 
 ### Step 3 — Clamshell 3-DOF Leg Assembly (`Coxa`, `Femur`, `Tibia + Claw`)
 
@@ -120,7 +130,11 @@
 2. **Femur (`08_FEMUR_L` + `09_FEMUR_R` + `10_FEMUR_SPINE_SNAP`):** Press `M3` nuts into the `5.80 mm` pockets on `09_FEMUR_R`, clamp the clamshell around the knee servo with `3× M3×40`, route the wire along the dorsal channel, and snap `10_FEMUR_SPINE_SNAP` down.
 3. **Tibia & TPU Claw (`11_TIBIA_L` + `12_TIBIA_R` + `13_FOOT_TPU_CLAW`):** Fasten the tibia halves over `Passive_Horn_01` with `2× M3×10`, slide `13_FOOT_TPU_CLAW` onto the `12 mm` hex tip, and lock axially with `1× M3×12`.
 
-### Step 4 — Close Top Lid (`4× M3×10`) & Verify 18-Servo ID Map
+### Step 4 — Servo ID Assignment, Zero-Tick Calibration (`2048`) & Top Lid Closure (`4× M3×10`)
+
+<div align="center">
+<img src="media/manual_en_06_servo_id_map.png" alt="18-Servo ID Dual-UART Bus and Zero-Tick Map" width="860" />
+</div>
 
 - Seat `04_CH_TOP_LID` (non-carbon `PETG`) onto the alignment tabs and fasten with `4× M3×10`. Flashing firmware uses the rear `USB-C` window without removing the lid.
 
