@@ -2,7 +2,7 @@
 
 <img src="docs/media/spider_lab_cad_greeting_exploded.gif" alt="Spider Lab 1:1 CAD Hexapod Greeting & Exploded Internals" width="840" />
 
-# 🕷️ Spider Lab — 3D Interactive Contract-First Robotics Platform
+# 🕷️ Spider Lab — 18-DOF Hexapod Simulation & CAD-to-RL Workflow
 
 **From Parametric CAD & BAM Electromechanical Physics to Hierarchical Multi-Skill RL, Zero-Server MuJoCo WASM Browser Simulation, and a Fail-Closed Rust Runtime.**
 
@@ -33,7 +33,7 @@
 
 ## 🎯 Executive Overview
 
-**Spider Lab** is an end-to-end, contract-first robotics engineering platform built around four tightly integrated pillars:
+**Spider Lab** is a contract-first hexapod simulation and CAD-to-RL workflow built around four connected modules:
 
 1. **3D Interactive Browser Infrastructure ([apps/web_demo/](apps/web_demo/))** — A zero-server **MuJoCo 3.17 WASM + Three.js** physics simulator running 1:1 CAD geometries directly in the browser, complete with an **18-Joint Servo Lab**, live **VL53L8CX ToF & 2D SLAM + A\*** HUD, **8 USAR/parkour arenas**, an interactive **Presentation Deck**, an **Executive BOM** viewer, and an **Interactive Engineering Guide**.
 2. **Single-Blueprint CAD-to-Sim Pipeline ([cad/](cad/), [robots/bundles/](robots/bundles/))** — A single `blueprint.yaml` drives watertight STLs, `180×180 mm` / `220×220 mm` print-bed layouts, 1:1 MuJoCo XMLs, BOM CSVs, and LEGO-style illustrated assembly manuals, all enforced by **ADR 0004's 5 fail-closed contract gates**.
@@ -119,7 +119,7 @@ flowchart TB
     SSOT --> TRAIN["RL &amp; Imitation Training<br/>(PPO / Curriculum DAgger / MultiSkillTrainer / VisionNavigationTrainer)"]
     TRAIN --> EXPORT["JSON MLP Policy Export<br/>(weights + SHA-256 integrity seal)"]
 
-    CAD --> WEB["Browser 3D Platform<br/>(apps/web_demo: MuJoCo WASM + Three.js)"]
+    CAD --> WEB["Browser 3D Simulator<br/>(apps/web_demo: MuJoCo WASM + Three.js)"]
     EXPORT --> WEB
 
     CAD --> DESKTOP["Native Desktop R&amp;D Simulator<br/>(apps/desktop_sim: OpenGL MuJoCo + Dear PyGui HUD + FPV + LiDAR)"]
@@ -140,14 +140,14 @@ flowchart TB
 > [!IMPORTANT]
 > **Digital Verification Only:** The CAD parts, print plates, and BOMs below pass all automated digital BRep, DfAM, and MuJoCo physics gates, but **have not been physically printed or bench-tested yet**. Printer-specific tolerances and slicer settings are not finalized.
 
-### Multi-Robot Specification Matrix
+### Hexapod Blueprint Specifications
 
 | Platform | DOF | Chassis (`L×W×H`) | Link Lengths (`Coxa/Femur/Tibia`) | Compute & Power | Actuators & Sensors | Print Bed & Materials |
 | :--- | :---: | :--- | :--- | :--- | :--- | :--- |
-| **[hexapod_compact](robots/bundles/hexapod_compact/blueprint.yaml)** | 18 | `180×128×40.8 mm` | `54 / 70 / 92 mm` | ESP32-S3 DevKitC-1 · 3S `1500 mAh` LiPo | 18× STS3215 12V Dual-UART (`2.94 N·m`), 2× VL53L8CX ToF, MPU6050, MLX90640 Thermal, OV2640 Cam, TCA9548A Mux | `180×180 mm` bed · PETG + TPU 95A feet |
-| **[hexapod_pi5](robots/bundles/hexapod_pi5/blueprint.yaml)** | 18 | `206×161×40.8 mm` | `55 / 82 / 100 mm` | Raspberry Pi 5 + Active Cooler · 3S `2200 mAh` LiPo | 18× STS3215 12V Dual-UART (`2.94 N·m`), 2× VL53L8CX ToF, MPU6050, MLX90640 Thermal, RPi Wide Cam, TCA9548A Mux | `220×220 mm` bed · PETG + TPU 95A feet |
-| **[octopod_8leg](robots/octopod_8leg/robot.yaml)** | 24 | 8-Legged (`8×3-DOF`) | Curriculum DAgger & Multi-Skill Benchmark | `kp=100`, `kd=4`, `50 Hz` | 24-DOF full omnidirectional & push-recovery benchmark | Simulation / MuJoCo XML |
-| **[quadruped_8dof](robots/quadruped_8dof/robot.yaml)** | 8 | 4-Legged (`4×2-DOF`) | Lightweight Contract-First Archetype | `50 Hz` contract | Minimalist quadruped validation & schema testbed | Simulation / MuJoCo XML |
+| **[hexapod_compact](robots/bundles/hexapod_compact/blueprint.yaml)** | 18 | `180×128×40.8 mm` | `54 / 70 / 92 mm` | ESP32-S3 DevKitC-1 · 3S `1500 mAh` LiPo | 18× STS3215 12V Dual-UART (`2.94 N·m`), `6× VL53L8CX ToF` in live web sim (`2×` front in v1 blueprint), MPU6050, MLX90640 Thermal, OV2640 Cam, TCA9548A Mux | `180×180 mm` bed · PETG + TPU 95A feet |
+| **[hexapod_pi5](robots/bundles/hexapod_pi5/blueprint.yaml)** | 18 | `206×161×40.8 mm` | `55 / 82 / 100 mm` | Raspberry Pi 5 + Active Cooler · 3S `2200 mAh` LiPo | 18× STS3215 12V Dual-UART (`2.94 N·m`), `6× VL53L8CX ToF` in live web sim (`2×` front in v1 blueprint), MPU6050, MLX90640 Thermal, RPi Wide Cam, TCA9548A Mux | `220×220 mm` bed · PETG + TPU 95A feet |
+
+*Legacy simulation-only MJCF archetypes ([octopod_8leg](robots/octopod_8leg/robot.yaml) 24-DOF and [quadruped_8dof](robots/quadruped_8dof/robot.yaml) 8-DOF) also remain in the repository for schema and Curriculum DAgger regression tests.*
 
 ### CAD Hardware Visual Gallery
 
@@ -248,7 +248,7 @@ Written in **Rust 1.89 (Edition 2024)**, the hardware runtime splits authority a
 
 ## 🚀 Quick Start & Developer Workflows
 
-### 1. Launch the 3D Interactive Web Platform
+### 1. Launch the 3D Interactive Web Simulator
 ```bash
 npm --prefix apps/web_demo install
 npm run web:dev
@@ -266,7 +266,7 @@ python -m apps.desktop_sim.main
 .\run_desktop.bat
 ```
 
-### 3. Unified CAD-to-Rust Platform CLI (`apps.robot_cli`)
+### 3. Unified CAD-to-Rust CLI (`apps.robot_cli`)
 ```bash
 python -m apps.robot_cli scaffold --name my_hexapod --archetype hexapod
 python -m apps.robot_cli build --robot hexapod_compact
