@@ -1,0 +1,284 @@
+{
+  "preset": "compact",
+  "checks": {
+    "yaw_L1_L2_clearance_mm": 40.15,
+    "yaw_L2_L3_clearance_mm": 17.65,
+    "yaw_L1_R1_wiring_corridor_mm": 25.1,
+    "yaw_L3_R3_wiring_corridor_mm": 25.1,
+    "yaw_L1_to_lipo_mm": 13.6,
+    "yaw_L2_to_brain_mm": 34.4,
+    "hip_to_knee_servo_bridge_mm": 21.36,
+    "hip_servo_to_yaw_servo_mm": 5.29,
+    "lipo_to_brain_tray_mm": 1.5,
+    "electronics_pairwise_min_gap_mm": 3.5,
+    "bus_adapter_to_yaw_servos_mm": 6.2,
+    "brain_to_lid_clearance_mm": 1.7,
+    "front_sensor_to_yaw_L1_mm": 9.44,
+    "stand_belly_height_mm": 35.91
+  },
+  "stats": {
+    "solid_100_parts_mass_g": 925.5,
+    "realistic_print_35pct_mass_g": 629.3,
+    "total_estimated_mass_g": 1920.3,
+    "overall_bbox_mm": [
+      418.7,
+      411.7,
+      112.6
+    ]
+  },
+  "parts": {
+    "00_TEST_COUPON": {
+      "qty": 0,
+      "bbox_mm": [
+        66.0,
+        48.0,
+        12.0
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 31.8
+    },
+    "01_CH_LOWER": {
+      "qty": 1,
+      "bbox_mm": [
+        180.0,
+        122.83,
+        39.2
+      ],
+      "min_z_mm": -0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 217.4
+    },
+    "02_VISOR_POD": {
+      "qty": 1,
+      "bbox_mm": [
+        33.6,
+        68.0,
+        19.67
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 30.1
+    },
+    "03_BRAIN_SLED": {
+      "qty": 1,
+      "bbox_mm": [
+        96.0,
+        52.8,
+        5.0
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 14.0
+    },
+    "03B_BUS_SHELF": {
+      "qty": 1,
+      "bbox_mm": [
+        38.0,
+        46.0,
+        12.3
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 5.8
+    },
+    "04_CH_TOP_LID": {
+      "qty": 1,
+      "bbox_mm": [
+        180.0,
+        122.83,
+        23.4
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 96.7
+    },
+    "05_SKID_RAILS": {
+      "qty": 1,
+      "bbox_mm": [
+        86.0,
+        49.6,
+        3.7
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 5.1
+    },
+    "06_COXA_BOT": {
+      "qty": 6,
+      "bbox_mm": [
+        62.5,
+        33.94,
+        21.55
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 13.5
+    },
+    "07_COXA_TOP": {
+      "qty": 6,
+      "bbox_mm": [
+        62.5,
+        33.94,
+        21.55
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 14.4
+    },
+    "08_FEMUR_L": {
+      "qty": 6,
+      "bbox_mm": [
+        78.0,
+        36.4,
+        21.55
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 14.0
+    },
+    "09_FEMUR_R": {
+      "qty": 6,
+      "bbox_mm": [
+        78.0,
+        36.4,
+        24.05
+      ],
+      "min_z_mm": -0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 13.9
+    },
+    "10_FEMUR_SPINE_SNAP": {
+      "qty": 6,
+      "bbox_mm": [
+        41.5,
+        38.0,
+        5.95
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 6.5
+    },
+    "11_TIBIA_L": {
+      "qty": 6,
+      "bbox_mm": [
+        102.5,
+        30.39,
+        21.55
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 15.1
+    },
+    "12_TIBIA_R": {
+      "qty": 6,
+      "bbox_mm": [
+        102.5,
+        30.39,
+        21.55
+      ],
+      "min_z_mm": 0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 13.6
+    },
+    "13_FOOT_TPU_CLAW": {
+      "qty": 6,
+      "bbox_mm": [
+        16.63,
+        15.2,
+        23.4
+      ],
+      "min_z_mm": -0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 1.8
+    }
+  },
+  "plates": {
+    "Plate_00_Test_Kuponu": {
+      "print_repeats": 1,
+      "bbox_mm": [
+        66.0,
+        48.0,
+        12.0
+      ],
+      "parts": [
+        "00_TEST_COUPON"
+      ],
+      "material": "Duz PETG (Karbonsuz!)"
+    },
+    "Plate_01_Govde_AnaTekne": {
+      "print_repeats": 1,
+      "bbox_mm": [
+        122.8,
+        180.0,
+        39.2
+      ],
+      "parts": [
+        "01_CH_LOWER"
+      ],
+      "material": "Duz PETG (Karbonsuz!)"
+    },
+    "Plate_02_Kapak_Vizor_Kizak_A": {
+      "print_repeats": 1,
+      "bbox_mm": [
+        161.9,
+        180.0,
+        23.4
+      ],
+      "parts": [
+        "04_CH_TOP_LID",
+        "02_VISOR_POD"
+      ],
+      "material": "Duz PETG (Karbonsuz!)"
+    },
+    "Plate_02_Kapak_Vizor_Kizak_B": {
+      "print_repeats": 1,
+      "bbox_mm": [
+        139.5,
+        52.8,
+        12.3
+      ],
+      "parts": [
+        "03_BRAIN_SLED",
+        "03B_BUS_SHELF"
+      ],
+      "material": "Duz PETG (Karbonsuz!)"
+    },
+    "Plate_03_1x_Bacak_Seti": {
+      "print_repeats": 6,
+      "bbox_mm": [
+        161.5,
+        155.2,
+        24.1
+      ],
+      "parts": [
+        "06_COXA_BOT",
+        "07_COXA_TOP",
+        "08_FEMUR_L",
+        "09_FEMUR_R",
+        "10_FEMUR_SPINE_SNAP",
+        "11_TIBIA_L",
+        "12_TIBIA_R"
+      ],
+      "material": "Duz PETG (Karbonsuz!)"
+    },
+    "Plate_04_TPU_Ayak_ve_Kizak": {
+      "print_repeats": 1,
+      "bbox_mm": [
+        174.5,
+        70.3,
+        23.4
+      ],
+      "parts": [
+        "05_SKID_RAILS",
+        "13_FOOT_TPU_CLAW#1",
+        "13_FOOT_TPU_CLAW#2",
+        "13_FOOT_TPU_CLAW#3",
+        "13_FOOT_TPU_CLAW#4",
+        "13_FOOT_TPU_CLAW#5",
+        "13_FOOT_TPU_CLAW#6"
+      ],
+      "material": "TPU 95A"
+    }
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CadReleaseBundleSeal",
+  "description": "CAD, DfAM, fizik, kitapçık ve politika aşamalarının mühürlü bundle.seal.json sözleşmesi",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "robot_id",
+    "archetype",
+    "blueprint_sha256",
+    "robot_yaml_sha256",
+    "model_xml_sha256",
+    "manifest_sha256",
+    "physics_report_sha256",
+    "physics_all_passed",
+    "parts",
+    "plates",
+    "manual",
+    "policies",
+    "gates",
+    "bundle_sha256"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "robot_id": { "type": "string", "minLength": 1 },
+    "archetype": { "type": "string", "enum": ["hexapod", "quadruped", "biped", "arm_rover"] },
+    "blueprint_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "robot_yaml_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "model_xml_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "manifest_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "physics_report_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "physics_all_passed": { "type": "boolean", "const": true },
+    "parts": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "qty",
+          "stl_path",
+          "stl_sha256",
+          "watertight",
+          "min_z_mm",
+          "declared_material",
+          "nut_pockets_verified",
+          "nut_pockets_required",
+          "passive_horn_verified",
+          "passive_horn_required",
+          "wire_channels_verified",
+          "wire_channels_required"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "qty": { "type": "integer", "minimum": 0 },
+          "stl_path": { "type": "string", "minLength": 1 },
+          "stl_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+          "watertight": { "type": "boolean", "const": true },
+          "min_z_mm": { "type": "number", "minimum": -0.05, "maximum": 0.05 },
+          "declared_material": { "type": "string", "minLength": 1 },
+          "nut_pockets_verified": { "type": "integer", "minimum": 0 },
+          "nut_pockets_required": { "type": "integer", "minimum": 0 },
+          "passive_horn_verified": { "type": "boolean" },
+          "passive_horn_required": { "type": "boolean" },
+          "wire_channels_verified": { "type": "boolean" },
+          "wire_channels_required": { "type": "boolean" }
+        }
+      }
+    },
+    "plates": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "print_repeats",
+          "stl_path",
+          "stl_sha256",
+          "bbox_mm",
+          "fit_on_bed",
+          "bed_max_xy_mm",
+          "material",
+          "parts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "print_repeats": { "type": "integer", "minimum": 1 },
+          "stl_path": { "type": "string", "minLength": 1 },
+          "stl_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+          "bbox_mm": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "number", "minimum": 0 }
+          },
+          "fit_on_bed": { "type": "boolean", "const": true },
+          "bed_max_xy_mm": { "type": "number", "exclusiveMinimum": 0 },
+          "material": { "type": "string", "minLength": 1 },
+          "parts": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "manual": {
+      "type": "object",
+      "required": [
+        "html_path",
+        "html_sha256",
+        "md_path",
+        "md_sha256",
+        "bom_csv_path",
+        "bom_csv_sha256",
+        "images"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "html_path": { "type": "string", "minLength": 1 },
+        "html_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+        "md_path": { "type": "string", "minLength": 1 },
+        "md_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+        "bom_csv_path": { "type": "string", "minLength": 1 },
+        "bom_csv_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+        "images": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["path", "sha256"],
+            "additionalProperties": false,
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" }
+            }
+          }
+        }
+      }
+    },
+    "policies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "slot",
+          "path",
+          "sha256",
+          "robot_hash",
+          "obs_len",
+          "action_len",
+          "control_hz",
+          "parity_passed",
+          "max_abs_diff"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "slot": { "type": "string", "minLength": 1 },
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+          "robot_hash": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+          "obs_len": { "type": "integer", "minimum": 1 },
+          "action_len": { "type": "integer", "minimum": 1 },
+          "control_hz": { "type": "number", "exclusiveMinimum": 0 },
+          "parity_passed": { "type": "boolean", "const": true },
+          "max_abs_diff": { "type": "number", "minimum": 0, "exclusiveMaximum": 0.00001 }
+        }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "required": ["schema", "dfam_material", "physics", "manual_bom", "policy_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "type": "string", "enum": ["PASS"] },
+        "dfam_material": { "type": "string", "enum": ["PASS"] },
+        "physics": { "type": "string", "enum": ["PASS"] },
+        "manual_bom": { "type": "string", "enum": ["PASS"] },
+        "policy_hash": { "type": "string", "enum": ["PASS"] }
+      }
+    },
+    "bundle_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" }
+  }
+}

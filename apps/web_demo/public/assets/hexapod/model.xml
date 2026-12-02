@@ -1,0 +1,186 @@
+<mujoco model="cat_morph_spider_6leg">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="true"/>
+  <option timestep="0.005" gravity="0 0 -9.81" iterations="35"/>
+
+  <default>
+    <joint armature="0.004" damping="0.25" frictionloss="0.02" limited="true"/>
+    <geom friction="1.4 0.01 0.001" density="1000"/>
+    <motor ctrlrange="-12.0 12.0" ctrllimited="true"/>
+  </default>
+
+  <worldbody>
+    <light directional="true" pos="0 0 3" dir="0 0 -1"/>
+    <geom name="ground" type="plane" size="50 50 0.1" rgba="0.85 0.85 0.85 1" contype="1" conaffinity="1" friction="1.4 0.01 0.001"/>
+
+    <!-- Cat-Morph Mini-Spider Gövde: 136mm Boy x 90mm En x 41mm Kalınlık (3S LiPo + CM4/ESP32-S3 + Dış Yan STS3215 Kanatlar) -->
+    <body name="torso" pos="0 0 0.11">
+      <freejoint name="root"/>
+      <geom name="torso_geom" type="box" size="0.068 0.045 0.0205" rgba="0.10 0.12 0.15 1" mass="0.52" contype="1" conaffinity="1"/>
+      <geom name="belly_skid_plate" type="box" pos="0 0 -0.0195" size="0.064 0.038 0.001" rgba="0.14 0.16 0.20 1" friction="0.18 0.005 0.0001" mass="0.03" contype="1" conaffinity="1"/>
+      <geom name="dorsal_skid_plate" type="box" pos="0 0 0.0195" size="0.064 0.038 0.001" rgba="0.14 0.16 0.20 1" friction="0.18 0.005 0.0001" mass="0.03" contype="1" conaffinity="1"/>
+      <geom name="left_servo_wing_pod" type="box" pos="0 0.032 0" size="0.062 0.013 0.018" rgba="0.18 0.22 0.28 1" mass="0.065" contype="0" conaffinity="0"/>
+      <geom name="right_servo_wing_pod" type="box" pos="0 -0.032 0" size="0.062 0.013 0.018" rgba="0.18 0.22 0.28 1" mass="0.065" contype="0" conaffinity="0"/>
+
+      <!-- Gömülü (Flush-Mount) Sensör Pencereleri, Dahili PCB Anten & CoM IMU -->
+      <site name="imu_com" pos="0 0 0" size="0.004" rgba="0.1 0.9 0.4 1"/>
+      <site name="internal_pcb_antenna" pos="-0.042 0 0.0185" size="0.005" rgba="0.95 0.75 0.15 1"/>
+      <site name="tof_front_l" pos="0.068 0.020 0.006" quat="0.967 0 0.129 -0.172" size="0.005" rgba="0.0 0.85 1.0 1"/>
+      <site name="tof_front_r" pos="0.068 -0.020 0.006" quat="0.967 0 0.129 0.172" size="0.005" rgba="0.0 0.85 1.0 1"/>
+      <site name="cam_rgb_wide" pos="0.068 0 0.008" size="0.005" rgba="0.9 0.9 0.95 1"/>
+      <site name="cam_mlx90640" pos="0.068 0 -0.006" size="0.005" rgba="0.96 0.62 0.04 1"/>
+      <site name="tof_side_l" pos="0 0.043 0.014" size="0.004" rgba="0.0 0.85 1.0 1"/>
+      <site name="tof_side_r" pos="0 -0.043 0.014" size="0.004" rgba="0.0 0.85 1.0 1"/>
+      <site name="tof_rear" pos="-0.068 0 0" size="0.004" rgba="0.0 0.85 1.0 1"/>
+
+      <!-- ==================== L1 (ÖN-SOL BACAK) ==================== -->
+      <body name="L1_yaw_link" pos="0.058 0.040 0.0">
+        <joint name="L1_yaw" type="hinge" axis="0 0 1" range="-1.40 1.40"/>
+        <geom name="L1_coxa" type="capsule" fromto="0 0 0 0.022 0.008 0" size="0.011" rgba="0.95 0.55 0.10 1" mass="0.03" contype="1" conaffinity="1"/>
+        <body name="L1_hip_link" pos="0.022 0.008 0">
+          <joint name="L1_hip" type="hinge" axis="0 1 0" range="-2.20 2.20"/>
+          <geom name="L1_thigh" type="capsule" fromto="0 0 0 0.065 0 0.020" size="0.009" rgba="0.18 0.20 0.22 1" mass="0.04" contype="1" conaffinity="1"/>
+          <body name="L1_knee_link" pos="0.065 0 0.020">
+            <joint name="L1_knee" type="hinge" axis="0 1 0" range="-2.60 2.60"/>
+            <geom name="L1_calf" type="capsule" fromto="0 0 0 0.040 0 -0.082" size="0.007" rgba="0.18 0.20 0.22 1" mass="0.025" contype="1" conaffinity="1"/>
+            <body name="L1_foot_body" pos="0.040 0 -0.082">
+              <geom name="L1_foot" type="sphere" size="0.012" rgba="0.95 0.25 0.20 1" mass="0.01" contype="1" conaffinity="1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== R1 (ÖN-SAĞ BACAK) ==================== -->
+      <body name="R1_yaw_link" pos="0.058 -0.040 0.0">
+        <joint name="R1_yaw" type="hinge" axis="0 0 1" range="-1.40 1.40"/>
+        <geom name="R1_coxa" type="capsule" fromto="0 0 0 0.022 -0.008 0" size="0.011" rgba="0.95 0.55 0.10 1" mass="0.03" contype="1" conaffinity="1"/>
+        <body name="R1_hip_link" pos="0.022 -0.008 0">
+          <joint name="R1_hip" type="hinge" axis="0 1 0" range="-2.20 2.20"/>
+          <geom name="R1_thigh" type="capsule" fromto="0 0 0 0.065 0 0.020" size="0.009" rgba="0.18 0.20 0.22 1" mass="0.04" contype="1" conaffinity="1"/>
+          <body name="R1_knee_link" pos="0.065 0 0.020">
+            <joint name="R1_knee" type="hinge" axis="0 1 0" range="-2.60 2.60"/>
+            <geom name="R1_calf" type="capsule" fromto="0 0 0 0.040 0 -0.082" size="0.007" rgba="0.18 0.20 0.22 1" mass="0.025" contype="1" conaffinity="1"/>
+            <body name="R1_foot_body" pos="0.040 0 -0.082">
+              <geom name="R1_foot" type="sphere" size="0.012" rgba="0.95 0.25 0.20 1" mass="0.01" contype="1" conaffinity="1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== L2 (ORTA-SOL BACAK) ==================== -->
+      <body name="L2_yaw_link" pos="0.0 0.043 0.0">
+        <joint name="L2_yaw" type="hinge" axis="0 0 1" range="-1.40 1.40"/>
+        <geom name="L2_coxa" type="capsule" fromto="0 0 0 0 0.022 0" size="0.011" rgba="0.95 0.55 0.10 1" mass="0.03" contype="1" conaffinity="1"/>
+        <body name="L2_hip_link" pos="0 0.022 0">
+          <joint name="L2_hip" type="hinge" axis="1 0 0" range="-2.20 2.20"/>
+          <geom name="L2_thigh" type="capsule" fromto="0 0 0 0 0.065 0.020" size="0.009" rgba="0.18 0.20 0.22 1" mass="0.04" contype="1" conaffinity="1"/>
+          <body name="L2_knee_link" pos="0 0.065 0.020">
+            <joint name="L2_knee" type="hinge" axis="1 0 0" range="-2.60 2.60"/>
+            <geom name="L2_calf" type="capsule" fromto="0 0 0 0 0.040 -0.082" size="0.007" rgba="0.18 0.20 0.22 1" mass="0.025" contype="1" conaffinity="1"/>
+            <body name="L2_foot_body" pos="0 0.040 -0.082">
+              <geom name="L2_foot" type="sphere" size="0.012" rgba="0.95 0.25 0.20 1" mass="0.01" contype="1" conaffinity="1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== R2 (ORTA-SAĞ BACAK) ==================== -->
+      <body name="R2_yaw_link" pos="0.0 -0.043 0.0">
+        <joint name="R2_yaw" type="hinge" axis="0 0 1" range="-1.40 1.40"/>
+        <geom name="R2_coxa" type="capsule" fromto="0 0 0 0 -0.022 0" size="0.011" rgba="0.95 0.55 0.10 1" mass="0.03" contype="1" conaffinity="1"/>
+        <body name="R2_hip_link" pos="0 -0.022 0">
+          <joint name="R2_hip" type="hinge" axis="1 0 0" range="-2.20 2.20"/>
+          <geom name="R2_thigh" type="capsule" fromto="0 0 0 0 -0.065 0.020" size="0.009" rgba="0.18 0.20 0.22 1" mass="0.04" contype="1" conaffinity="1"/>
+          <body name="R2_knee_link" pos="0 -0.065 0.020">
+            <joint name="R2_knee" type="hinge" axis="1 0 0" range="-2.60 2.60"/>
+            <geom name="R2_calf" type="capsule" fromto="0 0 0 0 -0.040 -0.082" size="0.007" rgba="0.18 0.20 0.22 1" mass="0.025" contype="1" conaffinity="1"/>
+            <body name="R2_foot_body" pos="0 -0.040 -0.082">
+              <geom name="R2_foot" type="sphere" size="0.012" rgba="0.95 0.25 0.20 1" mass="0.01" contype="1" conaffinity="1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== L3 (ARKA-SOL BACAK) ==================== -->
+      <body name="L3_yaw_link" pos="-0.058 0.040 0.0">
+        <joint name="L3_yaw" type="hinge" axis="0 0 1" range="-1.40 1.40"/>
+        <geom name="L3_coxa" type="capsule" fromto="0 0 0 -0.022 0.008 0" size="0.011" rgba="0.95 0.55 0.10 1" mass="0.03" contype="1" conaffinity="1"/>
+        <body name="L3_hip_link" pos="-0.022 0.008 0">
+          <joint name="L3_hip" type="hinge" axis="0 1 0" range="-2.20 2.20"/>
+          <geom name="L3_thigh" type="capsule" fromto="0 0 0 -0.065 0 0.020" size="0.009" rgba="0.18 0.20 0.22 1" mass="0.04" contype="1" conaffinity="1"/>
+          <body name="L3_knee_link" pos="-0.065 0 0.020">
+            <joint name="L3_knee" type="hinge" axis="0 1 0" range="-2.60 2.60"/>
+            <geom name="L3_calf" type="capsule" fromto="0 0 0 -0.040 0 -0.082" size="0.007" rgba="0.18 0.20 0.22 1" mass="0.025" contype="1" conaffinity="1"/>
+            <body name="L3_foot_body" pos="-0.040 0 -0.082">
+              <geom name="L3_foot" type="sphere" size="0.012" rgba="0.95 0.25 0.20 1" mass="0.01" contype="1" conaffinity="1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== R3 (ARKA-SAĞ BACAK) ==================== -->
+      <body name="R3_yaw_link" pos="-0.058 -0.040 0.0">
+        <joint name="R3_yaw" type="hinge" axis="0 0 1" range="-1.40 1.40"/>
+        <geom name="R3_coxa" type="capsule" fromto="0 0 0 -0.022 -0.008 0" size="0.011" rgba="0.95 0.55 0.10 1" mass="0.03" contype="1" conaffinity="1"/>
+        <body name="R3_hip_link" pos="-0.022 -0.008 0">
+          <joint name="R3_hip" type="hinge" axis="0 1 0" range="-2.20 2.20"/>
+          <geom name="R3_thigh" type="capsule" fromto="0 0 0 -0.065 0 0.020" size="0.009" rgba="0.18 0.20 0.22 1" mass="0.04" contype="1" conaffinity="1"/>
+          <body name="R3_knee_link" pos="-0.065 0 0.020">
+            <joint name="R3_knee" type="hinge" axis="0 1 0" range="-2.60 2.60"/>
+            <geom name="R3_calf" type="capsule" fromto="0 0 0 -0.040 0 -0.082" size="0.007" rgba="0.18 0.20 0.22 1" mass="0.025" contype="1" conaffinity="1"/>
+            <body name="R3_foot_body" pos="-0.040 0 -0.082">
+              <geom name="R3_foot" type="sphere" size="0.012" rgba="0.95 0.25 0.20 1" mass="0.01" contype="1" conaffinity="1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude body1="torso" body2="L1_yaw_link"/>
+    <exclude body1="torso" body2="R1_yaw_link"/>
+    <exclude body1="torso" body2="L2_yaw_link"/>
+    <exclude body1="torso" body2="R2_yaw_link"/>
+    <exclude body1="torso" body2="L3_yaw_link"/>
+    <exclude body1="torso" body2="R3_yaw_link"/>
+    <exclude body1="L1_yaw_link" body2="L1_hip_link"/>
+    <exclude body1="R1_yaw_link" body2="R1_hip_link"/>
+    <exclude body1="L2_yaw_link" body2="L2_hip_link"/>
+    <exclude body1="R2_yaw_link" body2="R2_hip_link"/>
+    <exclude body1="L3_yaw_link" body2="L3_hip_link"/>
+    <exclude body1="R3_yaw_link" body2="R3_hip_link"/>
+    <exclude body1="L1_hip_link" body2="L1_knee_link"/>
+    <exclude body1="R1_hip_link" body2="R1_knee_link"/>
+    <exclude body1="L2_hip_link" body2="L2_knee_link"/>
+    <exclude body1="R2_hip_link" body2="R2_knee_link"/>
+    <exclude body1="L3_hip_link" body2="L3_knee_link"/>
+    <exclude body1="R3_hip_link" body2="R3_knee_link"/>
+    <exclude body1="L1_knee_link" body2="L1_foot_body"/>
+    <exclude body1="R1_knee_link" body2="R1_foot_body"/>
+    <exclude body1="L2_knee_link" body2="L2_foot_body"/>
+    <exclude body1="R2_knee_link" body2="R2_foot_body"/>
+    <exclude body1="L3_knee_link" body2="L3_foot_body"/>
+    <exclude body1="R3_knee_link" body2="R3_foot_body"/>
+  </contact>
+
+  <actuator>
+    <motor name="L1_yaw_motor" joint="L1_yaw"/>
+    <motor name="L1_hip_motor" joint="L1_hip"/>
+    <motor name="L1_knee_motor" joint="L1_knee"/>
+    <motor name="R1_yaw_motor" joint="R1_yaw"/>
+    <motor name="R1_hip_motor" joint="R1_hip"/>
+    <motor name="R1_knee_motor" joint="R1_knee"/>
+    <motor name="L2_yaw_motor" joint="L2_yaw"/>
+    <motor name="L2_hip_motor" joint="L2_hip"/>
+    <motor name="L2_knee_motor" joint="L2_knee"/>
+    <motor name="R2_yaw_motor" joint="R2_yaw"/>
+    <motor name="R2_hip_motor" joint="R2_hip"/>
+    <motor name="R2_knee_motor" joint="R2_knee"/>
+    <motor name="L3_yaw_motor" joint="L3_yaw"/>
+    <motor name="L3_hip_motor" joint="L3_hip"/>
+    <motor name="L3_knee_motor" joint="L3_knee"/>
+    <motor name="R3_yaw_motor" joint="R3_yaw"/>
+    <motor name="R3_hip_motor" joint="R3_hip"/>
+    <motor name="R3_knee_motor" joint="R3_knee"/>
+  </actuator>
+</mujoco>

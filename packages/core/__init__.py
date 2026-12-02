@@ -25,7 +25,29 @@ from .protocols import (
     PolicyRunner,
 )
 from .registry import Registry, REWARDS, OBSERVATIONS, TERMINATIONS, EVENTS, BACKENDS
-from .validator import compute_file_sha256, validate_robot_spec, validate_policy_artifact
+from .contract_errors import (
+    PlatformContractError,
+    BlueprintSchemaError,
+    MaterialContractError,
+    DfamContractError,
+    PlateOverflowError,
+    PhysicsGateError,
+    BundleSealError,
+    ParityGateError,
+    ReleaseBlockedError,
+)
+from .validator import (
+    compute_file_sha256,
+    compute_bytes_sha256,
+    compute_dict_sha256,
+    compute_bundle_seal_hash,
+    load_robot_spec,
+    load_blueprint,
+    validate_robot_spec,
+    validate_policy_artifact,
+    validate_blueprint,
+    validate_bundle_seal,
+)
 
 __all__ = [
     "RobotSpec",
@@ -52,7 +74,23 @@ __all__ = [
     "TERMINATIONS",
     "EVENTS",
     "BACKENDS",
+    "PlatformContractError",
+    "BlueprintSchemaError",
+    "MaterialContractError",
+    "DfamContractError",
+    "PlateOverflowError",
+    "PhysicsGateError",
+    "BundleSealError",
+    "ParityGateError",
+    "ReleaseBlockedError",
     "compute_file_sha256",
+    "compute_bytes_sha256",
+    "compute_dict_sha256",
+    "compute_bundle_seal_hash",
+    "load_robot_spec",
+    "load_blueprint",
     "validate_robot_spec",
     "validate_policy_artifact",
+    "validate_blueprint",
+    "validate_bundle_seal",
 ]

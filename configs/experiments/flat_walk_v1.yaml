@@ -1,7 +1,7 @@
 experiment: flat_walk_v1
 backend: mujoco_mjx
 robot: quadruped_8dof
-num_envs: 16
+num_envs: 14
 seed: 42
 
 rewards:
@@ -13,6 +13,9 @@ rewards:
     weight: 0.25
   alive:
     weight: 0.05
+  feet_air_time:
+    weight: 0.5
+    min_air_time_s: 0.10
   action_rate:
     weight: -0.01
   energy:

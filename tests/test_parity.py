@@ -122,3 +122,58 @@ def test_python_js_parity_golden_1000(tmp_path):
 
     print(f"\n[Golden Parity] Max absolute difference over {num_samples} samples: {max_abs_diff:.8e}")
     assert max_abs_diff < 1e-5, f"Parity ihlali! Max fark {max_abs_diff} > 1e-5"
+
+
+def test_octopod_8leg_real_walk_parity_1000(tmp_path):
+    policy_path = WORKSPACE_ROOT / "artifacts" / "policies" / "policy_walk.json"
+    assert policy_path.exists(), "policy_walk.json bulunamadi!"
+    artifact = json.loads(policy_path.read_text(encoding="utf-8"))
+
+    manifest = artifact["manifest"]
+    obs_spec = manifest["obs_spec"]
+    in_dim = sum(term["dim"] for term in obs_spec)
+    out_dim = manifest["action_spec"]["dim"]
+    assert in_dim == 87, f"Beklenen 87D gözlem, bulunan: {in_dim}"
+    assert out_dim == 24, f"Beklenen 24D eylem, bulunan: {out_dim}"
+
+    num_samples = 1000
+    rng = random.Random(42)
+    observations = [
+        [(rng.random() * 4.0 - 2.0) for _ in range(in_dim)]
+        for _ in range(num_samples)
+    ]
+
+    # Python inference
+    py_runner = PythonMlpRunner(artifact)
+    py_actions = [py_runner.forward(obs)[0] for obs in observations]
+
+    # Node.js inference
+    parity_json = tmp_path / "octopod_parity_payload.json"
+    payload = {
+        "artifact": artifact,
+        "observations": observations,
+    }
+    parity_json.write_text(json.dumps(payload), encoding="utf-8")
+
+    node_script = WORKSPACE_ROOT / "packages" / "web" / "policy-port" / "run_parity.mjs"
+    res = subprocess.run(
+        ["node", str(node_script), str(parity_json)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    js_output = json.loads(res.stdout)
+    js_actions = js_output["actions"]
+
+    assert len(py_actions) == len(js_actions) == num_samples
+
+    max_abs_diff = 0.0
+    for s_idx in range(num_samples):
+        for j_idx in range(out_dim):
+            diff = abs(py_actions[s_idx][j_idx] - js_actions[s_idx][j_idx])
+            if diff > max_abs_diff:
+                max_abs_diff = diff
+
+    print(f"\n[Octopod 24-DOF Golden Parity] Max absolute difference over {num_samples} samples: {max_abs_diff:.8e}")
+    assert max_abs_diff < 1e-5, f"Parity ihlali! Max fark {max_abs_diff} > 1e-5"

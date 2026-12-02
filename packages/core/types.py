@@ -18,6 +18,11 @@ class JointSpec:
     kp: float
     kd: float
     effort_max: float
+    bus: Optional[str] = None
+    actuator_model: Optional[str] = None
+    servo_id: Optional[int] = None
+    zero_tick: Optional[int] = None
+    direction: int = 1
 
 
 @dataclass(frozen=True)
@@ -72,10 +77,14 @@ class State:
 
 @dataclass
 class Command:
-    """Kullanıcı veya planner'dan gelen hareket komutları"""
-    lin_vel_x: float = 0.0  # ileri/geri (m/s)
-    lin_vel_y: float = 0.0  # sol/sağ strafe (m/s)
-    ang_vel_yaw: float = 0.0 # dönüş (rad/s)
+    """Kullanıcı veya planner'dan gelen hareket ve duruş komutları"""
+    lin_vel_x: float = 0.0      # ileri/geri (m/s)
+    lin_vel_y: float = 0.0      # sol/sağ strafe (m/s)
+    ang_vel_yaw: float = 0.0    # dönüş (rad/s)
+    body_height: float = 0.0    # nominal yüksekliğe göre delta (m)
+    body_pitch: float = 0.0     # gövde burun eğimi (rad)
+    body_roll: float = 0.0      # gövde yatış eğimi (rad)
+    posture_mode: float = 0.0   # 0: Walk, 1: Prowl, 2: Threat, 3: Recover
 
 
 @dataclass
@@ -129,6 +138,10 @@ class PolicyManifest:
     control: ControlSpec
     network: Dict[str, Any]
     weights_sha256: str
+    kind: str = "perpetual"               # "perpetual" veya "episodic" (Microduck Standard)
+    slot: str = "walk"                    # "walk", "prowl", "threat", "righting"
+    duration_s: Optional[float] = None   # episodic yetenekler için süre (saniye)
+    description: Optional[str] = None
 
 
 @dataclass

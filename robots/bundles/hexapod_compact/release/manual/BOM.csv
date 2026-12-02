@@ -1,0 +1,21 @@
+category,item,qty,spec,source
+Filament,PETG,625.2 g,"0.4mm nozul, 4-5 duvar, %35 Gyroid, PLA YASAK",Plate_00..03
+Filament,TPU 95A (Ayak & Alt Kızaklar),10.9 g,"0.4mm nozul, esnek taban",Plate_04
+Aktüatör,Feetech/Waveshare STS3215 12V 30kg.cm,18,"0-4095 tick, sıfır=2048",Her bacak eklemleri
+Mekanik,Passive_Horn_01 Karşı Yatak Diski,12,Ø20.0 × 3.1 mm,Yaw & Knee karşı duvar
+Bağlantı,M3×10 mm İmbus Cıvata,28,Üst kapak + Coxa/Tibia kapakları,04_CH_TOP_LID / Bacaklar
+Bağlantı,M3×40 mm İmbus Cıvata,18,Femur/Üst bacak çift kapak kilidi,08_FEMUR_L + 09_FEMUR_R
+Bağlantı,M3×12 mm İmbus Cıvata,6,Ayak ucu eksenel kilit,13_FOOT_TPU_CLAW
+Bağlantı,DIN 934 M3 Altıgen Somun,46,5.80 mm havyasız basma cebi,Tüm somun cepleri
+Bağlantı,M2.5×8 mm Vida,84,Servo horn + kart kuleleri,Horn & 03_BRAIN_SLED
+Elektronik,ESP32-S3-DevKitC-1 N16R8 (YD-ESP32-S3),1,Ana beyin kontrolcü,03_BRAIN_SLED
+Elektronik,Waveshare Bus Servo Adapter (A),1,Seri servo veri yolu adaptörü,03B_BUS_SHELF
+Güç,3S 1500mAh LiPo XT60,1,Ana batarya paketi,01_CH_LOWER pil cebi
+Güç,KCD1 Harici Güç Anahtarı (19×13 mm),1,Acil dıştan kapatma,01_CH_LOWER arka duvar
+Güç,XT60 Konnektör + Kablo Çifti,1,12V ana güç hattı,Arka XT60 tüneli
+Sensör/Güç,ST VL53L8CX 8x8 ToF,2,i2c_mux,02_VISOR_POD / Kızak
+Sensör/Güç,GY-521 MPU-6050 6-DOF IMU,1,i2c_main,02_VISOR_POD / Kızak
+Sensör/Güç,MLX90640 32x24 Termal Kamera,1,i2c_mux,02_VISOR_POD / Kızak
+Sensör/Güç,OV2640 / ESP32-CAM DVP/SPI Kamera,1,dvp,02_VISOR_POD / Kızak
+Sensör/Güç,TCA9548A 8-Kanal I2C Çoklayıcı,1,i2c_main,02_VISOR_POD / Kızak
+Sensör/Güç,UBEC 5V 3A Step-Down Regülatör,1,power,02_VISOR_POD / Kızak

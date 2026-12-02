@@ -1,0 +1,216 @@
+name: hexapod_compact
+schema_version: 1
+units: SI
+frame:
+  up: +Z
+  forward: +X
+joints:
+- name: L1_yaw
+  limit: [-0.78, 0.78]
+  kp: 32.0
+  kd: 1.8
+  effort_max: 2.94
+  bus: uart1_left
+  actuator_model: STS3215_12V
+  servo_id: 1
+  zero_tick: 2048
+  direction: 1
+- name: L1_hip
+  limit: [-1.75, 1.75]
+  kp: 42.0
+  kd: 2.2
+  effort_max: 2.94
+  bus: uart1_left
+  actuator_model: STS3215_12V
+  servo_id: 2
+  zero_tick: 2048
+  direction: 1
+- name: L1_knee
+  limit: [-2.25, 2.45]
+  kp: 36.0
+  kd: 2.0
+  effort_max: 2.94
+  bus: uart1_left
+  actuator_model: STS3215_12V
+  servo_id: 3
+  zero_tick: 2048
+  direction: 1
+- name: R1_yaw
+  limit: [-0.78, 0.78]
+  kp: 32.0
+  kd: 1.8
+  effort_max: 2.94
+  bus: uart2_right
+  actuator_model: STS3215_12V
+  servo_id: 4
+  zero_tick: 2048
+  direction: 1
+- name: R1_hip
+  limit: [-1.75, 1.75]
+  kp: 42.0
+  kd: 2.2
+  effort_max: 2.94
+  bus: uart2_right
+  actuator_model: STS3215_12V
+  servo_id: 5
+  zero_tick: 2048
+  direction: 1
+- name: R1_knee
+  limit: [-2.25, 2.45]
+  kp: 36.0
+  kd: 2.0
+  effort_max: 2.94
+  bus: uart2_right
+  actuator_model: STS3215_12V
+  servo_id: 6
+  zero_tick: 2048
+  direction: 1
+- name: L2_yaw
+  limit: [-0.78, 0.78]
+  kp: 32.0
+  kd: 1.8
+  effort_max: 2.94
+  bus: uart1_left
+  actuator_model: STS3215_12V
+  servo_id: 7
+  zero_tick: 2048
+  direction: 1
+- name: L2_hip
+  limit: [-1.75, 1.75]
+  kp: 42.0
+  kd: 2.2
+  effort_max: 2.94
+  bus: uart1_left
+  actuator_model: STS3215_12V
+  servo_id: 8
+  zero_tick: 2048
+  direction: 1
+- name: L2_knee
+  limit: [-2.25, 2.45]
+  kp: 36.0
+  kd: 2.0
+  effort_max: 2.94
+  bus: uart1_left
+  actuator_model: STS3215_12V
+  servo_id: 9
+  zero_tick: 2048
+  direction: 1
+- name: R2_yaw
+  limit: [-0.78, 0.78]
+  kp: 32.0
+  kd: 1.8
+  effort_max: 2.94
+  bus: uart2_right
+  actuator_model: STS3215_12V
+  servo_id: 10
+  zero_tick: 2048
+  direction: 1
+- name: R2_hip
+  limit: [-1.75, 1.75]
+  kp: 42.0
+  kd: 2.2
+  effort_max: 2.94
+  bus: uart2_right
+  actuator_model: STS3215_12V
+  servo_id: 11
+  zero_tick: 2048
+  direction: 1
+- name: R2_knee
+  limit: [-2.25, 2.45]
+  kp: 36.0
+  kd: 2.0
+  effort_max: 2.94
+  bus: uart2_right
+  actuator_model: STS3215_12V
+  servo_id: 12
+  zero_tick: 2048
+  direction: 1
+- name: L3_yaw
+  limit: [-0.78, 0.78]
+  kp: 32.0
+  kd: 1.8
+  effort_max: 2.94
+  bus: uart1_left
+  actuator_model: STS3215_12V
+  servo_id: 13
+  zero_tick: 2048
+  direction: 1
+- name: L3_hip
+  limit: [-1.75, 1.75]
+  kp: 42.0
+  kd: 2.2
+  effort_max: 2.94
+  bus: uart1_left
+  actuator_model: STS3215_12V
+  servo_id: 14
+  zero_tick: 2048
+  direction: 1
+- name: L3_knee
+  limit: [-2.25, 2.45]
+  kp: 36.0
+  kd: 2.0
+  effort_max: 2.94
+  bus: uart1_left
+  actuator_model: STS3215_12V
+  servo_id: 15
+  zero_tick: 2048
+  direction: 1
+- name: R3_yaw
+  limit: [-0.78, 0.78]
+  kp: 32.0
+  kd: 1.8
+  effort_max: 2.94
+  bus: uart2_right
+  actuator_model: STS3215_12V
+  servo_id: 16
+  zero_tick: 2048
+  direction: 1
+- name: R3_hip
+  limit: [-1.75, 1.75]
+  kp: 42.0
+  kd: 2.2
+  effort_max: 2.94
+  bus: uart2_right
+  actuator_model: STS3215_12V
+  servo_id: 17
+  zero_tick: 2048
+  direction: 1
+- name: R3_knee
+  limit: [-2.25, 2.45]
+  kp: 36.0
+  kd: 2.0
+  effort_max: 2.94
+  bus: uart2_right
+  actuator_model: STS3215_12V
+  servo_id: 18
+  zero_tick: 2048
+  direction: 1
+default_pose:
+- 0.000000
+- -0.558505
+- 1.745329
+- 0.000000
+- -0.558505
+- 1.745329
+- 0.000000
+- -0.558505
+- 1.745329
+- 0.000000
+- -0.558505
+- 1.745329
+- 0.000000
+- -0.558505
+- 1.745329
+- 0.000000
+- -0.558505
+- 1.745329
+feet:
+- L1_foot
+- R1_foot
+- L2_foot
+- R2_foot
+- L3_foot
+- R3_foot
+control:
+  physics_dt: 0.005
+  decimation: 4

@@ -1,0 +1,390 @@
+{
+  "schema_version": 1,
+  "robot_id": "hexapod_pi5",
+  "archetype": "hexapod",
+  "blueprint_sha256": "sha256:bba017f2e761a4875a7dbe2dfa3857fc7b393f04891890dbc3843f812130d560",
+  "robot_yaml_sha256": "sha256:d1832cca02a060b903e527198e2f8ed708e6bf4a553f860662ff1be0408491f5",
+  "model_xml_sha256": "sha256:4c6f9f9a966f9ace0deae781d678935ea946be8b1e6db66c6dc0c173d62b6586",
+  "manifest_sha256": "sha256:961eddc3159aad1e03172274b23a7236e376356301b09a88bcda783c46b0077a",
+  "physics_report_sha256": "sha256:e293d021769aca3085a7ccde44f30b3ce02e1b2be486b2eea33484951a21191d",
+  "physics_all_passed": true,
+  "parts": {
+    "00_TEST_COUPON": {
+      "qty": 0,
+      "stl_path": "cad/print_parts/00_TEST_COUPON.stl",
+      "stl_sha256": "sha256:0c7766fece13331f9f66d39049287f3599c0e79ae1330e2bc0d17931fcda6852",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 1,
+      "nut_pockets_required": 1,
+      "passive_horn_verified": true,
+      "passive_horn_required": true,
+      "wire_channels_verified": true,
+      "wire_channels_required": true
+    },
+    "01_CH_LOWER": {
+      "qty": 1,
+      "stl_path": "cad/print_parts/01_CH_LOWER.stl",
+      "stl_sha256": "sha256:f8355bf0ee7adea5664e517a1438463ba8cc13fdc1685cc992fa297d896c4379",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 4,
+      "nut_pockets_required": 4,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": true
+    },
+    "02_VISOR_POD": {
+      "qty": 1,
+      "stl_path": "cad/print_parts/02_VISOR_POD.stl",
+      "stl_sha256": "sha256:bac9b4eea8f035d4dc7e97a94b5db3fbb0b92693c3a8b6ef44030d48c246bc2a",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 0,
+      "nut_pockets_required": 0,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": true
+    },
+    "03_BRAIN_SLED": {
+      "qty": 1,
+      "stl_path": "cad/print_parts/03_BRAIN_SLED.stl",
+      "stl_sha256": "sha256:f334a0b39ca63deeedc281ca8a8fdf97167c8b8be55236540c2cd820676959c9",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 0,
+      "nut_pockets_required": 0,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": false
+    },
+    "03B_BUS_SHELF": {
+      "qty": 1,
+      "stl_path": "cad/print_parts/03B_BUS_SHELF.stl",
+      "stl_sha256": "sha256:3b5cf9a01776489d68fef9a3679528818a2bab14aade6621f2cc6a314cf0785c",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 0,
+      "nut_pockets_required": 0,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": false
+    },
+    "04_CH_TOP_LID": {
+      "qty": 1,
+      "stl_path": "cad/print_parts/04_CH_TOP_LID.stl",
+      "stl_sha256": "sha256:d8fead4d918c88766b2f334e6cf2ae0befaada284c818c29418e118cd546ef1d",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 0,
+      "nut_pockets_required": 0,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": false
+    },
+    "05_SKID_RAILS": {
+      "qty": 1,
+      "stl_path": "cad/print_parts/05_SKID_RAILS.stl",
+      "stl_sha256": "sha256:4d00fbc78a89f598740b1513938d091335a865702e9633ec130f4b1f366be752",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "TPU_95A",
+      "nut_pockets_verified": 0,
+      "nut_pockets_required": 0,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": false
+    },
+    "06_COXA_BOT": {
+      "qty": 6,
+      "stl_path": "cad/print_parts/06_COXA_BOT.stl",
+      "stl_sha256": "sha256:632f294a42bbae737296e9a42fd1fc0e7dc845138fc604dda138b5a6fa5a23c9",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 2,
+      "nut_pockets_required": 2,
+      "passive_horn_verified": true,
+      "passive_horn_required": true,
+      "wire_channels_verified": true,
+      "wire_channels_required": false
+    },
+    "07_COXA_TOP": {
+      "qty": 6,
+      "stl_path": "cad/print_parts/07_COXA_TOP.stl",
+      "stl_sha256": "sha256:12e9eeea5531986d7fe0d8ab7447aac614a77ce1b79970c5eb822aa36a04750a",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 0,
+      "nut_pockets_required": 0,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": true
+    },
+    "08_FEMUR_L": {
+      "qty": 6,
+      "stl_path": "cad/print_parts/08_FEMUR_L.stl",
+      "stl_sha256": "sha256:3002bfa5434541955d9b07a1d28c8af707249b035c857e6b8d14b32265d3abc0",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 0,
+      "nut_pockets_required": 0,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": true
+    },
+    "09_FEMUR_R": {
+      "qty": 6,
+      "stl_path": "cad/print_parts/09_FEMUR_R.stl",
+      "stl_sha256": "sha256:88efe0b7bb37e75bdb381099411fb06222de0bc641bda813fd0e76177285589a",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 3,
+      "nut_pockets_required": 3,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": true
+    },
+    "10_FEMUR_SPINE_SNAP": {
+      "qty": 6,
+      "stl_path": "cad/print_parts/10_FEMUR_SPINE_SNAP.stl",
+      "stl_sha256": "sha256:783e4c12f869ce8b369a18f9feee7e47081952b955e4677099844f21015f276c",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 0,
+      "nut_pockets_required": 0,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": true
+    },
+    "11_TIBIA_L": {
+      "qty": 6,
+      "stl_path": "cad/print_parts/11_TIBIA_L.stl",
+      "stl_sha256": "sha256:aa6fc93a88a6dbb5a922b67abf76a7cd8966b557a33bd4f305c07179dcc212d7",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 0,
+      "nut_pockets_required": 0,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": false
+    },
+    "12_TIBIA_R": {
+      "qty": 6,
+      "stl_path": "cad/print_parts/12_TIBIA_R.stl",
+      "stl_sha256": "sha256:b4c2ca3eab37f8c5c65cba4dffbc120683b16cafc6c944b3f07d5b5ed4ac1759",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "PETG",
+      "nut_pockets_verified": 2,
+      "nut_pockets_required": 2,
+      "passive_horn_verified": true,
+      "passive_horn_required": true,
+      "wire_channels_verified": true,
+      "wire_channels_required": false
+    },
+    "13_FOOT_TPU_CLAW": {
+      "qty": 6,
+      "stl_path": "cad/print_parts/13_FOOT_TPU_CLAW.stl",
+      "stl_sha256": "sha256:9dd14fbc17d0d8f6e1850d50bb72f15aad78ccd66cb6bee8f9b60f2faa791f2f",
+      "watertight": true,
+      "min_z_mm": 0.0,
+      "declared_material": "TPU_95A",
+      "nut_pockets_verified": 0,
+      "nut_pockets_required": 0,
+      "passive_horn_verified": true,
+      "passive_horn_required": false,
+      "wire_channels_verified": true,
+      "wire_channels_required": false
+    }
+  },
+  "plates": {
+    "Plate_00_Test_Kuponu": {
+      "print_repeats": 1,
+      "stl_path": "cad/print_plates/Plate_00_Test_Kuponu.stl",
+      "stl_sha256": "sha256:291a5e18bdd7ca81b5462afdf83933159cb9c76bde841262b1855c226974c0cb",
+      "bbox_mm": [
+        66.0,
+        48.0,
+        12.0
+      ],
+      "fit_on_bed": true,
+      "bed_max_xy_mm": 220.0,
+      "material": "PETG",
+      "parts": [
+        "00_TEST_COUPON"
+      ]
+    },
+    "Plate_01_Govde_AnaTekne": {
+      "print_repeats": 1,
+      "stl_path": "cad/print_plates/Plate_01_Govde_AnaTekne.stl",
+      "stl_sha256": "sha256:f8355bf0ee7adea5664e517a1438463ba8cc13fdc1685cc992fa297d896c4379",
+      "bbox_mm": [
+        206.0,
+        155.8,
+        39.2
+      ],
+      "fit_on_bed": true,
+      "bed_max_xy_mm": 220.0,
+      "material": "PETG",
+      "parts": [
+        "01_CH_LOWER"
+      ]
+    },
+    "Plate_02_Kapak_Vizor_Kizak_A": {
+      "print_repeats": 1,
+      "stl_path": "cad/print_plates/Plate_02_Kapak_Vizor_Kizak_A.stl",
+      "stl_sha256": "sha256:d8fead4d918c88766b2f334e6cf2ae0befaada284c818c29418e118cd546ef1d",
+      "bbox_mm": [
+        206.0,
+        155.8,
+        21.4
+      ],
+      "fit_on_bed": true,
+      "bed_max_xy_mm": 220.0,
+      "material": "PETG",
+      "parts": [
+        "04_CH_TOP_LID"
+      ]
+    },
+    "Plate_02_Kapak_Vizor_Kizak_B": {
+      "print_repeats": 1,
+      "stl_path": "cad/print_plates/Plate_02_Kapak_Vizor_Kizak_B.stl",
+      "stl_sha256": "sha256:efb8d6f474f36f5499537f3099b78502a7bb6d1f468e495d533b62bd49981a71",
+      "bbox_mm": [
+        194.7,
+        128.3,
+        16.0
+      ],
+      "fit_on_bed": true,
+      "bed_max_xy_mm": 220.0,
+      "material": "PETG",
+      "parts": [
+        "02_VISOR_POD",
+        "03_BRAIN_SLED",
+        "03B_BUS_SHELF"
+      ]
+    },
+    "Plate_03_1x_Bacak_Seti": {
+      "print_repeats": 6,
+      "stl_path": "cad/print_plates/Plate_03_1x_Bacak_Seti.stl",
+      "stl_sha256": "sha256:bf2f2ae92f31ff4812596200dada9c49fa0b9641f2fd3f076f35f4291d46d669",
+      "bbox_mm": [
+        185.5,
+        155.24,
+        24.05
+      ],
+      "fit_on_bed": true,
+      "bed_max_xy_mm": 220.0,
+      "material": "PETG",
+      "parts": [
+        "06_COXA_BOT",
+        "07_COXA_TOP",
+        "08_FEMUR_L",
+        "09_FEMUR_R",
+        "10_FEMUR_SPINE_SNAP",
+        "11_TIBIA_L",
+        "12_TIBIA_R"
+      ]
+    },
+    "Plate_04_TPU_Ayak_ve_Kizak": {
+      "print_repeats": 1,
+      "stl_path": "cad/print_plates/Plate_04_TPU_Ayak_ve_Kizak.stl",
+      "stl_sha256": "sha256:7ad747d852d0308e1291544d23335b99734dd880b8a3c74740bb87d13f1338a1",
+      "bbox_mm": [
+        212.39,
+        102.3,
+        23.4
+      ],
+      "fit_on_bed": true,
+      "bed_max_xy_mm": 220.0,
+      "material": "TPU 95A",
+      "parts": [
+        "05_SKID_RAILS",
+        "13_FOOT_TPU_CLAW#1",
+        "13_FOOT_TPU_CLAW#2",
+        "13_FOOT_TPU_CLAW#3",
+        "13_FOOT_TPU_CLAW#4",
+        "13_FOOT_TPU_CLAW#5",
+        "13_FOOT_TPU_CLAW#6"
+      ]
+    }
+  },
+  "manual": {
+    "html_path": "manual/KURULUM_KITAPCIGI.html",
+    "html_sha256": "sha256:8f348ac1b79cd3348dee7202bb809eaf5c2d57b99cb4ccb388d15d2c7a90333f",
+    "md_path": "manual/KURULUM_KITAPCIGI.md",
+    "md_sha256": "sha256:95a35e198265527d67a6eb216a569d3537661e930de09803a0b26ddde889e4a3",
+    "bom_csv_path": "manual/BOM.csv",
+    "bom_csv_sha256": "sha256:dcf4730f56afa000bbe24c50dee6aa21e04c8125a95966edf6c48dbf3ac59cc8",
+    "images": [
+      {
+        "path": "manual/manual_images/pi5_manual_00_full_vs_parts.png",
+        "sha256": "sha256:54232835fbe83f44b232ebc1b451d8868e6a305f4284bace9de9d880c51ad6bd"
+      },
+      {
+        "path": "manual/manual_images/pi5_manual_01_print_plates_map.png",
+        "sha256": "sha256:6a336ada09b6e6bc956a0c0b009f34c363da9fea16993c820d5de03e57a2fcf8"
+      },
+      {
+        "path": "manual/manual_images/pi5_manual_02_chassis_electronics_wiring.png",
+        "sha256": "sha256:3d00c1ec23bc0b593b81944b89e3b013a5cf9a70e799fff7775ff40af09e53fb"
+      },
+      {
+        "path": "manual/manual_images/pi5_manual_03_visor_and_brain_sled.png",
+        "sha256": "sha256:7e2e026516a8f67cbf5bcaefb9ba32adf0b007447d96ca0e035770f41a4b0451"
+      },
+      {
+        "path": "manual/manual_images/pi5_manual_04_leg_clamshell_exploded.png",
+        "sha256": "sha256:2af6e801b835643e12ec8f50c6c27240108e4007330e24b4d87062c3f600f964"
+      },
+      {
+        "path": "manual/manual_images/pi5_manual_05_wiring_and_servo_id_map.png",
+        "sha256": "sha256:4b7562c54e230e8104fe236051620939e807b2718b7df5af3015806db62b110d"
+      }
+    ]
+  },
+  "policies": [
+    {
+      "slot": "walk",
+      "path": "policies/walk.json",
+      "sha256": "sha256:9ec15951d95de2fcf5c297e85a808a21929536da036a646852ec0553b062eced",
+      "robot_hash": "sha256:d1832cca02a060b903e527198e2f8ed708e6bf4a553f860662ff1be0408491f5",
+      "obs_len": 69,
+      "action_len": 18,
+      "control_hz": 50.0,
+      "parity_passed": true,
+      "max_abs_diff": 4.746147780343435e-09
+    }
+  ],
+  "gates": {
+    "schema": "PASS",
+    "dfam_material": "PASS",
+    "physics": "PASS",
+    "manual_bom": "PASS",
+    "policy_hash": "PASS"
+  },
+  "bundle_sha256": "sha256:15c240391f6b49425cccc6a69e4d2193a1a7d44c5860b90539d9c05b9055ecd9"
+}

@@ -1,0 +1,212 @@
+name: octopod_8leg
+schema_version: 1
+units: SI
+frame:
+  up: +Z
+  forward: +X
+joints:
+- name: L1_yaw
+  limit:
+  - -0.6
+  - 0.6
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L1_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L1_knee
+  limit:
+  - -0.5
+  - 1.5
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R1_yaw
+  limit:
+  - -0.6
+  - 0.6
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R1_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R1_knee
+  limit:
+  - -0.5
+  - 1.5
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L2_yaw
+  limit:
+  - -0.6
+  - 0.6
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L2_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L2_knee
+  limit:
+  - -0.5
+  - 1.5
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R2_yaw
+  limit:
+  - -0.6
+  - 0.6
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R2_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R2_knee
+  limit:
+  - -0.5
+  - 1.5
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L3_yaw
+  limit:
+  - -0.6
+  - 0.6
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L3_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L3_knee
+  limit:
+  - -0.5
+  - 1.5
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R3_yaw
+  limit:
+  - -0.6
+  - 0.6
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R3_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R3_knee
+  limit:
+  - -0.5
+  - 1.5
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L4_yaw
+  limit:
+  - -0.6
+  - 0.6
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L4_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: L4_knee
+  limit:
+  - -0.5
+  - 1.5
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R4_yaw
+  limit:
+  - -0.6
+  - 0.6
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R4_hip
+  limit:
+  - -0.8
+  - 0.8
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+- name: R4_knee
+  limit:
+  - -0.5
+  - 1.5
+  kp: 50.0
+  kd: 1.5
+  effort_max: 25.0
+default_pose:
+- 0.0
+- -0.2
+- 0.2
+- 0.0
+- -0.2
+- 0.2
+- 0.0
+- -0.2
+- 0.2
+- 0.0
+- -0.2
+- 0.2
+- 0.0
+- -0.2
+- 0.2
+- 0.0
+- -0.2
+- 0.2
+- 0.0
+- -0.2
+- 0.2
+- 0.0
+- -0.2
+- 0.2
+feet:
+- L1_foot
+- R1_foot
+- L2_foot
+- R2_foot
+- L3_foot
+- R3_foot
+- L4_foot
+- R4_foot
+control:
+  physics_dt: 0.005
+  decimation: 4

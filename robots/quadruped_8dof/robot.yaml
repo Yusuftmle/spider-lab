@@ -78,6 +78,3 @@ feet:
 control:
   physics_dt: 0.005
   decimation: 4
-visual:
-  mesh: null
-  body_map: {}

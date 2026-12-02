@@ -12,9 +12,28 @@ class PythonMlpRunner:
     def __init__(self, artifact: Dict[str, Any]) -> None:
         self.manifest = artifact["manifest"]
         self.weights = artifact["weights"]
-        self.layers = self.manifest["network"]["layers"]
-        self.normalizer = self.manifest["normalizer"]
-        self.action_spec = self.manifest["action_spec"]
+        self.normalizer = self.manifest.get("normalizer", {})
+        self.action_spec = self.manifest.get("action_spec", {})
+
+        # Flexible layer detection (compatible with both network.layers and architecture.layers)
+        if "network" in self.manifest and isinstance(self.manifest["network"].get("layers"), list):
+            self.layers = [{"act": l.get("act", "linear")} for l in self.manifest["network"]["layers"]]
+        elif "architecture" in self.manifest and isinstance(self.manifest["architecture"].get("layers"), list):
+            arch = self.manifest["architecture"]
+            default_act = arch.get("activation", "elu").lower()
+            out_act = arch.get("output_activation", "linear").lower()
+            num_layers = len(arch["layers"]) - 1
+            self.layers = []
+            for i in range(num_layers):
+                is_out = (i == num_layers - 1)
+                self.layers.append({"act": out_act if is_out else default_act})
+        else:
+            self.layers = []
+            i = 0
+            while f"layer_{i}_w" in self.weights:
+                has_next = f"layer_{i+1}_w" in self.weights
+                self.layers.append({"act": "elu" if has_next else "linear"})
+                i += 1
 
     def normalize(self, obs: List[float]) -> List[float]:
         mean = self.normalizer["mean"]

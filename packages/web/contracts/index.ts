@@ -35,6 +35,11 @@ export interface ObsTermSpec {
   dim: number;
   scale?: number;
   clip?: number;
+  real_sensor?: {
+    type?: string;
+    frequency_hz?: number;
+    [key: string]: unknown;
+  };
 }
 
 export interface ActionSpec {
@@ -58,16 +63,28 @@ export interface NetworkLayerSpec {
 
 export interface PolicyManifest {
   schema_version: number;
-  robot: string;
+  robot?: string;
+  robot_name?: string;
   robot_hash: string;
+  kind?: 'perpetual' | 'episodic' | 'continuous';
+  slot?: string;
+  skill?: string;
+  duration_s?: number;
+  description?: string;
   obs_spec: ObsTermSpec[];
-  action_spec: ActionSpec;
+  action_spec?: ActionSpec;
   normalizer: NormalizerSpec;
-  control: ControlSpec;
-  network: {
+  control?: ControlSpec;
+  network?: {
     layers: NetworkLayerSpec[];
   };
-  weights_sha256: string;
+  architecture?: {
+    type?: string;
+    layers: number[];
+    activation?: string;
+    output_activation?: string;
+  };
+  weights_sha256?: string;
 }
 
 export interface PolicyArtifact {

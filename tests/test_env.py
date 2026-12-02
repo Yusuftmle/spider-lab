@@ -156,3 +156,29 @@ def test_vector_env_execution():
         assert rew.shape == (num_envs,)
         assert done.shape == (num_envs,)
         assert len(infos) == num_envs
+
+
+def test_gait_phase_frequency_from_obs_spec():
+    robot_yaml = WORKSPACE_ROOT / "robots" / "quadruped_8dof" / "robot.yaml"
+    spec = load_robot_spec(robot_yaml)
+    ctx = make_dummy_context(spec, cmd_vel=(0.0, 0.0, 0.8))
+    ctx.state.time = 0.25
+
+    obs_default = build_observation_vector([ObsTermSpec("gait_phase", 2)], ctx)
+    obs_185 = build_observation_vector(
+        [ObsTermSpec("gait_phase", 2, real_sensor={"type": "software_clock", "frequency_hz": 1.85})],
+        ctx,
+    )
+    assert math.isclose(obs_default[0], math.sin(2.0 * math.pi * 1.5 * 0.25), rel_tol=1e-6, abs_tol=1e-6)
+    assert math.isclose(obs_default[1], math.cos(2.0 * math.pi * 1.5 * 0.25), rel_tol=1e-6, abs_tol=1e-6)
+    assert math.isclose(obs_185[0], math.sin(2.0 * math.pi * 1.85 * 0.25), rel_tol=1e-6, abs_tol=1e-6)
+    assert math.isclose(obs_185[1], math.cos(2.0 * math.pi * 1.85 * 0.25), rel_tol=1e-6, abs_tol=1e-6)
+
+    ctx_idle = make_dummy_context(spec, cmd_vel=(0.0, 0.0, 0.0))
+    ctx_idle.state.time = 0.25
+    obs_idle = build_observation_vector(
+        [ObsTermSpec("gait_phase", 2, real_sensor={"type": "software_clock", "frequency_hz": 1.85})],
+        ctx_idle,
+    )
+    assert obs_idle == [0.0, 1.0]
+

@@ -55,7 +55,12 @@
           },
           "kp": { "type": "number", "minimum": 0 },
           "kd": { "type": "number", "minimum": 0 },
-          "effort_max": { "type": "number", "minimum": 0 }
+          "effort_max": { "type": "number", "minimum": 0 },
+          "bus": { "type": "string" },
+          "actuator_model": { "type": "string" },
+          "servo_id": { "type": "integer", "minimum": 0, "maximum": 253 },
+          "zero_tick": { "type": "integer", "minimum": 0 },
+          "direction": { "type": "integer", "enum": [-1, 1] }
         }
       }
     },
@@ -91,6 +96,10 @@
         "mesh": { "type": ["string", "null"] },
         "body_map": { "type": "object" }
       }
+    },
+    "hardware": {
+      "type": "object",
+      "description": "İsteğe bağlı fiziksel bus, sensör ve mekanik donanım haritası"
     }
   }
 }

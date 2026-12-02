@@ -1,0 +1,14 @@
+{
+  "policy_path": "C:\\Users\\hucks\\OneDrive\\Desktop\\spider-robot\\robots\\bundles\\hexapod_compact\\release\\policies\\walk.json",
+  "policy_sha256": "sha256:55f5b9ea42581f9c4d09cfe0abb40ae1d5528239852d439f04e140e89dbb41be",
+  "robot_hash": "sha256:723db9ad2e8e291ffecd2f2eef3121f4803f229bca0063d0f188fd832c7bca6b",
+  "obs_len": 69,
+  "action_len": 18,
+  "control_hz": 50.0,
+  "num_samples": 1000,
+  "tolerance": 1e-05,
+  "max_abs_diff": 4.746147780343435e-09,
+  "rust_checked": false,
+  "rust_max_abs_diff": null,
+  "passed": true
+}

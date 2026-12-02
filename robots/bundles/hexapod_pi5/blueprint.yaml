@@ -1,0 +1,104 @@
+id: hexapod_pi5
+schema_version: 1
+archetype: hexapod
+preset: pi5
+description: 206x161 mm Raspberry Pi 5 + Active Cooler + 18-DOF STS3215 Hexapod Paketi
+
+hardware:
+  controller: raspberry_pi_5
+  battery: lipo_3s_2200mah_xt60
+  bus_adapter: waveshare_bus_adapter_a
+  servos:
+    - model: STS3215_12V
+      count: 18
+      bus: dual_uart_ch1_ch2
+      min_torque_nm: 2.94
+  sensors:
+    - model: vl53l8cx_tof
+      count: 2
+      bus: i2c_mux
+    - model: mpu6050_gy521
+      count: 1
+      bus: i2c_main
+    - model: mlx90640_thermal
+      count: 1
+      bus: i2c_mux
+    - model: rpi_cam_wide
+      count: 1
+      bus: csi
+    - model: tca9548a_mux
+      count: 1
+      bus: i2c_main
+    - model: ubec_5v_3a
+      count: 1
+      bus: power
+
+cad:
+  chassis_mm:
+    length: 206.0
+    width: 161.0
+    height: 40.8
+    bay_length: 158.0
+    bay_width: 86.0
+    bay_inner_height: 48.0
+    canopy_extra_z: 17.0
+  link_lengths_mm:
+    coxa: 55.0
+    femur: 82.0
+    tibia: 100.0
+    foot_radius: 10.5
+  nozzle_mm: 0.40
+  wall_mm: 2.40
+  print_bed_max_xy_mm: 220.0
+  allow_diagonal_plate_warning: true
+  material_assignments:
+    structural: PETG
+    rf_lid: PETG
+    flexible: TPU 95A
+    test_coupon: PETG
+
+dfam_requirements:
+  require_m3_nut_pockets: true
+  m3_nut_flat_mm: 5.80
+  require_passive_horns: true
+  passive_horn_pocket_d_mm: 20.50
+  require_external_power_switch: true
+  require_usbc_access: true
+  require_wire_channels: true
+  require_calibration_coupon: true
+  min_electronics_gap_mm: 1.5
+  min_wiring_corridor_mm: 20.0
+
+physics_gates:
+  max_static_tilt_deg: 2.5
+  torque_limit_nm: 2.94
+  step_height_mm: 22.0
+  self_collision_poses: 200
+  enable_voltage_sag: true
+  voltage_nominal_v: 12.0
+  voltage_sag_test_v: 10.2
+
+rl_contract:
+  control_hz: 50.0
+  physics_dt: 0.005
+  default_pose:
+    - 0.0
+    - -0.383972
+    - 1.466077
+    - 0.0
+    - -0.383972
+    - 1.466077
+    - 0.0
+    - -0.383972
+    - 1.466077
+    - 0.0
+    - -0.383972
+    - 1.466077
+    - 0.0
+    - -0.383972
+    - 1.466077
+    - 0.0
+    - -0.383972
+    - 1.466077
+  action_scale: 0.35
+  observation_profile: tactical_hexapod_18dof_v1

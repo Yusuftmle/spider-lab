@@ -1,0 +1,172 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "IpcProtocolMessage",
+  "description": "Rust 3'lü servis (robotd / sensord / linkd / robotctl) JSON-RPC 2.0 NDJSON mesaj sözleşmesi",
+  "type": "object",
+  "required": ["jsonrpc", "method"],
+  "additionalProperties": false,
+  "properties": {
+    "jsonrpc": { "type": "string", "const": "2.0" },
+    "id": { "type": ["integer", "string", "null"] },
+    "method": {
+      "type": "string",
+      "enum": [
+        "hello",
+        "robot.set_command",
+        "robot.get_health",
+        "robot.load_policy",
+        "robot.relax",
+        "robot.init_servos",
+        "robot.get_state",
+        "robot.subscribe",
+        "sensor.frame",
+        "robot.telemetry"
+      ]
+    },
+    "params": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "method": { "const": "hello" } } },
+      "then": {
+        "required": ["params"],
+        "properties": {
+          "params": {
+            "type": "object",
+            "required": ["client"],
+            "additionalProperties": false,
+            "properties": {
+              "client": { "type": "string", "minLength": 1 },
+              "api_version": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "method": { "const": "robot.set_command" } } },
+      "then": {
+        "required": ["params"],
+        "properties": {
+          "params": {
+            "type": "object",
+            "required": ["vx", "vy", "wz", "mode"],
+            "additionalProperties": false,
+            "properties": {
+              "vx": { "type": "number" },
+              "vy": { "type": "number" },
+              "wz": { "type": "number" },
+              "mode": { "type": "string", "enum": ["walk", "prowl", "threat", "climb", "stand", "relax"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "method": { "const": "sensor.frame" } } },
+      "then": {
+        "required": ["params"],
+        "properties": {
+          "params": {
+            "type": "object",
+            "required": ["seq", "t_ns", "imu_quat", "imu_gyro", "projected_gravity", "stale"],
+            "additionalProperties": false,
+            "properties": {
+              "seq": { "type": "integer", "minimum": 0 },
+              "t_ns": { "type": "integer", "minimum": 0 },
+              "imu_quat": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number" } },
+              "imu_gyro": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
+              "projected_gravity": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
+              "tof_grid_mm": { "type": ["array", "null"], "items": { "type": "integer" } },
+              "thermal_max_c": { "type": ["number", "null"] },
+              "stale": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "method": { "const": "robot.telemetry" } } },
+      "then": {
+        "required": ["params"],
+        "properties": {
+          "params": {
+            "type": "object",
+            "required": [
+              "seq",
+              "t_ns",
+              "robot_id",
+              "robot_hash",
+              "mode",
+              "healthy",
+              "bus_voltage_v",
+              "joint_pos",
+              "joint_targets",
+              "sensor_stale",
+              "safety_limits",
+              "loop_hz"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "seq": { "type": "integer", "minimum": 0 },
+              "t_ns": { "type": "integer", "minimum": 0 },
+              "robot_id": { "type": "string", "minLength": 1 },
+              "robot_hash": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+              "mode": { "type": "string", "enum": ["walk", "prowl", "threat", "climb", "stand", "relax"] },
+              "healthy": { "type": "boolean" },
+              "bus_voltage_v": { "type": "number" },
+              "joint_pos": { "type": "array", "items": { "type": "number" } },
+              "joint_targets": { "type": "array", "items": { "type": "number" } },
+              "sensor_stale": { "type": "boolean" },
+              "safety_limits": { "type": "array", "items": { "type": "string" } },
+              "loop_hz": { "type": "number", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "method": { "const": "robot.load_policy" } } },
+      "then": {
+        "required": ["params"],
+        "properties": {
+          "params": {
+            "type": "object",
+            "required": ["slot", "path"],
+            "additionalProperties": false,
+            "properties": {
+              "slot": { "type": "string", "minLength": 1 },
+              "path": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "method": {
+            "enum": [
+              "robot.get_health",
+              "robot.relax",
+              "robot.init_servos",
+              "robot.get_state",
+              "robot.subscribe"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "preset": "pi5",
+  "chassis_length_mm": 206.0,
+  "coxa_len_m": 0.055,
+  "femur_len_m": 0.082,
+  "tibia_len_m": 0.1,
+  "foot_radius_m": 0.0105,
+  "stand_height_m": 0.0680770186257879,
+  "hip_pitch_deg": 22.0,
+  "knee_pitch_deg": -84.0,
+  "r_nominal_m": 0.17797623235306564,
+  "nose_x_m": 0.103,
+  "legs": [
+    {
+      "name": "L1",
+      "yaw_x_m": 0.086,
+      "yaw_y_m": 0.061,
+      "base_yaw_rad": 0.4188790204786391,
+      "side_sign": 1.0
+    },
+    {
+      "name": "R1",
+      "yaw_x_m": 0.086,
+      "yaw_y_m": -0.061,
+      "base_yaw_rad": -0.4188790204786391,
+      "side_sign": -1.0
+    },
+    {
+      "name": "L2",
+      "yaw_x_m": 0.0,
+      "yaw_y_m": 0.066,
+      "base_yaw_rad": 1.5707963267948966,
+      "side_sign": 1.0
+    },
+    {
+      "name": "R2",
+      "yaw_x_m": 0.0,
+      "yaw_y_m": -0.066,
+      "base_yaw_rad": -1.5707963267948966,
+      "side_sign": -1.0
+    },
+    {
+      "name": "L3",
+      "yaw_x_m": -0.086,
+      "yaw_y_m": 0.061,
+      "base_yaw_rad": 2.722713633111154,
+      "side_sign": 1.0
+    },
+    {
+      "name": "R3",
+      "yaw_x_m": -0.086,
+      "yaw_y_m": -0.061,
+      "base_yaw_rad": -2.722713633111154,
+      "side_sign": -1.0
+    }
+  ]
+}

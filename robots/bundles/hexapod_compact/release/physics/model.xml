@@ -1,0 +1,187 @@
+<mujoco model="hexapod_cad_compact">
+  <compiler angle="radian" inertiafromgeom="auto"/>
+  <option timestep="0.005" gravity="0 0 -9.81" iterations="50" tolerance="1e-10" integrator="implicitfast"/>
+  <default>
+    <joint armature="0.022" damping="0.45" limited="true"/>
+    <geom contype="1" conaffinity="1" condim="4" friction="1.20 0.025 0.006" solref="0.015 1.0" solimp="0.9 0.95 0.001"/>
+    <motor ctrlrange="-4.2 4.2" ctrllimited="true"/>
+  </default>
+  <asset>
+    <texture type="2d" name="texplane" builtin="checker" rgb1="0.2 0.24 0.3" rgb2="0.14 0.16 0.22" width="512" height="512"/>
+    <material name="matplane" texture="texplane" texrepeat="15 15" texuniform="true" reflectance="0.1"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 2" dir="0 0 -1" directional="true"/>
+    <geom name="floor" pos="0 0 0" size="0 0 1" type="plane" material="matplane" friction="1.2 0.02 0.005"/>
+    <body name="torso" pos="0 0 0.06071">
+      <freejoint name="root"/>
+      <geom name="torso_geom" type="box" pos="0 0 -0.003" size="0.0840 0.0380 0.017" mass="0.634" rgba="0.14 0.16 0.19 1"/>
+      <geom name="torso_canopy_col" type="box" pos="0 0 0.0260" size="0.0655 0.0274 0.011" mass="0.246" rgba="0.18 0.20 0.24 1"/>
+      <site name="imu_com" pos="0 0 0" size="0.01"/>
+      <site name="internal_pcb_antenna" pos="0.030 0 0.0320" size="0.012 0.008 0.002" type="box" rgba="0.12 0.45 0.25 0.9"/>
+      <site name="tof_front_l" pos="0.0910 0.0205 0.000" size="0.006"/>
+      <site name="tof_front_r" pos="0.0910 -0.0205 0.000" size="0.006"/>
+      <site name="cam_rgb_wide" pos="0.0920 0.000 0.006" size="0.007" rgba="0.15 0.75 0.95 1"/>
+      <site name="cam_mlx90640" pos="0.0910 0.000 -0.006" size="0.006" rgba="0.95 0.45 0.12 1"/>
+      <site name="tof_side_l" pos="0.000 0.0650 0.000" size="0.006"/>
+      <site name="tof_side_r" pos="0.000 -0.0650 0.000" size="0.006"/>
+      <site name="tof_rear" pos="-0.0910 0.000 0.002" size="0.006"/>
+      <body name="L1_yaw_link" pos="0.06400 0.04650 0" quat="0.978148 0 0 0.207912">
+        <joint name="L1_yaw" type="hinge" axis="0 0 1" range="-0.78 0.78"/>
+        <geom name="L1_coxa_col" type="capsule" fromto="0.006 0 0 0.05400 0 0" size="0.014" mass="0.068" rgba="0.32 0.36 0.42 0.85"/>
+        <body name="L1_hip_link" pos="0.05400 0 0">
+          <joint name="L1_hip" type="hinge" axis="0 1 0" range="-1.75 1.75"/>
+          <geom name="L1_femur_col" type="capsule" fromto="0.008 0 0 0.07000 0 0" size="0.014" mass="0.072" rgba="0.20 0.24 0.30 0.85"/>
+          <body name="L1_knee_link" pos="0.07000 0 0">
+            <joint name="L1_knee" type="hinge" axis="0 1 0" range="-2.25 2.45"/>
+            <geom name="L1_tibia_col" type="capsule" fromto="0.010 0 0 0.08600 0 0" size="0.010" mass="0.016" rgba="0.24 0.28 0.34 0.85"/>
+            <body name="L1_foot_body" pos="0.09200 0 0">
+              <geom name="L1_foot" type="sphere" pos="0 0 0" size="0.0105" condim="4" friction="1.25 0.03 0.006" mass="0.010" rgba="0.10 0.12 0.15 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="R1_yaw_link" pos="0.06400 -0.04650 0" quat="0.978148 0 0 -0.207912">
+        <joint name="R1_yaw" type="hinge" axis="0 0 1" range="-0.78 0.78"/>
+        <geom name="R1_coxa_col" type="capsule" fromto="0.006 0 0 0.05400 0 0" size="0.014" mass="0.068" rgba="0.32 0.36 0.42 0.85"/>
+        <body name="R1_hip_link" pos="0.05400 0 0">
+          <joint name="R1_hip" type="hinge" axis="0 1 0" range="-1.75 1.75"/>
+          <geom name="R1_femur_col" type="capsule" fromto="0.008 0 0 0.07000 0 0" size="0.014" mass="0.072" rgba="0.20 0.24 0.30 0.85"/>
+          <body name="R1_knee_link" pos="0.07000 0 0">
+            <joint name="R1_knee" type="hinge" axis="0 1 0" range="-2.25 2.45"/>
+            <geom name="R1_tibia_col" type="capsule" fromto="0.010 0 0 0.08600 0 0" size="0.010" mass="0.016" rgba="0.24 0.28 0.34 0.85"/>
+            <body name="R1_foot_body" pos="0.09200 0 0">
+              <geom name="R1_foot" type="sphere" pos="0 0 0" size="0.0105" condim="4" friction="1.25 0.03 0.006" mass="0.010" rgba="0.10 0.12 0.15 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="L2_yaw_link" pos="0.00000 0.04900 0" quat="0.707107 0 0 0.707107">
+        <joint name="L2_yaw" type="hinge" axis="0 0 1" range="-0.78 0.78"/>
+        <geom name="L2_coxa_col" type="capsule" fromto="0.006 0 0 0.05400 0 0" size="0.014" mass="0.068" rgba="0.32 0.36 0.42 0.85"/>
+        <body name="L2_hip_link" pos="0.05400 0 0">
+          <joint name="L2_hip" type="hinge" axis="0 1 0" range="-1.75 1.75"/>
+          <geom name="L2_femur_col" type="capsule" fromto="0.008 0 0 0.07000 0 0" size="0.014" mass="0.072" rgba="0.20 0.24 0.30 0.85"/>
+          <body name="L2_knee_link" pos="0.07000 0 0">
+            <joint name="L2_knee" type="hinge" axis="0 1 0" range="-2.25 2.45"/>
+            <geom name="L2_tibia_col" type="capsule" fromto="0.010 0 0 0.08600 0 0" size="0.010" mass="0.016" rgba="0.24 0.28 0.34 0.85"/>
+            <body name="L2_foot_body" pos="0.09200 0 0">
+              <geom name="L2_foot" type="sphere" pos="0 0 0" size="0.0105" condim="4" friction="1.25 0.03 0.006" mass="0.010" rgba="0.10 0.12 0.15 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="R2_yaw_link" pos="0.00000 -0.04900 0" quat="0.707107 0 0 -0.707107">
+        <joint name="R2_yaw" type="hinge" axis="0 0 1" range="-0.78 0.78"/>
+        <geom name="R2_coxa_col" type="capsule" fromto="0.006 0 0 0.05400 0 0" size="0.014" mass="0.068" rgba="0.32 0.36 0.42 0.85"/>
+        <body name="R2_hip_link" pos="0.05400 0 0">
+          <joint name="R2_hip" type="hinge" axis="0 1 0" range="-1.75 1.75"/>
+          <geom name="R2_femur_col" type="capsule" fromto="0.008 0 0 0.07000 0 0" size="0.014" mass="0.072" rgba="0.20 0.24 0.30 0.85"/>
+          <body name="R2_knee_link" pos="0.07000 0 0">
+            <joint name="R2_knee" type="hinge" axis="0 1 0" range="-2.25 2.45"/>
+            <geom name="R2_tibia_col" type="capsule" fromto="0.010 0 0 0.08600 0 0" size="0.010" mass="0.016" rgba="0.24 0.28 0.34 0.85"/>
+            <body name="R2_foot_body" pos="0.09200 0 0">
+              <geom name="R2_foot" type="sphere" pos="0 0 0" size="0.0105" condim="4" friction="1.25 0.03 0.006" mass="0.010" rgba="0.10 0.12 0.15 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="L3_yaw_link" pos="-0.06400 0.04650 0" quat="0.207912 0 0 0.978148">
+        <joint name="L3_yaw" type="hinge" axis="0 0 1" range="-0.78 0.78"/>
+        <geom name="L3_coxa_col" type="capsule" fromto="0.006 0 0 0.05400 0 0" size="0.014" mass="0.068" rgba="0.32 0.36 0.42 0.85"/>
+        <body name="L3_hip_link" pos="0.05400 0 0">
+          <joint name="L3_hip" type="hinge" axis="0 1 0" range="-1.75 1.75"/>
+          <geom name="L3_femur_col" type="capsule" fromto="0.008 0 0 0.07000 0 0" size="0.014" mass="0.072" rgba="0.20 0.24 0.30 0.85"/>
+          <body name="L3_knee_link" pos="0.07000 0 0">
+            <joint name="L3_knee" type="hinge" axis="0 1 0" range="-2.25 2.45"/>
+            <geom name="L3_tibia_col" type="capsule" fromto="0.010 0 0 0.08600 0 0" size="0.010" mass="0.016" rgba="0.24 0.28 0.34 0.85"/>
+            <body name="L3_foot_body" pos="0.09200 0 0">
+              <geom name="L3_foot" type="sphere" pos="0 0 0" size="0.0105" condim="4" friction="1.25 0.03 0.006" mass="0.010" rgba="0.10 0.12 0.15 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="R3_yaw_link" pos="-0.06400 -0.04650 0" quat="0.207912 0 0 -0.978148">
+        <joint name="R3_yaw" type="hinge" axis="0 0 1" range="-0.78 0.78"/>
+        <geom name="R3_coxa_col" type="capsule" fromto="0.006 0 0 0.05400 0 0" size="0.014" mass="0.068" rgba="0.32 0.36 0.42 0.85"/>
+        <body name="R3_hip_link" pos="0.05400 0 0">
+          <joint name="R3_hip" type="hinge" axis="0 1 0" range="-1.75 1.75"/>
+          <geom name="R3_femur_col" type="capsule" fromto="0.008 0 0 0.07000 0 0" size="0.014" mass="0.072" rgba="0.20 0.24 0.30 0.85"/>
+          <body name="R3_knee_link" pos="0.07000 0 0">
+            <joint name="R3_knee" type="hinge" axis="0 1 0" range="-2.25 2.45"/>
+            <geom name="R3_tibia_col" type="capsule" fromto="0.010 0 0 0.08600 0 0" size="0.010" mass="0.016" rgba="0.24 0.28 0.34 0.85"/>
+            <body name="R3_foot_body" pos="0.09200 0 0">
+              <geom name="R3_foot" type="sphere" pos="0 0 0" size="0.0105" condim="4" friction="1.25 0.03 0.006" mass="0.010" rgba="0.10 0.12 0.15 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="torso" body2="L1_yaw_link"/>
+    <exclude body1="torso" body2="L1_hip_link"/>
+    <exclude body1="L1_yaw_link" body2="L1_hip_link"/>
+    <exclude body1="L1_hip_link" body2="L1_knee_link"/>
+    <exclude body1="L1_knee_link" body2="L1_foot_body"/>
+    <exclude body1="L1_yaw_link" body2="L1_knee_link"/>
+    <exclude body1="torso" body2="R1_yaw_link"/>
+    <exclude body1="torso" body2="R1_hip_link"/>
+    <exclude body1="R1_yaw_link" body2="R1_hip_link"/>
+    <exclude body1="R1_hip_link" body2="R1_knee_link"/>
+    <exclude body1="R1_knee_link" body2="R1_foot_body"/>
+    <exclude body1="R1_yaw_link" body2="R1_knee_link"/>
+    <exclude body1="torso" body2="L2_yaw_link"/>
+    <exclude body1="torso" body2="L2_hip_link"/>
+    <exclude body1="L2_yaw_link" body2="L2_hip_link"/>
+    <exclude body1="L2_hip_link" body2="L2_knee_link"/>
+    <exclude body1="L2_knee_link" body2="L2_foot_body"/>
+    <exclude body1="L2_yaw_link" body2="L2_knee_link"/>
+    <exclude body1="torso" body2="R2_yaw_link"/>
+    <exclude body1="torso" body2="R2_hip_link"/>
+    <exclude body1="R2_yaw_link" body2="R2_hip_link"/>
+    <exclude body1="R2_hip_link" body2="R2_knee_link"/>
+    <exclude body1="R2_knee_link" body2="R2_foot_body"/>
+    <exclude body1="R2_yaw_link" body2="R2_knee_link"/>
+    <exclude body1="torso" body2="L3_yaw_link"/>
+    <exclude body1="torso" body2="L3_hip_link"/>
+    <exclude body1="L3_yaw_link" body2="L3_hip_link"/>
+    <exclude body1="L3_hip_link" body2="L3_knee_link"/>
+    <exclude body1="L3_knee_link" body2="L3_foot_body"/>
+    <exclude body1="L3_yaw_link" body2="L3_knee_link"/>
+    <exclude body1="torso" body2="R3_yaw_link"/>
+    <exclude body1="torso" body2="R3_hip_link"/>
+    <exclude body1="R3_yaw_link" body2="R3_hip_link"/>
+    <exclude body1="R3_hip_link" body2="R3_knee_link"/>
+    <exclude body1="R3_knee_link" body2="R3_foot_body"/>
+    <exclude body1="R3_yaw_link" body2="R3_knee_link"/>
+    <exclude body1="L1_yaw_link" body2="L2_yaw_link"/>
+    <exclude body1="L1_hip_link" body2="L2_hip_link"/>
+    <exclude body1="L2_yaw_link" body2="L3_yaw_link"/>
+    <exclude body1="L2_hip_link" body2="L3_hip_link"/>
+    <exclude body1="R1_yaw_link" body2="R2_yaw_link"/>
+    <exclude body1="R1_hip_link" body2="R2_hip_link"/>
+    <exclude body1="R2_yaw_link" body2="R3_yaw_link"/>
+    <exclude body1="R2_hip_link" body2="R3_hip_link"/>
+  </contact>
+  <actuator>
+    <motor name="L1_yaw_motor" joint="L1_yaw"/>
+    <motor name="L1_hip_motor" joint="L1_hip"/>
+    <motor name="L1_knee_motor" joint="L1_knee"/>
+    <motor name="R1_yaw_motor" joint="R1_yaw"/>
+    <motor name="R1_hip_motor" joint="R1_hip"/>
+    <motor name="R1_knee_motor" joint="R1_knee"/>
+    <motor name="L2_yaw_motor" joint="L2_yaw"/>
+    <motor name="L2_hip_motor" joint="L2_hip"/>
+    <motor name="L2_knee_motor" joint="L2_knee"/>
+    <motor name="R2_yaw_motor" joint="R2_yaw"/>
+    <motor name="R2_hip_motor" joint="R2_hip"/>
+    <motor name="R2_knee_motor" joint="R2_knee"/>
+    <motor name="L3_yaw_motor" joint="L3_yaw"/>
+    <motor name="L3_hip_motor" joint="L3_hip"/>
+    <motor name="L3_knee_motor" joint="L3_knee"/>
+    <motor name="R3_yaw_motor" joint="R3_yaw"/>
+    <motor name="R3_hip_motor" joint="R3_hip"/>
+    <motor name="R3_knee_motor" joint="R3_knee"/>
+  </actuator>
+</mujoco>

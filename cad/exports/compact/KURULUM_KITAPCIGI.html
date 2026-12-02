@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"/>
+<title>Spider-Lab Hexapod (compact) Resimli LEGO Kurulum Kitapçığı</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f1f5f9; --muted:#94a3b8; --cyan:#38bdf8; --gold:#fbbf24; --green:#34d399; --red:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); line-height:1.55; }
+  .wrap { max-width:1180px; margin:0 auto; }
+  .hero { background:linear-gradient(135deg,#0f172a,#1e293b); border:1px solid var(--cyan); border-radius:16px; padding:26px; margin-bottom:22px; }
+  h1 { margin:0 0 8px 0; font-size:26px; color:#f8fafc; }
+  h2 { margin:0 0 12px 0; font-size:19px; color:var(--cyan); border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:22px; page-break-inside:avoid; }
+  .img-grid-1 img { width:100%; border-radius:10px; border:1px solid var(--line); }
+  .img-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:12px 0; }
+  .img-grid-2 img { width:100%; border-radius:10px; border:1px solid var(--line); }
+  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:13px; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; }
+  th { background:#0f172a; color:var(--gold); }
+  code { background:#0f172a; color:#67e8f9; padding:2px 6px; border-radius:5px; font-size:12px; }
+  .pill { display:inline-block; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:700; margin-right:6px; }
+  .b { background:#0ea5e933; color:#7dd3fc; border:1px solid #0ea5e9; }
+  .y { background:#f59e0b33; color:#fde68a; border:1px solid #f59e0b; }
+  .r { background:#ef444433; color:#fca5a5; border:1px solid #ef4444; }
+  .g { background:#10b98133; color:#6ee7b7; border:1px solid #10b981; }
+  .warn { background:#f59e0b1a; border-left:4px solid var(--gold); padding:10px 14px; border-radius:6px; margin:12px 0; }
+  .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:12px 0; }
+  .kpi { background:#0f172a; border:1px solid var(--line); border-radius:10px; padding:12px; text-align:center; }
+  .kpi span { display:block; font-size:11px; color:var(--muted); }
+  .kpi b { display:block; font-size:18px; color:var(--green); margin:4px 0; }
+  @media print { body { background:#fff; color:#111; } .card,.hero { background:#fff; border-color:#cbd5e1; color:#111; } th { background:#f1f5f9; color:#111; } code { background:#f1f5f9; color:#0f172a; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>🛠️ SPIDER-LAB MINI-HEXAPOD (COMPACT) — RESİMLİ LEGO KURULUM KİTAPÇIĞI</h1>
+    <p><b>Gövde:</b> <code>180 × 128 mm</code> · <b>Bacaklar:</b> <code>54 / 70 / 92 mm</code> · <b>Toplam Tahmini Kütle:</b> <code>1927.3 g</code></p>
+    <p><span class="pill b">🔵 Mavi: CH1-L (L1..L3)</span><span class="pill y">🟡 Sarı: CH2-R (R1..R3)</span><span class="pill r">🔴 Kırmızı: 12V / 5V Güç</span><span class="pill g">🟢 Yeşil: I²C &amp; Sensör</span></p>
+    <div class="warn"><b>Baskı Altın Reçete:</b> Ana parçalar <b>Düz PETG (Karbonsuz!)</b>, sadece <code>05_SKID_RAILS</code> &amp; <code>13_FOOT_TPU_CLAW</code> <b>TPU 95A</b> · Nozul <code>0.4 mm</code> · Katman <code>0.20 mm</code> · <b>4–5 Duvar</b> · <b>%35–40 Gyroid</b> · <b>Support YOK (tüm parçalar Z=0 düz zemininde!)</b> · <i>PLA kullanmayın!</i></div>
+  </div>
+
+  <div class="card">
+    <h2>📦 1. Bütün Montajlı Robot vs. Tek Tek Z=0 Baskı Parçaları</h2>
+    <div class="img-grid-2"><img src="manual_images/compact_manual_00_full_vs_parts.png" alt="Montaj gorseli" loading="lazy"/><img src="manual_images/lego_manual_overview_v2_1794806348749.jpg" alt="Montaj gorseli" loading="lazy"/></div>
+    <table><thead><tr><th>Parça Kodu</th><th>Adet</th><th>Malzeme</th><th>Boyut (mm)</th><th>Kütle</th><th>Baskı Doğrulama</th></tr></thead><tbody><tr><td><code>00_TEST_COUPON</code></td><td><b>0×</b></td><td>Düz PETG</td><td><code>66.0×48.0×12.0</code></td><td>31.8 g</td><td>✅ minZ=0.0</td></tr><tr><td><code>01_CH_LOWER</code></td><td><b>1×</b></td><td>Düz PETG</td><td><code>180.0×122.83×39.2</code></td><td>235.5 g</td><td>✅ minZ=-0.0</td></tr><tr><td><code>02_VISOR_POD</code></td><td><b>1×</b></td><td>Düz PETG</td><td><code>33.2×63.2×16.0</code></td><td>19.3 g</td><td>✅ minZ=-0.0</td></tr><tr><td><code>03_BRAIN_SLED</code></td><td><b>1×</b></td><td>Düz PETG</td><td><code>96.0×52.8×5.0</code></td><td>14.8 g</td><td>✅ minZ=0.0</td></tr><tr><td><code>03B_BUS_SHELF</code></td><td><b>1×</b></td><td>Düz PETG</td><td><code>38.0×46.0×12.75</code></td><td>5.8 g</td><td>✅ minZ=0.0</td></tr><tr><td><code>04_CH_TOP_LID</code></td><td><b>1×</b></td><td>Düz PETG</td><td><code>180.0×122.83×23.4</code></td><td>101.6 g</td><td>✅ minZ=-0.0</td></tr><tr><td><code>05_SKID_RAILS</code></td><td><b>1×</b></td><td>TPU 95A</td><td><code>86.0×49.6×3.4</code></td><td>5.3 g</td><td>✅ minZ=0.0</td></tr><tr><td><code>06_COXA_BOT</code></td><td><b>6×</b></td><td>Düz PETG</td><td><code>62.5×33.94×21.55</code></td><td>13.5 g</td><td>✅ minZ=0.0</td></tr><tr><td><code>07_COXA_TOP</code></td><td><b>6×</b></td><td>Düz PETG</td><td><code>62.5×33.94×21.55</code></td><td>14.4 g</td><td>✅ minZ=0.0</td></tr><tr><td><code>08_FEMUR_L</code></td><td><b>6×</b></td><td>Düz PETG</td><td><code>78.0×36.4×21.55</code></td><td>14.1 g</td><td>✅ minZ=0.0</td></tr><tr><td><code>09_FEMUR_R</code></td><td><b>6×</b></td><td>Düz PETG</td><td><code>78.0×36.4×24.05</code></td><td>13.9 g</td><td>✅ minZ=-0.0</td></tr><tr><td><code>10_FEMUR_SPINE_SNAP</code></td><td><b>6×</b></td><td>Düz PETG</td><td><code>41.5×38.0×5.9</code></td><td>6.3 g</td><td>✅ minZ=0.0</td></tr><tr><td><code>11_TIBIA_L</code></td><td><b>6×</b></td><td>Düz PETG</td><td><code>102.5×30.39×21.55</code></td><td>14.7 g</td><td>✅ minZ=0.0</td></tr><tr><td><code>12_TIBIA_R</code></td><td><b>6×</b></td><td>Düz PETG</td><td><code>102.5×30.39×21.55</code></td><td>13.5 g</td><td>✅ minZ=0.0</td></tr><tr><td><code>13_FOOT_TPU_CLAW</code></td><td><b>6×</b></td><td>TPU 95A</td><td><code>16.63×15.2×23.4</code></td><td>1.8 g</td><td>✅ minZ=-0.0</td></tr></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>🖨️ 2. Evrensel 180×180 mm Yazıcı Tablaları (Önce 25 dk Test Kuponu!)</h2>
+    <div class="img-grid-1"><img src="manual_images/compact_manual_01_print_plates_map.png" alt="Montaj gorseli" loading="lazy"/></div>
+    <div class="warn"><b>İlk İş:</b> Önce yalnızca <code>Plate_00_Test_Kuponu.stl</code> (~15 g) basın; elinizdeki <code>M3</code> somunu <code>5.80 mm</code> cebe bastırıp tek bir <code>ST3215</code> servoyu deneyin!</div>
+    <table><thead><tr><th>Tabla STL</th><th>Kaç Kez?</th><th>Malzeme</th><th>Ölçü (mm)</th><th>İçerik</th></tr></thead><tbody><tr><td><code>Plate_00_Test_Kuponu.stl</code></td><td><b>1×</b></td><td>Duz PETG (Karbonsuz!)</td><td><code>66.0×48.0×12.0</code></td><td>00_TEST_COUPON</td></tr><tr><td><code>Plate_01_Govde_AnaTekne.stl</code></td><td><b>1×</b></td><td>Duz PETG (Karbonsuz!)</td><td><code>122.8×180.0×39.2</code></td><td>01_CH_LOWER</td></tr><tr><td><code>Plate_02_Kapak_Vizor_Kizak_A.stl</code></td><td><b>1×</b></td><td>Duz PETG (Karbonsuz!)</td><td><code>161.5×180.0×23.4</code></td><td>04_CH_TOP_LID, 02_VISOR_POD</td></tr><tr><td><code>Plate_02_Kapak_Vizor_Kizak_B.stl</code></td><td><b>1×</b></td><td>Duz PETG (Karbonsuz!)</td><td><code>139.5×52.8×12.8</code></td><td>03_BRAIN_SLED, 03B_BUS_SHELF</td></tr><tr><td><code>Plate_03_1x_Bacak_Seti.stl</code></td><td><b>6×</b></td><td>Duz PETG (Karbonsuz!)</td><td><code>161.5×155.2×24.1</code></td><td>06_COXA_BOT, 07_COXA_TOP, 08_FEMUR_L, 09_FEMUR_R, 10_FEMUR_SPINE_SNAP, 11_TIBIA_L, 12_TIBIA_R</td></tr><tr><td><code>Plate_04_TPU_Ayak_ve_Kizak.stl</code></td><td><b>1×</b></td><td>TPU 95A</td><td><code>174.5×70.3×23.4</code></td><td>05_SKID_RAILS, 13_FOOT_TPU_CLAW#1, 13_FOOT_TPU_CLAW#2, 13_FOOT_TPU_CLAW#3, 13_FOOT_TPU_CLAW#4, 13_FOOT_TPU_CLAW#5, 13_FOOT_TPU_CLAW#6</td></tr></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>🔩 Adım 1 — M3 Somunları Bastır &amp; 6× Yaw Servo Yerleşimi</h2>
+    <div class="img-grid-2"><img src="manual_images/compact_manual_02_chassis_electronics_wiring.png" alt="Montaj gorseli" loading="lazy"/><img src="manual_images/lego_manual_chassis_wiring_v3_1794806372058.jpg" alt="Montaj gorseli" loading="lazy"/></div>
+    <ul>
+      <li><b>Servo Ön Hazırlığı:</b> Tüm 18 servoya <code>ID 01..18</code> atayıp hepsini <code>2048 (0°)</code> orta konuma getirin.</li>
+      <li><b>Havyasız Somun:</b> <code>01_CH_LOWER</code> üst köşelerindeki <code>4</code> adet <code>5.80 mm</code> yuvaya elinizle <code>M3</code> altıgen somunları bastırın.</li>
+      <li><b>Yaw Servolar:</b> Ön/Arka <code>L1, R1, L3, R3</code> enine oturur — <b>fiş çıkışları orta 25.1 mm koridora bakar!</b> Orta <code>L2/R2</code> arkaya bakar.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>🔌 Adım 2 — Renkli Kablolar, Kızak &amp; Tak-Çıkar Ön Sensör Podu</h2>
+    <div class="img-grid-1"><img src="manual_images/compact_manual_03_visor_and_brain_sled.png" alt="Montaj gorseli" loading="lazy"/></div>
+    <ul>
+      <li><b>Alt Pil:</b> <code>3S 1500mAh LiPo</code> pil tabana Velcro ile bağlanır, XT60 arkadaki <code>KCD1</code> güç şalterine gider.</li>
+      <li><b><code>03_BRAIN_SLED</code> (Yalıtım Kalkanı):</b> Üstüne <code>ESP32-S3</code> (USB-C arkaya bakar), <code>UBEC 5V</code>, <code>MPU-6050</code> ve <code>TCA9548A</code> <code>M2.5×8 mm</code> ile vidalanır.</li>
+      <li><b><code>03B_BUS_SHELF</code>:</b> <code>Waveshare Bus Adapter (A)</code> (28×37 delikler) Yaw servoları üstündeki rafta durur. <code>CH1-L</code> Mavi sol oluktan, <code>CH2-R</code> Sarı sağ oluktan geçer.</li>
+      <li><b><code>02_VISOR_POD</code>:</b> <code>2× VL53L5CX/L8CX</code> (+ ops. <code>MLX90640 / OV2640</code>) kartuşa takılıp öndeki raydan aşağı sürülerek kilitlenir.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>🦾 Adım 3 — LEGO İki-Yarım Kapaklı Bacak Montajı (×6 Set)</h2>
+    <div class="img-grid-2"><img src="manual_images/compact_manual_04_leg_clamshell_exploded.png" alt="Montaj gorseli" loading="lazy"/><img src="manual_images/lego_manual_leg_assembly_v2_1794806381387.jpg" alt="Montaj gorseli" loading="lazy"/></div>
+    <ol>
+      <li><b>Coxa (<code>06_COXA_BOT + 07_COXA_TOP</code>):</b> Alt yuvaya <code>Passive_Horn_01</code> koy, <code>Hip ST3215</code>'i araya al, kabloyu <b><code>Ø14 mm</code> esneme halkası cebinden</b> geçir ve <code>2× M3</code> ile kilitle.</li>
+      <li><b>Femur (<code>08_FEMUR_L + 09_FEMUR_R + 10_FEMUR_SPINE_SNAP</code>):</b> Sağ kapaktaki <code>3</code> somun cebine <code>M3</code> somunları bastır, <code>Knee ST3215</code>'i koyup <code>3× M3×40</code> ile sık. Kabloyu üst oluğa yatırıp <code>10_FEMUR_SPINE_SNAP</code> kapağını <b>tık</b> diye bas.</li>
+      <li><b>Tibia &amp; Pençe (<code>11_TIBIA_L + 12_TIBIA_R + 13_FOOT_TPU_CLAW</code>):</b> İki yarım şaftı <code>Passive_Horn_01</code> üstünde <code>2× M3</code> ile kapat; konik TPU pençe botunu altıgen uca bastırıp tek <code>M3×12</code> ile kilitle.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>🧭 Adım 4 — Üstten Servo ID &amp; Kablo Haritası + Kapağı Kapat</h2>
+    <div class="img-grid-1"><img src="manual_images/compact_manual_05_wiring_and_servo_id_map.png" alt="Montaj gorseli" loading="lazy"/></div>
+    <table><thead><tr><th>Bacak</th><th>Konum</th><th>Yaw ID</th><th>Hip ID</th><th>Knee ID</th><th>Bus</th></tr></thead><tbody>
+      <tr><td>L1</td><td>Ön Sol (+24°)</td><td>01</td><td>02</td><td>03</td><td>🔵 CH1-L</td></tr>
+      <tr><td>L2</td><td>Orta Sol (+90°)</td><td>04</td><td>05</td><td>06</td><td>🔵 CH1-L</td></tr>
+      <tr><td>L3</td><td>Arka Sol (+156°)</td><td>07</td><td>08</td><td>09</td><td>🔵 CH1-L</td></tr>
+      <tr><td>R1</td><td>Ön Sağ (-24°)</td><td>10</td><td>11</td><td>12</td><td>🟡 CH2-R</td></tr>
+      <tr><td>R2</td><td>Orta Sağ (-90°)</td><td>13</td><td>14</td><td>15</td><td>🟡 CH2-R</td></tr>
+      <tr><td>R3</td><td>Arka Sağ (-156°)</td><td>16</td><td>17</td><td>18</td><td>🟡 CH2-R</td></tr>
+    </tbody></table>
+    <p><b>Son Adım:</b> Karbonsuz PETG <code>04_CH_TOP_LID</code> kapağını kapatıp <code>4× M3×10 mm</code> vidayı sık. Kod güncellerken kapağı açma — arkadaki <b>USB-C</b> penceresini kullan!</p>
+  </div>
+
+  
+        <div class="card">
+          <h2>✅ Doğrulanmış 1:1 CAD BRep &amp; MuJoCo Fizik Test Karnesi</h2>
+          <div class="kpi-grid">
+            <div class="kpi"><span>Statik Denge</span><b>0.0° eğim</b><small>1.033 Nm @ 1.876 kg</small></div>
+            <div class="kpi"><span>ST3215 (10.2V–12V)</span><b>2.94 / 2.94 Nm</b><small>22mm basamak: +0.019m</small></div>
+            <div class="kpi"><span>Darbe &amp; Düşüş</span><b>0.04° toparlandı</b><small>0.90 m/s itme · 0.03m kayma</small></div>
+            <div class="kpi"><span>Dinamik Çakışma</span><b>0 Çarpışma</b><small>200 ekstrem eklem pozu</small></div>
+          </div>
+          <p class="note"><b>BRep İç Mesafeler:</b> L1↔R1 arka fiş koridoru <code>25.1 mm</code> · L3↔R3 <code>25.1 mm</code> · Kartlar min ara <code>2.0 mm</code> · Kapak üst payı <code>3.8 mm</code>.</p>
+        </div>
+</div>
+</body>
+</html>

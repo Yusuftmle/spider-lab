@@ -29,9 +29,16 @@
         "required": ["weight"],
         "properties": {
           "weight": { "type": "number" },
-          "sigma": { "type": "number" }
-        }
+          "sigma": { "type": "number" },
+          "linear_weight": { "type": "number" },
+          "min_air_time_s": { "type": "number" },
+          "frequency_hz": { "type": "number" }
+        },
+        "additionalProperties": true
       }
+    },
+    "termination_penalty": {
+      "type": "number"
     },
     "events": {
       "type": "object",

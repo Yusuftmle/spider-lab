@@ -1,0 +1,971 @@
+{
+  "mode": "train_and_eval",
+  "episodes": 16,
+  "tasks": {
+    "wallclimb": {
+      "baseline_bamv2_20ms": {
+        "wc_65mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 3.166575020296218,
+          "mean_abs_warp": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.209769330634567,
+          "min_v_eff": 10.831297490000122,
+          "mean_vx": 0.157899291812637
+        },
+        "wc_82mm": {
+          "pass_pct": 62.5,
+          "edge_foot_pct": 4.015195548582075,
+          "mean_abs_warp": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.221170490629113,
+          "min_v_eff": 10.831297490000122,
+          "mean_vx": 0.07277260546466517
+        },
+        "wc_96mm": {
+          "pass_pct": 0.0,
+          "edge_foot_pct": 15.119941178914702,
+          "mean_abs_warp": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1947187487920468,
+          "min_v_eff": 10.831297490000122,
+          "mean_vx": 0.021615958336411834
+        },
+        "wc_110mm": {
+          "pass_pct": 0.0,
+          "edge_foot_pct": 19.299509953476097,
+          "mean_abs_warp": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1852657597670173,
+          "min_v_eff": 10.831297490000122,
+          "mean_vx": 0.021986691562775967
+        },
+        "wc_2tier_105mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 5.637278342663135,
+          "mean_abs_warp": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.2061193917268733,
+          "min_v_eff": 10.831297490000122,
+          "mean_vx": 0.19443969357730218
+        }
+      },
+      "baseline_bamv2_40ms": {
+        "wc_65mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 4.151139824237171,
+          "mean_abs_warp": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1937697224254273,
+          "min_v_eff": 10.825078158000672,
+          "mean_vx": 0.17213537367364778
+        },
+        "wc_82mm": {
+          "pass_pct": 37.5,
+          "edge_foot_pct": 3.1250414429954305,
+          "mean_abs_warp": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1996340368373835,
+          "min_v_eff": 10.825078158000672,
+          "mean_vx": 0.058498402645045966
+        },
+        "wc_96mm": {
+          "pass_pct": 0.0,
+          "edge_foot_pct": 14.052335062566934,
+          "mean_abs_warp": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1808372023810423,
+          "min_v_eff": 10.825078158000672,
+          "mean_vx": 0.021677814420561638
+        },
+        "wc_110mm": {
+          "pass_pct": 0.0,
+          "edge_foot_pct": 17.149046346683516,
+          "mean_abs_warp": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1706076672738832,
+          "min_v_eff": 10.825078158000672,
+          "mean_vx": 0.02143842592177046
+        },
+        "wc_2tier_105mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 7.045890480019458,
+          "mean_abs_warp": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.2006207454406763,
+          "min_v_eff": 10.825078158000672,
+          "mean_vx": 0.1852681482587959
+        }
+      },
+      "trained_bamv2_20ms": {
+        "wc_65mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 2.1699513537264856,
+          "mean_abs_warp": 0.029606444061008905,
+          "peak_tau": 2.94,
+          "mean_tau": 1.2096646773238238,
+          "min_v_eff": 10.876962803968567,
+          "mean_vx": 0.2046035952299395
+        },
+        "wc_82mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 1.9875549077692136,
+          "mean_abs_warp": 0.033156198047590006,
+          "peak_tau": 2.94,
+          "mean_tau": 1.2136182197541425,
+          "min_v_eff": 10.876962803968567,
+          "mean_vx": 0.17192915473086479
+        },
+        "wc_96mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 1.9057818364046957,
+          "mean_abs_warp": 0.034625385569588434,
+          "peak_tau": 2.94,
+          "mean_tau": 1.2093021035417335,
+          "min_v_eff": 10.876962803968567,
+          "mean_vx": 0.15506607008433526
+        },
+        "wc_110mm": {
+          "pass_pct": 62.5,
+          "edge_foot_pct": 2.422405857687103,
+          "mean_abs_warp": 0.03018939297059581,
+          "peak_tau": 2.94,
+          "mean_tau": 1.200713173084699,
+          "min_v_eff": 10.876962803968567,
+          "mean_vx": 0.08271251685097736
+        },
+        "wc_2tier_105mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 5.22150770274252,
+          "mean_abs_warp": 0.030005611632862913,
+          "peak_tau": 2.94,
+          "mean_tau": 1.2287316611149017,
+          "min_v_eff": 10.876962803968567,
+          "mean_vx": 0.20344708952730953
+        }
+      },
+      "trained_bamv2_40ms": {
+        "wc_65mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 2.3872261563544743,
+          "mean_abs_warp": 0.028835593688508503,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1896753580875525,
+          "min_v_eff": 10.873584092085574,
+          "mean_vx": 0.200520885281186
+        },
+        "wc_82mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 1.9497926383921698,
+          "mean_abs_warp": 0.03276574797630818,
+          "peak_tau": 2.94,
+          "mean_tau": 1.196010784393221,
+          "min_v_eff": 10.873584092085574,
+          "mean_vx": 0.17427007242649448
+        },
+        "wc_96mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 2.977672767583315,
+          "mean_abs_warp": 0.03349775784395321,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1900216069176552,
+          "min_v_eff": 10.873584092085574,
+          "mean_vx": 0.15479515610776937
+        },
+        "wc_110mm": {
+          "pass_pct": 43.75,
+          "edge_foot_pct": 2.7908927783141078,
+          "mean_abs_warp": 0.030392510913353807,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1861276882294396,
+          "min_v_eff": 10.873584092085574,
+          "mean_vx": 0.07614166052011762
+        },
+        "wc_2tier_105mm": {
+          "pass_pct": 100.0,
+          "edge_foot_pct": 7.084432922967962,
+          "mean_abs_warp": 0.028494356117356796,
+          "peak_tau": 2.94,
+          "mean_tau": 1.2079692968084708,
+          "min_v_eff": 10.873584092085574,
+          "mean_vx": 0.19291136151845945
+        }
+      },
+      "train_time_sec": 355.46,
+      "total_steps": 2195456,
+      "output_path": "C:\\Users\\hucks\\OneDrive\\Desktop\\spider-robot\\apps\\web_demo\\public\\assets\\hexapod_cad\\policy_wallclimb_bamv2_test.json"
+    },
+    "squeeze": {
+      "baseline_legacy_0ms": {
+        "slit_28cm": {
+          "pass_pct": 20.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.5122395627513323,
+          "mean_vx": 0.07597311421311297
+        },
+        "slit_26cm": {
+          "pass_pct": 20.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.502613019167959,
+          "mean_vx": 0.07747732284091044
+        },
+        "roof_105mm": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.7452204569732543,
+          "mean_vx": 0.06614138788352451
+        },
+        "comb_32w_138c": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.7027088007033382,
+          "mean_vx": 0.06523991214141256
+        }
+      },
+      "baseline_bamv2_20ms": {
+        "slit_28cm": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9830700049627688,
+          "min_v_eff": 10.629265611982614,
+          "mean_vx": 0.15865325808705183
+        },
+        "slit_26cm": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9776464384603153,
+          "min_v_eff": 10.629265611982614,
+          "mean_vx": 0.15752920216026808
+        },
+        "roof_105mm": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.176211741734444,
+          "min_v_eff": 10.804829330207985,
+          "mean_vx": 0.06537000230508656
+        },
+        "comb_32w_138c": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.0305398886711947,
+          "min_v_eff": 10.629265611982614,
+          "mean_vx": 0.07331252362403869
+        }
+      },
+      "baseline_bamv2_40ms": {
+        "slit_28cm": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9626746671781404,
+          "min_v_eff": 10.564790266969565,
+          "mean_vx": 0.13439682408564005
+        },
+        "slit_26cm": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9629164649639954,
+          "min_v_eff": 10.564790266969565,
+          "mean_vx": 0.11271333682472363
+        },
+        "roof_105mm": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1681262488862136,
+          "min_v_eff": 10.79475865974463,
+          "mean_vx": 0.06645312300715298
+        },
+        "comb_32w_138c": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.016303426486835,
+          "min_v_eff": 10.564790266969565,
+          "mean_vx": 0.07200209949493028
+        }
+      },
+      "trained_bamv2_20ms": {
+        "slit_28cm": {
+          "pass_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1391977937274598,
+          "min_v_eff": 10.504111104164629,
+          "mean_vx": 0.2018599997478939
+        },
+        "slit_26cm": {
+          "pass_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1381232126488545,
+          "min_v_eff": 10.504111104164629,
+          "mean_vx": 0.20223190116681308
+        },
+        "roof_105mm": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.2308270808206994,
+          "min_v_eff": 10.779865407033487,
+          "mean_vx": 0.055393724079485084
+        },
+        "comb_32w_138c": {
+          "pass_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.142263565210861,
+          "min_v_eff": 10.504111104164629,
+          "mean_vx": 0.18895405589169664
+        }
+      },
+      "trained_bamv2_40ms": {
+        "slit_28cm": {
+          "pass_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1271900394540888,
+          "min_v_eff": 10.570331435900577,
+          "mean_vx": 0.197628068778429
+        },
+        "slit_26cm": {
+          "pass_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.122526719324757,
+          "min_v_eff": 10.570331435900577,
+          "mean_vx": 0.20168635503766683
+        },
+        "roof_105mm": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.297933054806064,
+          "min_v_eff": 10.766092614419254,
+          "mean_vx": 0.0664427515461351
+        },
+        "comb_32w_138c": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.1320085264672128,
+          "min_v_eff": 10.570331435900577,
+          "mean_vx": 0.17384079471362868
+        }
+      },
+      "trained_legacy_0ms": {
+        "slit_28cm": {
+          "pass_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.7527838764802797,
+          "mean_vx": 0.2977073831105357
+        },
+        "slit_26cm": {
+          "pass_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.7606709638239366,
+          "mean_vx": 0.28849383569857523
+        },
+        "roof_105mm": {
+          "pass_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.927440635479974,
+          "mean_vx": 0.05617490757216056
+        },
+        "comb_32w_138c": {
+          "pass_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 1.8869419983353588,
+          "mean_vx": 0.241728782171128
+        }
+      },
+      "train_time_sec": 509.56,
+      "total_steps": 2490368,
+      "output_path": "C:\\Users\\hucks\\OneDrive\\Desktop\\spider-robot\\apps\\web_demo\\public\\assets\\hexapod_cad\\policy_squeeze_bamv2_test.json"
+    },
+    "walk": {
+      "baseline_walk_bamv2_20ms": {
+        "in_dim": 132,
+        "out_dim": 18,
+        "upright_pct": 100.0,
+        "mean_vx": 0.22378295598852463,
+        "mean_abs_yaw_deg": 0.6851841612430714,
+        "mean_clear_cm": 2.3737045832040824,
+        "mean_tau": 1.066112848764411,
+        "peak_tau": 2.94,
+        "min_v_eff": 11.135476398022254,
+        "flat": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": -0.7069946050722515,
+          "progress_m": 0.8930053949277486,
+          "mean_vx": 0.22378295598852463,
+          "mean_abs_yaw_deg": 0.6851841612430714,
+          "mean_clear_cm": 2.3737045832040824,
+          "edge_foot_pct": 0.0,
+          "snag_pct": 0.0,
+          "mean_abs_warp": 0.0,
+          "max_torso_z": 0.07714323763737782,
+          "mean_tau": 1.066112848764411,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.135476398022254
+        },
+        "rubble": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 0.0,
+          "end_x": 1.1468123794584324,
+          "progress_m": 0.8268123794584323,
+          "mean_vx": 0.14820708829170434,
+          "mean_abs_yaw_deg": 18.40307840306852,
+          "mean_clear_cm": 2.5102867495286927,
+          "edge_foot_pct": 32.312724086035644,
+          "snag_pct": 0.6666666666666667,
+          "mean_abs_warp": 0.0,
+          "max_torso_z": 0.09815011505572213,
+          "mean_tau": 1.0703813536177476,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.053970802464613
+        },
+        "stairs_gap": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 31.25,
+          "end_x": 4.395945369435421,
+          "progress_m": 1.5759453694354213,
+          "mean_vx": 0.13112304299530572,
+          "mean_abs_yaw_deg": 2.945698576115169,
+          "mean_clear_cm": 2.9541874573870404,
+          "edge_foot_pct": 9.15289812146705,
+          "snag_pct": 0.35416666666666663,
+          "mean_abs_warp": 0.0,
+          "max_torso_z": 0.16840421166914823,
+          "mean_tau": 1.07581870961794,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.068832216403013
+        },
+        "tunnel": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 0.0,
+          "end_x": 2.34690639445322,
+          "progress_m": 0.82690639445322,
+          "mean_vx": 0.11077669207459034,
+          "mean_abs_yaw_deg": 17.435402191862103,
+          "mean_clear_cm": 2.0013009833834157,
+          "edge_foot_pct": 4.527824954823684,
+          "snag_pct": 0.2857142857142857,
+          "mean_abs_warp": 0.0,
+          "max_torso_z": 0.06679957409018572,
+          "mean_tau": 0.8880946200363571,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.158137499259905
+        },
+        "blind_turn": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": 1.656008304641595,
+          "progress_m": 1.306008304641595,
+          "mean_vx": 0.19840532234675787,
+          "mean_abs_yaw_deg": 15.024182572469842,
+          "mean_clear_cm": 2.4924995001455073,
+          "edge_foot_pct": 18.05642039226599,
+          "snag_pct": 0.0,
+          "mean_abs_warp": 0.0,
+          "max_torso_z": 0.08435109699779471,
+          "mean_tau": 1.0270828177027707,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.148085099410245
+        }
+      },
+      "baseline_walk_bamv2_40ms": {
+        "in_dim": 132,
+        "out_dim": 18,
+        "upright_pct": 100.0,
+        "mean_vx": 0.2173767872271457,
+        "mean_abs_yaw_deg": 0.8346096524014429,
+        "mean_clear_cm": 2.3761691884306515,
+        "mean_tau": 1.0385540967719387,
+        "peak_tau": 2.94,
+        "min_v_eff": 11.122947446036388,
+        "flat": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": -0.7312452939950076,
+          "progress_m": 0.8687547060049925,
+          "mean_vx": 0.2173767872271457,
+          "mean_abs_yaw_deg": 0.8346096524014429,
+          "mean_clear_cm": 2.3761691884306515,
+          "edge_foot_pct": 0.0,
+          "snag_pct": 2.6875,
+          "mean_abs_warp": 0.0,
+          "max_torso_z": 0.07748048195655173,
+          "mean_tau": 1.0385540967719387,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.122947446036388
+        },
+        "rubble": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 31.25,
+          "end_x": 1.3356552253783396,
+          "progress_m": 1.0156552253783395,
+          "mean_vx": 0.17684081522398562,
+          "mean_abs_yaw_deg": 13.267251586897682,
+          "mean_clear_cm": 2.5143358456112432,
+          "edge_foot_pct": 29.55350819707487,
+          "snag_pct": 2.833333333333333,
+          "mean_abs_warp": 0.0,
+          "max_torso_z": 0.0994926387218221,
+          "mean_tau": 1.030817282321517,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.080089994761488
+        },
+        "stairs_gap": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": 4.866323850836057,
+          "progress_m": 2.0463238508360573,
+          "mean_vx": 0.17039233856095976,
+          "mean_abs_yaw_deg": 3.3036634132989815,
+          "mean_clear_cm": 2.9263045522409232,
+          "edge_foot_pct": 15.045479926905589,
+          "snag_pct": 1.9791666666666665,
+          "mean_abs_warp": 0.0,
+          "max_torso_z": 0.16836696707237317,
+          "mean_tau": 1.0209814299626099,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.156242307279674
+        },
+        "tunnel": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 31.25,
+          "end_x": 2.3974634928430953,
+          "progress_m": 0.8774634928430953,
+          "mean_vx": 0.12021746975916675,
+          "mean_abs_yaw_deg": 13.908290286418767,
+          "mean_clear_cm": 1.9978540121462371,
+          "edge_foot_pct": 4.561931330363793,
+          "snag_pct": 4.464285714285714,
+          "mean_abs_warp": 0.0,
+          "max_torso_z": 0.06746590124997477,
+          "mean_tau": 0.8444045441034895,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.196757727491928
+        },
+        "blind_turn": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": 1.6464645695655862,
+          "progress_m": 1.296464569565586,
+          "mean_vx": 0.19727884951945274,
+          "mean_abs_yaw_deg": 15.842869396598926,
+          "mean_clear_cm": 2.496924123817981,
+          "edge_foot_pct": 17.692770633363953,
+          "snag_pct": 2.8472222222222223,
+          "mean_abs_warp": 0.0,
+          "max_torso_z": 0.08521628105523722,
+          "mean_tau": 0.9978303043424167,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.161337448086696
+        }
+      },
+      "trained_walk_bamv2_20ms": {
+        "in_dim": 250,
+        "out_dim": 19,
+        "upright_pct": 100.0,
+        "mean_vx": 0.24332805114767786,
+        "mean_abs_yaw_deg": 1.698075611136722,
+        "mean_clear_cm": 2.558486366692432,
+        "mean_tau": 1.0942906032861242,
+        "peak_tau": 2.94,
+        "min_v_eff": 11.132851815526992,
+        "flat": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": -0.6308345509998385,
+          "progress_m": 0.9691654490001615,
+          "mean_vx": 0.24332805114767786,
+          "mean_abs_yaw_deg": 1.698075611136722,
+          "mean_clear_cm": 2.558486366692432,
+          "edge_foot_pct": 0.0,
+          "snag_pct": 1.6875,
+          "mean_abs_warp": 0.1273445747411971,
+          "max_torso_z": 0.08166751080503182,
+          "mean_tau": 1.0942906032861242,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.132851815526992
+        },
+        "rubble": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": 1.4980039801162999,
+          "progress_m": 1.1780039801162998,
+          "mean_vx": 0.20262085663573481,
+          "mean_abs_yaw_deg": 11.60842577119856,
+          "mean_clear_cm": 2.6806215396024875,
+          "edge_foot_pct": 35.11138112611118,
+          "snag_pct": 1.3125,
+          "mean_abs_warp": 0.12442473674400782,
+          "max_torso_z": 0.10056031589733667,
+          "mean_tau": 1.0967591544293207,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.0815034632155
+        },
+        "stairs_gap": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": 5.137402343227941,
+          "progress_m": 2.317402343227941,
+          "mean_vx": 0.1970637127985623,
+          "mean_abs_yaw_deg": 9.077511787424235,
+          "mean_clear_cm": 2.9851318850093045,
+          "edge_foot_pct": 7.2778059622132005,
+          "snag_pct": 1.1041666666666667,
+          "mean_abs_warp": 0.1244510454063072,
+          "max_torso_z": 0.17360135307742203,
+          "mean_tau": 1.093946462212617,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.11513572294423
+        },
+        "tunnel": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": 2.766733650691588,
+          "progress_m": 1.246733650691588,
+          "mean_vx": 0.17817069204279132,
+          "mean_abs_yaw_deg": 1.6232148404216766,
+          "mean_clear_cm": 2.029445567117098,
+          "edge_foot_pct": 5.1792790684429875,
+          "snag_pct": 0.26785714285714285,
+          "mean_abs_warp": 0.03898263513330755,
+          "max_torso_z": 0.07168928727670411,
+          "mean_tau": 0.8996452446514575,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.255372480597963
+        },
+        "blind_turn": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": 1.6575443237969576,
+          "progress_m": 1.3075443237969577,
+          "mean_vx": 0.19682383185319427,
+          "mean_abs_yaw_deg": 14.137560871731193,
+          "mean_clear_cm": 2.639731441818088,
+          "edge_foot_pct": 13.35663364623349,
+          "snag_pct": 0.7291666666666666,
+          "mean_abs_warp": 0.12422607409425737,
+          "max_torso_z": 0.08852311996143278,
+          "mean_tau": 1.0816257154344335,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.11014248607464
+        }
+      },
+      "trained_walk_bamv2_40ms": {
+        "in_dim": 250,
+        "out_dim": 19,
+        "upright_pct": 100.0,
+        "mean_vx": 0.2359902962947127,
+        "mean_abs_yaw_deg": 2.592055255155037,
+        "mean_clear_cm": 2.537638271183252,
+        "mean_tau": 1.0656231177928206,
+        "peak_tau": 2.94,
+        "min_v_eff": 11.156913887943068,
+        "flat": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": -0.657133121155463,
+          "progress_m": 0.9428668788445371,
+          "mean_vx": 0.2359902962947127,
+          "mean_abs_yaw_deg": 2.592055255155037,
+          "mean_clear_cm": 2.537638271183252,
+          "edge_foot_pct": 0.0,
+          "snag_pct": 3.34375,
+          "mean_abs_warp": 0.1261414961310739,
+          "max_torso_z": 0.08179566516060303,
+          "mean_tau": 1.0656231177928206,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.156913887943068
+        },
+        "rubble": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 37.5,
+          "end_x": 1.162790731086969,
+          "progress_m": 0.8427907310869689,
+          "mean_vx": 0.14406619523398645,
+          "mean_abs_yaw_deg": 10.057527897068214,
+          "mean_clear_cm": 2.6849510250799735,
+          "edge_foot_pct": 28.85787831640108,
+          "snag_pct": 4.3125,
+          "mean_abs_warp": 0.11748555882447254,
+          "max_torso_z": 0.09882286167613598,
+          "mean_tau": 1.0731965679979751,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.05501074840041
+        },
+        "stairs_gap": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": 4.4823658996807465,
+          "progress_m": 1.6623658996807467,
+          "mean_vx": 0.1486999596003318,
+          "mean_abs_yaw_deg": 26.208816443268972,
+          "mean_clear_cm": 3.5222943976942616,
+          "edge_foot_pct": 12.980573147081353,
+          "snag_pct": 3.3229166666666665,
+          "mean_abs_warp": 0.13595376502609283,
+          "max_torso_z": 0.17426008266989204,
+          "mean_tau": 1.031551048642687,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.144491372490203
+        },
+        "tunnel": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": 2.6981421280186986,
+          "progress_m": 1.1781421280186986,
+          "mean_vx": 0.16813296334610736,
+          "mean_abs_yaw_deg": 0.97383349705426,
+          "mean_clear_cm": 2.014490643141879,
+          "edge_foot_pct": 4.208653986861254,
+          "snag_pct": 4.964285714285714,
+          "mean_abs_warp": 0.03550807931254873,
+          "max_torso_z": 0.07426627344497795,
+          "mean_tau": 0.8572528041708938,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.286891677298678
+        },
+        "blind_turn": {
+          "upright_pct": 100.0,
+          "pass_rate_pct": 100.0,
+          "end_x": 1.6575107738945374,
+          "progress_m": 1.3075107738945375,
+          "mean_vx": 0.19758698816814563,
+          "mean_abs_yaw_deg": 14.381176075079612,
+          "mean_clear_cm": 2.635217772765693,
+          "edge_foot_pct": 12.260779028817682,
+          "snag_pct": 3.8194444444444446,
+          "mean_abs_warp": 0.12234541388812116,
+          "max_torso_z": 0.08889434586525426,
+          "mean_tau": 1.04559040494795,
+          "peak_tau": 2.94,
+          "min_v_eff": 11.138024579248777
+        }
+      },
+      "train_time_sec": 720.49,
+      "total_steps": 1998848,
+      "output_path": "C:\\Users\\hucks\\OneDrive\\Desktop\\spider-robot\\apps\\web_demo\\public\\assets\\hexapod_cad\\policy_walk_bamv2_test.json"
+    },
+    "righting": {
+      "baseline_righting_bamv2_20ms": {
+        "righted_pct": 0.0,
+        "mean_flip_sec": 4.0,
+        "mean_tau": 1.5466234562054444,
+        "peak_tau": 2.94,
+        "min_v_eff": 10.44630804405382
+      },
+      "baseline_righting_bamv2_40ms": {
+        "righted_pct": 0.0,
+        "mean_flip_sec": 4.0,
+        "mean_tau": 1.5362584477898447,
+        "peak_tau": 2.94,
+        "min_v_eff": 10.447759310185061
+      },
+      "trained_righting_bamv2_20ms": {
+        "righted_pct": 100.0,
+        "mean_flip_sec": 1.41,
+        "mean_tau": 0.7005835908681677,
+        "peak_tau": 2.94,
+        "min_v_eff": 10.371733289098106
+      },
+      "trained_righting_bamv2_40ms": {
+        "righted_pct": 100.0,
+        "mean_flip_sec": 1.47,
+        "mean_tau": 0.7202085526182274,
+        "peak_tau": 2.94,
+        "min_v_eff": 10.366335761009951
+      },
+      "train_time_sec": 146.89,
+      "total_steps": 1179648,
+      "output_path": "C:\\Users\\hucks\\OneDrive\\Desktop\\spider-robot\\apps\\web_demo\\public\\assets\\hexapod_cad\\policy_righting_bamv2_test.json"
+    },
+    "descent": {
+      "baseline_descent_bamv2_20ms": {
+        "drop_65mm": {
+          "pass_pct": 100.0,
+          "max_drop_vz": 0.244,
+          "belly_scrape_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.8466329973895719,
+          "min_v_eff": 11.26697280745743,
+          "mean_vx": 0.1075476450625872
+        },
+        "drop_95mm": {
+          "pass_pct": 0.0,
+          "max_drop_vz": 0.235,
+          "belly_scrape_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.825003252601132,
+          "min_v_eff": 11.279326946011789,
+          "mean_vx": 0.03948509196548062
+        },
+        "drop_135mm": {
+          "pass_pct": 0.0,
+          "max_drop_vz": 0.304,
+          "belly_scrape_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.8138364168339475,
+          "min_v_eff": 11.29608643979585,
+          "mean_vx": 0.03876230821439265
+        },
+        "rubble_cascade_18cm": {
+          "pass_pct": 0.0,
+          "max_drop_vz": 0.338,
+          "belly_scrape_pct": 60.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.8513016973056287,
+          "min_v_eff": 11.26965508574287,
+          "mean_vx": 0.11120274308028225
+        },
+        "mountain_scree_24cm": {
+          "pass_pct": 0.0,
+          "max_drop_vz": 0.341,
+          "belly_scrape_pct": 80.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.8511086404481318,
+          "min_v_eff": 11.271939987476802,
+          "mean_vx": 0.08762945475679415
+        }
+      },
+      "baseline_descent_bamv2_40ms": {
+        "drop_65mm": {
+          "pass_pct": 100.0,
+          "max_drop_vz": 0.34,
+          "belly_scrape_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.8364557417241233,
+          "min_v_eff": 11.249027621555438,
+          "mean_vx": 0.11372103176345073
+        },
+        "drop_95mm": {
+          "pass_pct": 0.0,
+          "max_drop_vz": 0.277,
+          "belly_scrape_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.7929222465914387,
+          "min_v_eff": 11.262347422309986,
+          "mean_vx": 0.040895404344297316
+        },
+        "drop_135mm": {
+          "pass_pct": 0.0,
+          "max_drop_vz": 0.281,
+          "belly_scrape_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.800363970815407,
+          "min_v_eff": 11.28067510693231,
+          "mean_vx": 0.03845711972683784
+        },
+        "rubble_cascade_18cm": {
+          "pass_pct": 0.0,
+          "max_drop_vz": 0.422,
+          "belly_scrape_pct": 20.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.8365411591867431,
+          "min_v_eff": 11.249701055457292,
+          "mean_vx": 0.11320962928856945
+        },
+        "mountain_scree_24cm": {
+          "pass_pct": 0.0,
+          "max_drop_vz": 0.509,
+          "belly_scrape_pct": 80.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.8367978531755209,
+          "min_v_eff": 11.251989021058142,
+          "mean_vx": 0.09937491990836578
+        }
+      },
+      "trained_descent_bamv2_20ms": {
+        "drop_65mm": {
+          "pass_pct": 100.0,
+          "max_drop_vz": 0.43,
+          "belly_scrape_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.980278776249574,
+          "min_v_eff": 11.214929801594707,
+          "mean_vx": 0.19263858798375685
+        },
+        "drop_95mm": {
+          "pass_pct": 100.0,
+          "max_drop_vz": 0.517,
+          "belly_scrape_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9786958856922118,
+          "min_v_eff": 11.238211572143179,
+          "mean_vx": 0.1495952068110025
+        },
+        "drop_135mm": {
+          "pass_pct": 0.0,
+          "max_drop_vz": 0.334,
+          "belly_scrape_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9420116161543757,
+          "min_v_eff": 11.222108244575406,
+          "mean_vx": 0.057697185188236265
+        },
+        "rubble_cascade_18cm": {
+          "pass_pct": 100.0,
+          "max_drop_vz": 0.292,
+          "belly_scrape_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9903893102490726,
+          "min_v_eff": 11.17769844815188,
+          "mean_vx": 0.18723399816443187
+        },
+        "mountain_scree_24cm": {
+          "pass_pct": 100.0,
+          "max_drop_vz": 0.374,
+          "belly_scrape_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9938396897357976,
+          "min_v_eff": 11.190129756806245,
+          "mean_vx": 0.1910954752979768
+        }
+      },
+      "trained_descent_bamv2_40ms": {
+        "drop_65mm": {
+          "pass_pct": 100.0,
+          "max_drop_vz": 0.382,
+          "belly_scrape_pct": 0.0,
+          "peak_tau": 2.9019544052104056,
+          "mean_tau": 0.9578609735762699,
+          "min_v_eff": 11.2226108753,
+          "mean_vx": 0.18857993308774543
+        },
+        "drop_95mm": {
+          "pass_pct": 100.0,
+          "max_drop_vz": 0.383,
+          "belly_scrape_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9575445345257727,
+          "min_v_eff": 11.234950873915821,
+          "mean_vx": 0.1473762276196315
+        },
+        "drop_135mm": {
+          "pass_pct": 0.0,
+          "max_drop_vz": 0.376,
+          "belly_scrape_pct": 100.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9204848705741975,
+          "min_v_eff": 11.22099814640351,
+          "mean_vx": 0.06210658869767063
+        },
+        "rubble_cascade_18cm": {
+          "pass_pct": 100.0,
+          "max_drop_vz": 0.319,
+          "belly_scrape_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9699300124408171,
+          "min_v_eff": 11.190299150087485,
+          "mean_vx": 0.18590334687515633
+        },
+        "mountain_scree_24cm": {
+          "pass_pct": 100.0,
+          "max_drop_vz": 0.416,
+          "belly_scrape_pct": 0.0,
+          "peak_tau": 2.94,
+          "mean_tau": 0.9733122454945061,
+          "min_v_eff": 11.16462456252444,
+          "mean_vx": 0.1882999089351157
+        }
+      },
+      "train_time_sec": 195.32,
+      "total_steps": 2490368,
+      "output_path": "C:\\Users\\hucks\\OneDrive\\Desktop\\spider-robot\\apps\\web_demo\\public\\assets\\hexapod_cad\\policy_descent_bamv2_test.json"
+    }
+  }
+}

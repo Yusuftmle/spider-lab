@@ -1,54 +1,307 @@
-# Spider Robot / Spider Lab (v2)
+<div align="center">
 
-Sözleşme-Öncelikli (Contract-First), Modüler ve Sim2Web Uyumlu Robotik RL Mimarisi.
+<img src="cad/renders/compact_hero_3_4.png" alt="Spider Lab 1:1 CAD Hexapod Hero" width="760" />
+
+# 🕷️ Spider Lab — 3D Interactive Contract-First Robotics Platform
+
+**From Parametric 3D-Printable CAD & BAM v3 Electromechanical Physics to Hierarchical Multi-Skill RL, Zero-Server MuJoCo WASM Browser Simulation, and a Fail-Closed Rust Hardware Runtime.**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![TypeScript Sim2Web](https://img.shields.io/badge/TypeScript-Sim2Web-3178C6?logo=typescript&logoColor=white)](packages/web/)
+[![Rust 1.89](https://img.shields.io/badge/Rust-1.89%20Runtime-000000?logo=rust&logoColor=white)](runtime_rust/)
+[![MuJoCo 3.17 WASM](https://img.shields.io/badge/MuJoCo-3.17%20WASM-orange)](apps/web_demo/)
+[![Three.js 0.186](https://img.shields.io/badge/Three.js-0.186-black?logo=threedotjs&logoColor=white)](apps/web_demo/)
+[![Contract-First](https://img.shields.io/badge/Architecture-5--Gate%20Fail--Closed-0284c7)](docs/adr/0004-fail-closed-cad-to-rust-bundle.md)
+
+[3D Web Infrastructure](#-3d-interactive-web-infrastructure-appsweb_demo) ·
+[System Architecture](#️-end-to-end-system-architecture) ·
+[CAD & 5-Gate Factory](#-hardware-morphologies-parametric-cad--5-gate-fail-closed-factory) ·
+[Locomotion & BAM v3](#-hierarchical-locomotion-bam-v3-physics--reactive-reflex-stack) ·
+[Rust Runtime](#-fail-closed-rust-hardware-runtime-runtime_rust) ·
+[Benchmarks](#-verified-benchmarks--golden-parity) ·
+[Quick Start](#-quick-start--developer-workflows)
+
+</div>
 
 ---
 
-## 🎯 Temel Felsefe
-1. **Tek Doğruluk Kaynağı (Single Source of Truth)**: Robotun eklemleri, limitleri, PD kazançları ve kontrol frekansları sadece `robots/<robot>/robot.yaml` içinde tanımlanır.
-2. **Ports & Adapters**: Fizik motoru (`PhysicsBackend`), sinir ağı çıkarım motoru (`PolicyRunner`) ve görselleştirici arayüzlerle ayrılmıştır.
-3. **Train/Serve Skew Önleme**:
-   - `robot_hash`: Web ortamı yalnızca robot spesifikasyon hash'i ile birebir uyuşan modelleri yükler.
-   - `weights_sha256`: Ağırlık bütünlüğü doğrulanır.
-   - `obs_spec`: Gözlem vektörü manifest sırası ve ölçekleriyle dinamik olarak kurulur.
-4. **Golden Parity**: Python ve TypeScript çıkarım sonuçları $10^{-5}$ mutlak hata toleransı altındadır.
+## 🎯 Executive Overview
+
+**Spider Lab** is an end-to-end, contract-first robotics engineering platform built around four tightly integrated pillars:
+
+1. **3D Interactive Browser Infrastructure ([apps/web_demo/](apps/web_demo/))** — A zero-server **MuJoCo 3.17 WASM + Three.js** physics simulator running 1:1 CAD geometries directly in the browser, complete with an **18-Joint Servo Lab**, live **VL53L8CX ToF & 2D SLAM + A\*** HUD, **8 USAR/parkour arenas**, an interactive **Presentation Deck**, an **Executive BOM** viewer, and a **Technical Keynote**.
+2. **Single-Blueprint CAD-to-Hardware Factory ([cad/](cad/), [robots/bundles/](robots/bundles/))** — A single `blueprint.yaml` drives watertight STLs, `180×180 mm` / `220×220 mm` print-bed layouts, 1:1 MuJoCo XMLs, BOM CSVs, and LEGO-style illustrated assembly manuals, all enforced by **ADR 0004's 5 fail-closed contract gates**.
+3. **Hierarchical Multi-Skill RL, BAM v3 & Reactive Reflexes ([packages/](packages/))** — A 10 Hz high-level ToF/vision navigator paired with 50 Hz specialist skills (`walk`, `wallclimb`, `squeeze`, `descent`, `righting`, `prowl`, `threat`), realistic **BAM v3** actuator/backlash/voltage-sag physics, a live **Weight-Space Surgery Lab**, and a 5-stage reactive fall-prevention & climbing reflex stack.
+4. **Fail-Closed 3-Process Rust Hardware Runtime ([runtime_rust/](runtime_rust/))** — Isolated `robotd`, `sensord`, and `linkd` daemons plus a `robotctl` CLI enforcing SHA-256 `bundle.seal.json` boot gates over strict JSON-RPC 2.0 NDJSON.
 
 ---
 
-## 📂 Dizin Yapısı
+## 🌐 3D Interactive Web Infrastructure (`apps/web_demo/`)
 
+The browser runtime is a full engineering cockpit—not a passive viewer. Every joint angle, foot contact, LiDAR/ToF ray, and neural network forward pass executes client-side with **zero backend dependencies** and **zero hidden heuristics**.
+
+| Compact 180 mm 1:1 CAD Web Skin | Raspberry Pi 5 206 mm 1:1 CAD Web Skin |
+| :---: | :---: |
+| <img src="cad/renders/web_skin_compact_overview.png" alt="Compact 180mm 1:1 CAD Web Skin" width="420" /> | <img src="cad/renders/web_skin_pi5_overview.png" alt="Raspberry Pi 5 206mm 1:1 CAD Web Skin" width="420" /> |
+
+> [!TIP]
+> **Showcase Video Reels (In-Repo MP4s):**
+> - 🎥 [Live Browser Sim Demo (`wiredwhite_demo.mp4`)](apps/web_demo/public/assets/presentation/wiredwhite_demo.mp4) — Real-time MuJoCo WASM + Three.js locomotion & HUD telemetry
+> - 🎬 [Cinematic Exploded CAD & RL Locomotion Showcase (`compact_cinematic_exploded_rl_showcase.mp4`)](cad/renders/compact_cinematic_exploded_rl_showcase.mp4) — Parametric CAD internals & RL gait showcase
+> - 🤖 [CAD Greeting & Exploded Showcase (`compact_cad_selam_ve_patlatilmis_vitrin.mp4`)](cad/renders/compact_cad_selam_ve_patlatilmis_vitrin.mp4) — Articulated CAD assembly & exploded presentation
+
+### Four Bundled Interactive Web Interfaces
+
+| Route | Source | Purpose |
+| :--- | :--- | :--- |
+| `/` | [index.html](apps/web_demo/index.html) | **1:1 CAD MuJoCo WASM + Three.js Physics & Policy Simulator** with live 50 Hz telemetry & control |
+| `/presentation.html` | [presentation.html](apps/web_demo/presentation.html) | **Interactive Engineering Presentation Deck** with clickable hardware hotspots & animated system flows |
+| `/summary.html` | [summary.html](apps/web_demo/summary.html) | **Executive Summary & Hardware BOM Viewer** |
+| `/webinar.html` | [webinar.html](apps/web_demo/webinar.html) | **Interactive Technical Keynote** |
+
+### Interactive Simulator Modes & Live Diagnostics
+
+| Mode / Shortcut | Subsystem | Description |
+| :--- | :--- | :--- |
+| **RL Policy** | `JsonMlpPolicyRunner` | Zero-heuristics browser neural network inference with SHA-256 artifact integrity verification |
+| **Inverse Kinematics** | `CadHexapodController` | Analytical 1:1 CAD tripod gait controller for instant live A/B comparison against RL policies |
+| **18-Joint Sim `[J]`** | Servo Telemetry Lab | Real-time 18-servo angle & STS3215 torque inspector (max ~`2.94 N·m`), `Walk IK` / `Auto-Sweep` / `Manual` sliders, and total servo load bar |
+| **ToF `[F]`** | Dual VL53L8CX Visuals | Live ToF laser frustum & 63-cell (`9×7`) 2.5D terrain elevation heightmap overlay |
+| **Map `[G]`** | `OnboardTofMazeMapper` | Live `5 cm` 2D onboard ToF occupancy map (SLAM) & **A\*** path planner (`FREE` / `WALL` / `A*` / `ToF`) |
+| **PARKOUR `[K]`** | Two-Brain Orchestrator | Autonomous mode switching across `NORMAL`, `NARROW_SLIT`, `LOW_WIDE_CRAWL`, `WALL_MANTLE`, `DESCENT_DROP`, plus inverted `righting` |
+| **BAM** | BAM v3 Sim-to-Real | Toggles BAM v3 (`250D → 19D` Walk & Wallclimb) with `20 ms` latency & battery voltage-sag physics |
+| **WSP** | **Weight-Space Surgery Lab** | Experimental runtime surgery (`off` / `surgical` / `boost`) directly on MLP weight matrices (`W0, b0, W1, b1, W2, b2`) for L/R output symmetrization, corridor centering, proactive stall braking, ceiling crouch activation, and Jacobian-locked tripod clearance—without retraining |
+
+### Eight Interactive 3D USAR & Parkour Arenas
+
+| ID | Arena Name | Primary Challenge |
+| :--- | :--- | :--- |
+| `0` | **Full Obstacle & Bridge Course** (`mini_spider_gauntlet`) | End-to-end multi-terrain gauntlet combining bridges, steps, and clutter |
+| `1` | **Narrow Corridor & S-Maze** (`narrow_squeeze_maze`) | Lateral squeeze & tight cornering under ToF wall-clearance constraints |
+| `2` | **Rubble & Step Climb** (`micro_rubble_climb`) | Unstructured debris traversal & step-climbing torque validation |
+| `3` | **Flip & Recovery Arena** (`inverted_recovery_arena`) | Upside-down drop & autonomous `self_righting` recovery |
+| `4` | **Closed Labyrinth** (`zero_exit_labyrinth`) | Onboard 2D SLAM exploration & dead-end escape behavior |
+| `5` | **U-Dead-End Zigzag Maze** (`dead_end_u_maze`) | Stall detection (`stallEma`), A\* replanning, and U-turn recovery |
+| `6` | **Parkour Showcase** (`parkour_showcase`) | `28 cm` narrow slit + `9.5 cm` vertical wall mantle |
+| `7` | **Rubble Mountain Slope Descent** (`rubble_slope_descent`) | `24 cm` cascade descent with active pitch/roll stabilization |
+
+**Live 50 Hz Telemetry & Contacts HUD:** Continuously streams Physics FPS, forward/lateral velocity ($V_x$, $V_y$), yaw rate ($\omega_z$), base height ($Z$), a live Peak Torque ($\tau$) chart, 6-leg tripod contact indicators (`L1–R3`), a `1.5 Hz` gait phase clock, and a real-time stance timeline.
+
+---
+
+## 🏗️ End-to-End System Architecture
+
+```mermaid
+flowchart TB
+    SSOT["Single Source of Truth<br/>(robots/bundles/*/blueprint.yaml &amp; spec/schemas/*.json)"]
+    SSOT --> CAD["5-Gate Fail-Closed Factory<br/>(build123d CAD -&gt; DfAM/Bed-Fit -&gt; MuJoCo+BAM -&gt; Manual/BOM -&gt; bundle.seal.json)"]
+    SSOT --> TRAIN["RL &amp; Imitation Training<br/>(PPO / Curriculum DAgger / MultiSkillTrainer / VisionNavigationTrainer)"]
+    TRAIN --> EXPORT["JSON MLP Policy Export<br/>(weights + SHA-256 integrity seal)"]
+
+    CAD --> WEB["Browser 3D Platform<br/>(apps/web_demo: MuJoCo WASM + Three.js)"]
+    EXPORT --> WEB
+
+    CAD --> DESKTOP["Native Desktop R&amp;D Simulator<br/>(apps/desktop_sim: OpenGL MuJoCo + Dear PyGui HUD + FPV + LiDAR)"]
+    EXPORT --> DESKTOP
+
+    CAD --> RUST["Fail-Closed Rust Hardware Runtime<br/>(runtime_rust: robotd + sensord + linkd + robotctl)"]
+    EXPORT --> RUST
 ```
+
+- **Single Source of Truth:** Every joint limit, PD gain, link length, sensor bus, and RL contract is declared once in `blueprint.yaml` / `robot.yaml` and validated against strict JSON Schemas (`spec/schemas/`).
+- **Sim2Web Golden Parity:** Python and TypeScript/Node.js inference outputs match within **$2.42 \times 10^{-6}$** max absolute error across 1,000 samples (strictly below the $10^{-5}$ gate).
+- **Native Desktop R&D Console ([apps/desktop_sim/](apps/desktop_sim/)):** Hardware-accelerated OpenGL MuJoCo + Dear PyGui cyberpunk HUD featuring 6 live skill buttons, First-Person View (FPV) Spider-Eye camera, 16-ray LiDAR, and Red Waypoint Orb tracking.
+
+---
+
+## 🔩 Hardware Morphologies, Parametric CAD & 5-Gate Fail-Closed Factory
+
+### Multi-Robot Specification Matrix
+
+| Platform | DOF | Chassis (`L×W×H`) | Link Lengths (`Coxa/Femur/Tibia`) | Compute & Power | Actuators & Sensors | Print Bed & Materials |
+| :--- | :---: | :--- | :--- | :--- | :--- | :--- |
+| **[hexapod_compact](robots/bundles/hexapod_compact/blueprint.yaml)** | 18 | `180×128×40.8 mm` | `54 / 70 / 92 mm` | ESP32-S3 DevKitC-1 · 3S `1500 mAh` LiPo | 18× STS3215 12V Dual-UART (`2.94 N·m`), 2× VL53L8CX ToF, MPU6050, MLX90640 Thermal, OV2640 Cam, TCA9548A Mux | `180×180 mm` bed · PETG + TPU 95A feet |
+| **[hexapod_pi5](robots/bundles/hexapod_pi5/blueprint.yaml)** | 18 | `206×161×40.8 mm` | `55 / 82 / 100 mm` | Raspberry Pi 5 + Active Cooler · 3S `2200 mAh` LiPo | 18× STS3215 12V Dual-UART (`2.94 N·m`), 2× VL53L8CX ToF, MPU6050, MLX90640 Thermal, RPi Wide Cam, TCA9548A Mux | `220×220 mm` bed · PETG + TPU 95A feet |
+| **[octopod_8leg](robots/octopod_8leg/robot.yaml)** | 24 | 8-Legged (`8×3-DOF`) | Curriculum DAgger & Multi-Skill Benchmark | `kp=100`, `kd=4`, `50 Hz` | 24-DOF full omnidirectional & push-recovery benchmark | Simulation / MuJoCo XML |
+| **[quadruped_8dof](robots/quadruped_8dof/robot.yaml)** | 8 | 4-Legged (`4×2-DOF`) | Lightweight Contract-First Archetype | `50 Hz` contract | Minimalist quadruped validation & schema testbed | Simulation / MuJoCo XML |
+
+### CAD Hardware Visual Gallery
+
+| Exploded Internals | Front Visor & Sensor Bay | Leg Clamshell Mechanism | Compact vs. Pi5 Scale |
+| :---: | :---: | :---: | :---: |
+| <img src="cad/renders/compact_exploded_internals.png" alt="Exploded Internals" width="210" /> | <img src="cad/renders/compact_front_visor.png" alt="Front Visor" width="210" /> | <img src="cad/renders/compact_leg_detail.png" alt="Leg Detail" width="210" /> | <img src="cad/renders/comparison_compact_vs_pi5.png" alt="Compact vs Pi5 Comparison" width="210" /> |
+
+<details>
+<summary><b>📖 Illustrated LEGO-Style Assembly Manual Gallery (Click to Expand 6-Step Build Plates)</b></summary>
+<br />
+
+| 00 · Full vs. Parts | 01 · Print Plates Map | 02 · Chassis & Electronics |
+| :---: | :---: | :---: |
+| <img src="cad/renders/manual/compact_manual_00_full_vs_parts.png" alt="Manual 00" width="260" /> | <img src="cad/renders/manual/compact_manual_01_print_plates_map.png" alt="Manual 01" width="260" /> | <img src="cad/renders/manual/compact_manual_02_chassis_electronics_wiring.png" alt="Manual 02" width="260" /> |
+| **03 · Visor & Brain Sled** | **04 · Leg Clamshell Exploded** | **05 · Wiring & Servo ID Map** |
+| <img src="cad/renders/manual/compact_manual_03_visor_and_brain_sled.png" alt="Manual 03" width="260" /> | <img src="cad/renders/manual/compact_manual_04_leg_clamshell_exploded.png" alt="Manual 04" width="260" /> | <img src="cad/renders/manual/compact_manual_05_wiring_and_servo_id_map.png" alt="Manual 05" width="260" /> |
+
+</details>
+
+### 5-Layer Fail-Closed Contract Gates ([ADR 0004](docs/adr/0004-fail-closed-cad-to-rust-bundle.md))
+
+No CAD bundle can be sealed or deployed to hardware unless all five gates pass sequentially:
+
+1. **Gate 1 — Blueprint Schema & Material Contracts:** Validates against `robot_blueprint.schema.json` (`additionalProperties: false`); rejects structural `PLA`, RF-blocking `PETG-CF` on antenna lids, and non-nozzle-multiple wall thicknesses.
+2. **Gate 2 — DfAM & Print-Bed Fit:** Verifies BRep `5.80 mm` M3 nut pockets, `20.50 mm` passive horn bearings, internal wire channels, watertight STLs, `Z_min = 0.0`, and strict `180×180 mm` / `220×220 mm` bed bounds.
+3. **Gate 3 — 1:1 MuJoCo + BAM Physics:** Enforces static tilt $\le 2.5^\circ$, `2.94 N·m` torque limit, `22 mm` step-climb clearance, `200`-pose self-collision check, and `12.0 V → 10.2 V` voltage-sag survival.
+4. **Gate 4 — Assembly Manual & BOM Integrity:** Verifies `KURULUM_KITAPCIGI.html`, `.md`, `BOM.csv`, and every referenced render image exist on disk.
+5. **Gate 5 — Golden Parity & Cryptographic Seal:** Enforces `< 1e-5` Python/JS/Rust inference parity and seals all artifact hashes into `bundle.seal.json`.
+
+---
+
+## 🧠 Hierarchical Locomotion, BAM v3 Physics & Reactive Reflex Stack
+
+### Two-Brain Hierarchical Architecture
+- **10 Hz High-Level Navigator (`policy_nav`, `96D → 6D`):** Fuses front/lateral ToF clearances, the `63`-cell (`9×7`) elevation heightmap, IMU telemetry, and stall EMA into omnidirectional velocity ($V_x, V_y, \omega_z$) and body-posture commands (`body_height`, `pitch`, `roll`).
+- **50 Hz Low-Level Specialist Skills:** Modular policies for `walk`, `wallclimb`, `squeeze`, `descent`, and `righting` (plus the unified `86D` shared-contract `walk`, `prowl`, `threat`, and `self_righting` skill suite in [apps/train_skills/train_all.py](apps/train_skills/train_all.py)).
+
+### Solving 2M-Step PPO Collapse with Curriculum DAgger
+Pure PPO in high-DOF legged spaces (24-DOF Octopod) frequently collapses into a *"stand still and don't fall"* local minimum under uncoordinated exploration noise. By training a `128×128 ELU` policy with **stratified, balanced Curriculum DAgger** against a kinematic tetrapod expert, Spider Lab recovers full omnidirectional velocity tracking and high-impact disturbance rejection.
+
+### BAM v3 Electromechanical Actuator & Backlash Engine ([packages/core/actuator_bam.py](packages/core/actuator_bam.py))
+Every joint torque in training and simulation passes through a vectorized electromechanical model calibrated to 3S LiPo + STS3215 hardware:
+- **Battery & Voltage Sag:** `12.0 V` nominal 3S LiPo (`9.0 V` floor), `0.012 V/(N·m)` bus sag gain.
+- **Motor Constants:** `kt = 1.65 N·m/A` (`1.35 N·m/A` mini profile), `ke = 0.72 V·s/rad`, `R_wind = 1.05 Ω`.
+- **Gearbox & Backlash:** Coulomb (`0.035 N·m`) + Stribeck (`0.025 N·m`) friction, `4%` gear mesh loss, and `±0.8°` (`0.014 rad`) mechanical backlash dead-band hysteresis.
+
+### 5-Stage Reactive Fall-Prevention & Climbing Reflexes ([packages/core/reflex_fall_prevention.py](packages/core/reflex_fall_prevention.py))
+1. **Reactive Outrigger Brace:** Triggers at Roll $> 15^\circ$ or Roll Rate $> 1.2\text{ rad/s}$, widening the support polygon and lowering CoM.
+2. **Compliant Landing & Damping:** Dynamically scales joint damping (`1.85× kd`) and softens stiffness (`0.70× kp`) on impact to absorb energy without bouncing.
+3. **CSIRO Weaver Blind Probing:** Extends legs downward when stepping off ledges until ground contact is re-established.
+4. **Arachnid Mantle / Climbing Reflex:** Activates at `~7°` nose-up pitch, pitching front femurs up to hook ledges while rear legs drive forward.
+5. **Stilt Rubble Stance & Vertical Probing:** Narrows stance radius from `82 cm` to `55 cm` with vertical column probing for dense rubble corridors.
+
+---
+
+## 🦀 Fail-Closed Rust Hardware Runtime (`runtime_rust/`)
+
+Written in **Rust 1.89 (Edition 2024)**, the hardware runtime splits authority across 6 workspace crates (`robotd`, `sensord`, `linkd`, `robotctl`, `robot_core`, `proto`):
+
+- **`robotd` (50 Hz Motor & Safety Authority):** The *only* process permitted to touch `ActuatorBus`. Refuses to energize servos (`BootGateError`) unless `bundle.seal.json` and `robot_hash` pass SHA-256 verification.
+- **`sensord`:** Isolated daemon for IMU, ToF, and thermal sensor polling.
+- **`linkd`:** WebSocket / Gamepad / AI-agent gateway bridging external commands.
+- **`robotctl`:** Diagnostics and verification CLI.
+- **Fail-Closed IPC:** Strict JSON-RPC 2.0 NDJSON with `#[serde(deny_unknown_fields)]` over Unix domain sockets (Linux / Raspberry Pi 5) or TCP loopback (Windows / dev).
+
+---
+
+## 📊 Verified Benchmarks & Golden Parity
+
+- **Sim2Web Golden Parity:** Verified **$2.42 \times 10^{-6}$** max absolute error between Python and TypeScript/Node.js inference across 1,000 samples (tolerance $< 10^{-5}$).
+
+### Nominal Omnidirectional Velocity Tracking (5-Seed Deterministic, 24-DOF Curriculum DAgger)
+
+| Scenario | Target $[V_x, V_y, \omega_z]$ | Measured | Tracking % | Base $Z$ | Status |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| **Stop** | $[0.00, 0.00, 0.00]$ | $0.000\text{ m/s}$ | 100.0% | $0.141\text{ m}$ | ✅ Pass |
+| **Turn Left (CCW)** | $[0.00, 0.00, +0.60]$ | $+0.697\text{ rad/s}$ | 116.2% | $0.145\text{ m}$ | ✅ Pass |
+| **Turn Right (CW)** | $[0.00, 0.00, -0.60]$ | $-0.691\text{ rad/s}$ | 115.2% | $0.145\text{ m}$ | ✅ Pass |
+| **Reverse** | $[-0.25, 0.00, 0.00]$ | $-0.276\text{ m/s}$ | 110.4% | $0.144\text{ m}$ | ✅ Pass |
+| **Strafe Left / Right** | $[0.00, \pm 0.25, 0.00]$ | $\pm 0.233\text{ m/s}$ | 93.3% | $0.148\text{ m}$ | ✅ Pass |
+| **Forward** | $[+0.45, 0.00, 0.00]$ | $+0.409\text{ m/s}$ | 90.8% | $0.147\text{ m}$ | ✅ Pass |
+
+### 4-State $1.4\text{ m/s}$ Push Recovery Benchmark (5-Seed)
+
+| State | Impulse Direction | Impact $V$ | $+400\text{ ms } V$ | Max Tilt | Min $Z$ | Fall Rate |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **Standing** | $+45^\circ$ Diagonal | $1.400\text{ m/s}$ | $0.004\text{ m/s}$ | $0.6^\circ$ | $0.142\text{ m}$ | **0.0%** |
+| **Walking Forward** | $+180^\circ$ Head-on | $1.111\text{ m/s}$ | $0.508\text{ m/s}$ | $8.3^\circ$ | $0.134\text{ m}$ | **0.0%** |
+| **Walking Reverse** | $+0^\circ$ Rear | $1.064\text{ m/s}$ | $0.317\text{ m/s}$ | $5.7^\circ$ | $0.133\text{ m}$ | **0.0%** |
+| **Lateral Strafe** | $-90^\circ$ Side | $1.238\text{ m/s}$ | $0.561\text{ m/s}$ | $5.1^\circ$ | $0.124\text{ m}$ | **0.0%** |
+
+---
+
+## 🚀 Quick Start & Developer Workflows
+
+### 1. Launch the 3D Interactive Web Platform
+```bash
+npm --prefix apps/web_demo install
+npm run web:dev
+```
+Once Vite starts, open:
+- `http://localhost:5173/` — 3D MuJoCo WASM + Three.js Simulator
+- `http://localhost:5173/presentation.html` — Interactive Engineering Presentation Deck
+- `http://localhost:5173/summary.html` — Executive Summary & Hardware BOM
+- `http://localhost:5173/webinar.html` — Interactive Technical Keynote
+
+### 2. Launch the Native Desktop R&D Simulator (OpenGL MuJoCo + Dear PyGui HUD)
+```bash
+python -m apps.desktop_sim.main
+# or on Windows:
+.\run_desktop.bat
+```
+
+### 3. Unified CAD-to-Rust Platform CLI (`apps.robot_cli`)
+```bash
+python -m apps.robot_cli scaffold --name my_hexapod --archetype hexapod
+python -m apps.robot_cli build --robot hexapod_compact
+python -m apps.robot_cli verify --robot hexapod_compact
+python -m apps.robot_cli train --robot hexapod_compact --total-steps 50000
+python -m apps.robot_cli run-rust --robot hexapod_compact --bus sim
+```
+
+### 4. Multi-Skill RL Training & Verification Suite
+```bash
+python -m apps.train_skills.train_all
+pytest
+npm run test:parity
+```
+
+---
+
+## 📁 Repository Layout
+
+```text
 spider-robot/
-├── spec/                          # Tek doğruluk kaynağı
-│   ├── schemas/                   # JSON Schema: robot, policy_artifact, experiment
-│   └── conventions.md             # Eksenler, quaternion, SI birimleri, eklem sırası
-├── robots/
-│   └── quadruped_8dof/
-│       ├── robot.yaml             # Eklem limitleri, kp/kd, default pose
-│       └── model.xml              # MuJoCo MJCF model
+├── apps/
+│   ├── web_demo/          # 3D MuJoCo WASM + Three.js simulator, Deck, Summary & Keynote
+│   ├── desktop_sim/       # Native OpenGL MuJoCo + Dear PyGui HUD, FPV Cam & LiDAR
+│   ├── robot_cli/         # Unified CAD-to-Rust scaffold/build/verify/train/run-rust CLI
+│   ├── train_cli/         # PPO & Curriculum DAgger training CLI
+│   ├── train_skills/      # Shared 86D multi-skill training pipeline
+│   └── train_vision/      # Vision & ToF navigation trainer
 ├── packages/
-│   ├── core/                      # Saf Python arayüzleri, protokoller, Registry
-│   ├── backends/
-│   │   └── cpu_reference/         # Deterministik referans fizik backend
-│   ├── envs/                      # Ödül, sonlandırma ve gözlem terimleri
-│   ├── export/                    # Manifest üretimi ve JSON dışa aktarma
-│   └── web/                       # TypeScript arayüzleri ve JsonMlpPolicyRunner
-├── configs/                       # Deney konfigürasyonları (YAML)
-├── tests/                         # Schema, Registry ve Golden Parity testleri
-├── docs/adr/                      # Mimari Karar Kayıtları (ADR)
-└── .github/workflows/ci.yml       # Otomatik CI doğrulama hattı
+│   ├── core/              # Contract validators, BAM v3 actuator, 5-stage reflexes, telemetry
+│   ├── algos/             # PPO, DAgger, Motion Engine, Vision Navigator
+│   ├── envs/              # Vectorized MuJoCo & obstacle environments, rewards, observations
+│   ├── export/            # Python -> JSON MLP policy exporter
+│   ├── platform/          # 5-gate fail-closed bundle builder & cryptographic sealer
+│   └── web/               # TypeScript MLP port, Weight-Space Surgery, checksum & parity
+├── robots/
+│   ├── bundles/           # hexapod_compact & hexapod_pi5 blueprints + sealed releases
+│   ├── generator/         # Parametric MJCF / XML generator
+│   ├── hexapod_6leg/      # 18-DOF hexapod specs
+│   ├── octopod_8leg/      # 24-DOF octopod specs
+│   └── quadruped_8dof/    # 8-DOF quadruped specs
+├── cad/                   # Parametric build123d archetypes, electronics, STLs, renders & manuals
+├── runtime_rust/          # 6-crate fail-closed Rust runtime (robotd, sensord, linkd, robotctl)
+├── spec/schemas/          # Strict JSON Schemas (blueprint, policy, bundle, IPC, robot, experiment)
+├── docs/                  # Architecture Decision Records (ADR 0001–0004) & engineering notes
+└── tests/                 # Unit, contract-gate, BAM v3, reflex & parity test suites
 ```
 
 ---
 
-## 🚀 Testleri Çalıştırma
+## 🙏 Acknowledgements & References
 
-### Python Testleri
-```bash
-pytest tests/test_schemas.py tests/test_registry.py -v
-```
+- **[Microduck](https://github.com/apirrone/microduck):** Inspired the isolated 3-process Rust runtime architecture (`robotd` / `sensord` / `linkd`), the shared multi-skill observation contract, and the backlash hysteresis modeling in our Sim-to-Real actuator stack.
 
-### Golden Parity Testi (Python vs Node.js / JS Inference)
-```bash
-pytest tests/test_parity.py -v -s
-```
+---
+
+## 📄 License
+
+Distributed under the **MIT License** — see [LICENSE](LICENSE) for details.  
+*(Note: The Rust workspace crates under [runtime_rust/](runtime_rust/) specify `Apache-2.0` in [runtime_rust/Cargo.toml](runtime_rust/Cargo.toml).)*
+
+<div align="center">
+
+If you find **Spider Lab** useful for your robotics, RL, or Sim2Web work, consider giving it a ⭐ **Star**!
+
+</div>

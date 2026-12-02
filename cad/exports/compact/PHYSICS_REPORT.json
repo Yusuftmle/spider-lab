@@ -1,0 +1,34 @@
+{
+  "preset": "compact",
+  "test_1_static_balance": {
+    "passed": true,
+    "total_mass_kg": 1.876,
+    "stand_z_m": 0.0571,
+    "expected_z_m": 0.0587,
+    "max_tilt_deg": 0.0,
+    "static_peak_torque_nm": 1.033
+  },
+  "test_2_sts3215_torque_and_step": {
+    "passed": true,
+    "dx_flat_1_8s_m": 0.371,
+    "turn_deg_1_4s": 54.4,
+    "climb_22mm_step_z_gain_m": 0.019,
+    "max_tilt_deg": 5.13,
+    "peak_torque_nm": 2.94,
+    "torque_limit_nm": 2.94,
+    "min_effective_voltage_v": 9.62
+  },
+  "test_3_friction_drop_and_push": {
+    "passed": true,
+    "drop_60mm_max_tilt_deg": 0.0,
+    "lateral_push_max_tilt_deg": 0.47,
+    "recovered_tilt_deg": 0.04,
+    "lateral_slip_m": 0.03
+  },
+  "test_4_dynamic_self_collision": {
+    "passed": true,
+    "swept_poses": 200,
+    "self_collision_pairs": []
+  },
+  "all_passed": true
+}

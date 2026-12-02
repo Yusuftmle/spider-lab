@@ -29,7 +29,30 @@ wheels/
 # Virtual Environments
 venv/
 .venv/
+.venv_cad/
 ENV/
+
+# Local AI / Agent / Graphify Artifacts
+.agents/
+graphify-out/
+skills-lock.json
+
+# Rust
+runtime_rust/target/
+
+# Large CAD / 3D Assembly Binaries (>50MB GitHub limit)
+**/assembly/*.step
+*assembly*.step
+*assembly*.glb
+apps/web_demo/public/assets/presentation/hexapod_compact_assembly.glb
+
+# Personal / Temporary Files
+yusuf_temel_speaker.jpg
+*.npy
+docs/YARIN_DEVAM_NOTU.md
+docs/VIDEO_DEVLOG_VE_GUNLUK_NOTLAR.md
+docs/FAZ_1_2_3_GELISTIRME_VE_EKSIKLIK_RAPORU.md
+docs/*_BUYUK_ARGE_DENEYLERI_VE_KOK_NEDEN_ANALIZI.md
 
 # Node
 node_modules/
@@ -44,8 +67,13 @@ out/
 # Artifacts & Checkpoints
 checkpoints/
 artifacts/runs/
+artifacts/videos/
+artifacts/social_cards/
 *.onnx
 *.weights.bin
+reference_repos/
+microduck/
+scratch/
 
 # OS
 .DS_Store

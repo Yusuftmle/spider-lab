@@ -18,16 +18,22 @@ def create_policy_artifact(
     obs_spec: List[Dict[str, Any]],
     action_spec: Dict[str, Any],
     normalizer: Dict[str, Any],
+    kind: str = "perpetual",
+    slot: str = "walk",
+    duration_s: Optional[float] = None,
+    description: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Sözleşmeye uygun doğrulanabilir PolicyArtifact sözlüğü üretir."""
     robot_spec: RobotSpec = load_robot_spec(robot_yaml_path)
     robot_hash = compute_file_sha256(robot_yaml_path)
     weights_hash = compute_dict_sha256(weights)
 
-    manifest = {
+    manifest: Dict[str, Any] = {
         "schema_version": 1,
         "robot": robot_spec.name,
         "robot_hash": robot_hash,
+        "kind": kind,
+        "slot": slot,
         "obs_spec": obs_spec,
         "action_spec": action_spec,
         "normalizer": normalizer,
@@ -40,6 +46,11 @@ def create_policy_artifact(
         },
         "weights_sha256": weights_hash,
     }
+
+    if duration_s is not None:
+        manifest["duration_s"] = duration_s
+    if description is not None:
+        manifest["description"] = description
 
     return {
         "manifest": manifest,

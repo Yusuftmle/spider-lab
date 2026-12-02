@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "esnext",
+    "lib": ["ES2023", "DOM"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+    "ignoreDeprecations": "6.0",
+    "baseUrl": ".",
+    "paths": {
+      "three": ["./apps/web_demo/node_modules/@types/three"],
+      "three/*": ["./apps/web_demo/node_modules/@types/three/*"]
+    }
+  },
+  "include": [
+    "apps/web_demo/src/**/*",
+    "packages/web/**/*"
+  ]
+}

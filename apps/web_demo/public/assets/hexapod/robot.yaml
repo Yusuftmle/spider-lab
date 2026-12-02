@@ -1,0 +1,192 @@
+name: hexapod_6leg
+schema_version: 1
+units: SI
+frame:
+  up: +Z
+  forward: +X
+joints:
+- name: L1_yaw
+  limit: [-1.4, 1.4]
+  kp: 35.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart1_left
+  actuator_model: STS3215_12V
+- name: L1_hip
+  limit: [-2.2, 2.2]
+  kp: 40.0
+  kd: 1.4
+  effort_max: 14.0
+  bus: uart1_left
+  actuator_model: STS3215_12V
+- name: L1_knee
+  limit: [-2.6, 2.6]
+  kp: 38.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart1_left
+  actuator_model: STS3215_12V
+- name: R1_yaw
+  limit: [-1.4, 1.4]
+  kp: 35.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart2_right
+  actuator_model: STS3215_12V
+- name: R1_hip
+  limit: [-2.2, 2.2]
+  kp: 40.0
+  kd: 1.4
+  effort_max: 14.0
+  bus: uart2_right
+  actuator_model: STS3215_12V
+- name: R1_knee
+  limit: [-2.6, 2.6]
+  kp: 38.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart2_right
+  actuator_model: STS3215_12V
+- name: L2_yaw
+  limit: [-1.4, 1.4]
+  kp: 35.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart1_left
+  actuator_model: STS3215_12V
+- name: L2_hip
+  limit: [-2.2, 2.2]
+  kp: 40.0
+  kd: 1.4
+  effort_max: 14.0
+  bus: uart1_left
+  actuator_model: STS3215_12V
+- name: L2_knee
+  limit: [-2.6, 2.6]
+  kp: 38.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart1_left
+  actuator_model: STS3215_12V
+- name: R2_yaw
+  limit: [-1.4, 1.4]
+  kp: 35.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart2_right
+  actuator_model: STS3215_12V
+- name: R2_hip
+  limit: [-2.2, 2.2]
+  kp: 40.0
+  kd: 1.4
+  effort_max: 14.0
+  bus: uart2_right
+  actuator_model: STS3215_12V
+- name: R2_knee
+  limit: [-2.6, 2.6]
+  kp: 38.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart2_right
+  actuator_model: STS3215_12V
+- name: L3_yaw
+  limit: [-1.4, 1.4]
+  kp: 35.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart1_left
+  actuator_model: STS3215_12V
+- name: L3_hip
+  limit: [-2.2, 2.2]
+  kp: 40.0
+  kd: 1.4
+  effort_max: 14.0
+  bus: uart1_left
+  actuator_model: STS3215_12V
+- name: L3_knee
+  limit: [-2.6, 2.6]
+  kp: 38.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart1_left
+  actuator_model: STS3215_12V
+- name: R3_yaw
+  limit: [-1.4, 1.4]
+  kp: 35.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart2_right
+  actuator_model: STS3215_12V
+- name: R3_hip
+  limit: [-2.2, 2.2]
+  kp: 40.0
+  kd: 1.4
+  effort_max: 14.0
+  bus: uart2_right
+  actuator_model: STS3215_12V
+- name: R3_knee
+  limit: [-2.6, 2.6]
+  kp: 38.0
+  kd: 1.2
+  effort_max: 12.0
+  bus: uart2_right
+  actuator_model: STS3215_12V
+default_pose:
+- 0.35
+- 0.30
+- -0.70
+- -0.35
+- 0.30
+- -0.70
+- 0.00
+- 0.30
+- -0.70
+- 0.00
+- -0.30
+- 0.70
+- -0.35
+- -0.30
+- 0.70
+- 0.35
+- -0.30
+- 0.70
+feet:
+- L1_foot
+- R1_foot
+- L2_foot
+- R2_foot
+- L3_foot
+- R3_foot
+control:
+  physics_dt: 0.005
+  decimation: 4
+hardware:
+  torso_dimensions_m: [0.136, 0.090, 0.041]
+  coxa_wing_clearance_z_m: 0.036
+  servo_buses:
+    uart1_left:
+      mcu: ESP32-S3
+      port: UART1
+      gpio: [17, 18]
+      baudrate: 1000000
+      loop_hz: 500
+      servo_count: 9
+      servos: [L1_yaw, L1_hip, L1_knee, L2_yaw, L2_hip, L2_knee, L3_yaw, L3_hip, L3_knee]
+    uart2_right:
+      mcu: ESP32-S3
+      port: UART2
+      gpio: [43, 44]
+      baudrate: 1000000
+      loop_hz: 500
+      servo_count: 9
+      servos: [R1_yaw, R1_hip, R1_knee, R2_yaw, R2_hip, R2_knee, R3_yaw, R3_hip, R3_knee]
+  sensors:
+    vl53l8cx_8x8_fov_deg: 45.0
+    tof_noise_sigma_m: 0.008
+  chassis_protection:
+    belly_skid_plate: pom_delrin_2mm_low_friction
+    dorsal_armor_plate: sealed_countersunk_m2_5_pom_carbon_2mm
+    rf_antenna: internal_pcb_patch_2_4_5ghz_flush
+  locomotion_architecture:
+    primary_policy: unified_tactical_walk_squeeze_foottap_unjam
+    specialist_modules: [high_step_mantle_climb, inverted_walk_whip_righting]

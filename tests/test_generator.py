@@ -66,3 +66,27 @@ def test_generator_mjcf_joint_order_parity(tmp_path):
     for i, j_name in enumerate(expected_joints):
         act_name = mujoco.mj_id2name(mj_model, mujoco.mjtObj.mjOBJ_ACTUATOR, i)
         assert act_name == f"{j_name}_motor", f"Aktüatör {i} adı '{j_name}_motor' olmalı, bulunan: '{act_name}'"
+
+
+def test_generator_octopod_joint_order_parity(tmp_path):
+    """8 bacaklı (24 DOF) örümcek robotun MJCF ile YAML eklem/aktüatör sırasını doğrular."""
+    config = RobotGenConfig(
+        name="test_octopod",
+        num_legs=8,
+        dof_per_leg=3,
+    )
+    yaml_path, xml_path, _ = generate_robot(config, tmp_path)
+
+    spec = load_robot_spec(yaml_path)
+    assert spec.num_dof == 24
+    assert len(spec.feet) == 8
+
+    mj_model = mujoco.MjModel.from_xml_path(str(xml_path))
+    mjcf_joints = []
+    for j in range(mj_model.njnt):
+        j_name = mujoco.mj_id2name(mj_model, mujoco.mjtObj.mjOBJ_JOINT, j)
+        if j_name != "root":
+            mjcf_joints.append(j_name)
+
+    assert mjcf_joints == spec.joint_names
+    assert mj_model.nu == 24

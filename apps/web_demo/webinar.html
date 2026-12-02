@@ -1,0 +1,2756 @@
+<!--  -->
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hexapod From Scratch — Nov 30 WiredWhite Webinar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <style>
+    :root {
+      /* Studio Monochrome + Teenage Engineering / Braun Industrial Palette */
+      --bg: #08080b;
+      --rail: #0d0e12;
+      --surface: #14151b;
+      --surface-hi: #1b1d25;
+      --surface-active: #232631;
+      --ink: #f8fafc;
+      --ink-soft: #e2e8f0;
+      --muted: #b0b6c3;
+      --dim: #848b9a;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(255, 255, 255, 0.19);
+      --specular: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+
+      /* Refined Anodized Hardware Accents */
+      --accent: #f05a28;
+      --steel: #7dd3fc;
+      --amber: #f59e0b;
+      --sage: #34d399;
+      --crimson: #fb7185;
+
+      --mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Inter", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    *::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+
+    *::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    *::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    #btn-timer,
+    #beat-counter,
+    .sim-floating-hud,
+    #ww-mass-val,
+    #ww-wb-readout,
+    #insp-badge {
+      font-variant-numeric: tabular-nums;
+    }
+
+    @keyframes beatFadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .beat-enter {
+      animation: beatFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Precision Studio Navbar */
+    .topbar {
+      height: 56px;
+      width: 100%;
+      padding: 0 22px;
+      background: rgba(9, 10, 14, 0.90);
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: minmax(210px, auto) 1fr minmax(260px, auto);
+      align-items: center;
+      position: relative;
+      z-index: 50;
+      backdrop-filter: blur(18px) saturate(130%);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 10px;
+      height: 10px;
+      border-radius: 2.5px;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(240, 90, 40, 0.45);
+      display: inline-block;
+    }
+
+    .brand-name {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--ink);
+    }
+
+    .brand-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--dim);
+    }
+
+    /* Segmented Capsule Nav */
+    .chapter-tabs {
+      justify-self: center;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--specular);
+    }
+
+    .chapter-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chapter-tab .num {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--dim);
+    }
+
+    .chapter-tab:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .chapter-tab.active {
+      color: #09090b;
+      background: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .chapter-tab.active .num {
+      color: #52525b;
+    }
+
+    .topbar-actions {
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-top {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--specular);
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-top:hover {
+      color: var(--ink);
+      background: var(--surface-hi);
+      border-color: var(--border-hi);
+    }
+
+    .btn-top.running {
+      color: var(--sage);
+      border-color: rgba(52, 211, 153, 0.42);
+      background: rgba(52, 211, 153, 0.08);
+    }
+
+    .progress-line {
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      width: 100%;
+      height: 2px;
+      background: transparent;
+    }
+
+    #progress-fill {
+      height: 100%;
+      width: 7%;
+      background: linear-gradient(90deg, var(--accent) 0%, #fb923c 55%, var(--steel) 100%);
+      box-shadow: 0 0 10px rgba(240, 90, 40, 0.45);
+      transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Master Split Layout */
+    .workspace {
+      width: 100%;
+      height: calc(100vh - 56px);
+      display: grid;
+      grid-template-columns: 410px 1fr;
+      overflow: hidden;
+    }
+
+    @media (max-width: 1440px) {
+      .workspace {
+        grid-template-columns: 372px 1fr;
+      }
+    }
+
+    /* Left Speaker Console Rail */
+    .story-rail {
+      background: var(--rail);
+      border-right: 1px solid var(--border);
+      padding: 20px 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      min-height: 0;
+      z-index: 20;
+    }
+
+    .beat-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .chapter-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--steel);
+    }
+
+    .beat-dots {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .beat-dot {
+      width: 14px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .beat-dot:hover {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    .beat-dot.active {
+      width: 26px;
+      background: var(--ink);
+    }
+
+    .beat-headline {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.032em;
+      line-height: 1.16;
+      color: var(--ink);
+    }
+
+    /* Editorial Teleprompter Card */
+    .teleprompter-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      box-shadow: var(--specular), 0 12px 28px rgba(0, 0, 0, 0.28);
+      border-radius: 10px;
+      padding: 16px 18px;
+      position: relative;
+    }
+
+    .tp-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--dim);
+      margin-bottom: 8px;
+    }
+
+    .tp-script {
+      font-size: 16.5px;
+      line-height: 1.62;
+      color: var(--ink-soft);
+      font-weight: 400;
+    }
+
+    .hl-cyan,
+    .hl-orange,
+    .hl-green,
+    .hl-rose {
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 0.89em;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .hl-cyan {
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.10);
+      border-color: rgba(56, 189, 248, 0.25);
+    }
+
+    .hl-orange {
+      color: #fdba74;
+      background: rgba(240, 90, 40, 0.12);
+      border-color: rgba(240, 90, 40, 0.28);
+    }
+
+    .hl-green {
+      color: #6ee7b7;
+      background: rgba(52, 211, 153, 0.10);
+      border-color: rgba(52, 211, 153, 0.25);
+    }
+
+    .hl-rose {
+      color: #fda4af;
+      background: rgba(251, 113, 133, 0.11);
+      border-color: rgba(251, 113, 133, 0.26);
+    }
+
+    /* Tactile Controls Area */
+    .rail-widget {
+      flex: 1;
+      min-height: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--specular);
+      border-radius: 10px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      overflow-y: auto;
+    }
+
+    .widget-title {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #272935;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 2px solid #09090b;
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    input[type="range"]:hover::-webkit-slider-thumb {
+      transform: scale(1.1);
+      box-shadow: 0 0 0 4px rgba(125, 211, 252, 0.22);
+    }
+
+    button:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--steel);
+      outline-offset: 2px;
+    }
+
+    .btn-action {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface-hi);
+      box-shadow: var(--specular);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-action:hover {
+      background: var(--surface-active);
+      border-color: rgba(255, 255, 255, 0.30);
+      transform: translateY(-1px);
+    }
+
+    .btn-action:active {
+      transform: translateY(0);
+    }
+
+    .btn-action.orange {
+      border-color: rgba(240, 90, 40, 0.48);
+      background: rgba(240, 90, 40, 0.11);
+      color: #fdba74;
+    }
+
+    .btn-action.green {
+      border-color: rgba(52, 211, 153, 0.44);
+      background: rgba(52, 211, 153, 0.10);
+      color: #6ee7b7;
+    }
+
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .rail-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .btn-nav {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--specular);
+      color: var(--ink-soft);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-nav.primary {
+      flex: 1;
+      justify-content: center;
+      background: var(--ink);
+      color: #09090b;
+      border-color: var(--ink);
+    }
+
+    .btn-nav.primary:hover {
+      background: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .btn-nav:hover {
+      border-color: var(--border-hi);
+    }
+
+    /* Right 70% Studio Stage */
+    .visual-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 44%, #18181d 0%, #09090b 82%);
+      overflow: hidden;
+    }
+
+    #three-stage {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #three-load-banner {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(14, 14, 17, 0.9);
+      border: 1px solid var(--border-hi);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-soft);
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    /* 3D Projected Callout Pins */
+    #pins-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 14;
+      overflow: hidden;
+    }
+
+    .pin-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      padding: 6px 12px;
+      border-radius: 7px;
+      background: rgba(13, 14, 19, 0.88);
+      border: 1px solid var(--border-hi);
+      border-left: 3px solid var(--steel);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(16px) saturate(135%);
+    }
+
+    .pin-3d.orange {
+      border-left-color: var(--accent);
+      color: #fdba74;
+    }
+
+    .pin-3d.green {
+      border-left-color: var(--sage);
+      color: #6ee7b7;
+    }
+
+    .pin-3d.rose {
+      border-left-color: var(--crimson);
+      color: #fda4af;
+    }
+
+    /* Cinematic Multi-Agent 3D Cursors (CAD & RL Brain) */
+    #cad-agent-cursors,
+    #rl-agent-cursors {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 23;
+      overflow: hidden;
+      display: none;
+    }
+
+    #cad-agent-cursors.active,
+    #rl-agent-cursors.active {
+      display: block;
+    }
+
+    .cad-cursor {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      opacity: 0;
+      will-change: transform, opacity;
+      filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.8));
+      transition: opacity 0.24s ease;
+    }
+
+    .cad-cursor-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: 12px;
+    }
+
+    .cad-cursor-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: #09090b;
+      white-space: nowrap;
+      letter-spacing: 0.02em;
+    }
+
+    .cad-cursor-tag {
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(12, 12, 16, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-family: var(--mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--ink-soft);
+      white-space: nowrap;
+      backdrop-filter: blur(8px);
+    }
+
+    /* Cinematic Floating Prompt Composer for Chapter 4 Agent CAD Build */
+    @keyframes cadBlink {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0;
+      }
+    }
+
+    #cad-prompt-composer,
+    #rl-prompt-composer {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(560px, calc(100% - 640px));
+      min-width: 400px;
+      z-index: 24;
+      pointer-events: none;
+      display: none;
+      opacity: 0;
+      background: rgba(12, 12, 16, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+      backdrop-filter: blur(16px);
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #rl-prompt-composer {
+      border-color: rgba(52, 211, 153, 0.48);
+    }
+
+    .cad-comp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: #7dd3fc;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .cad-comp-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cad-comp-chips span {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: #6ee7b7;
+    }
+
+    .cad-comp-input-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    #cad-prompt-typed,
+    #rl-prompt-typed {
+      flex: 1;
+      min-height: 56px;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--ink);
+      background: #08080b;
+      border: 1px solid var(--border-hi);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+
+    .cad-caret {
+      display: inline-block;
+      width: 2px;
+      height: 14px;
+      background: #38bdf8;
+      vertical-align: -2px;
+      margin-left: 2px;
+      animation: cadBlink 0.7s steps(2) infinite;
+    }
+
+    #cad-prompt-send,
+    #rl-prompt-send {
+      align-self: flex-end;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      background: rgba(52, 211, 153, 0.18);
+      color: #6ee7b7;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      transition: all 0.18s ease;
+    }
+
+    #cad-prompt-send.sent,
+    #rl-prompt-send.sent {
+      background: #34d399;
+      border-color: #6ee7b7;
+      color: #09090b;
+      box-shadow: 0 0 22px rgba(52, 211, 153, 0.55);
+    }
+
+    .stage-top-hud {
+      position: absolute;
+      top: 16px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 16;
+    }
+
+    .stage-badge {
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(13, 14, 19, 0.88);
+      border: 1px solid var(--border);
+      box-shadow: var(--specular);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      backdrop-filter: blur(16px) saturate(135%);
+    }
+
+    /* Persistent Progressive Folder Tree Widget on 3D Stage */
+    #progressive-repo-dock {
+      pointer-events: auto;
+      width: 296px;
+      background: rgba(13, 14, 19, 0.88);
+      border: 1px solid var(--border-hi);
+      box-shadow: var(--specular), 0 16px 38px rgba(0, 0, 0, 0.58);
+      border-radius: 11px;
+      padding: 11px 13px;
+      backdrop-filter: blur(16px) saturate(135%);
+      font-family: var(--mono);
+      position: relative;
+    }
+
+    .repo-dock-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      white-space: nowrap;
+      gap: 8px;
+      font-size: 10.5px;
+      color: var(--muted);
+      padding-bottom: 7px;
+      margin-bottom: 7px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .repo-tree-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+    }
+
+    .repo-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      color: var(--dim);
+      opacity: 0.50;
+      transition: all 0.22s ease;
+      cursor: pointer;
+    }
+
+    .repo-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+      opacity: 0.92;
+    }
+
+    .repo-item.built {
+      color: var(--ink-soft);
+      opacity: 1;
+    }
+
+    .repo-item.current {
+      background: rgba(240, 90, 40, 0.13);
+      color: #ffffff;
+      border-left: 2px solid var(--accent);
+    }
+
+    .repo-item .tag {
+      margin-left: auto;
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .repo-item.current .tag {
+      background: rgba(240, 90, 40, 0.22);
+      color: #fdba74;
+    }
+
+    #dock-mini-cursor {
+      position: absolute;
+      left: 16px;
+      top: 16px;
+      pointer-events: none;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      opacity: 0;
+    }
+
+    /* Right-Side Contextual Interactive Studio Card over 3D Stage (Chapters 2, 4, 5, 7) */
+    #stage-side-inspector {
+      position: absolute;
+      top: 82px;
+      right: 18px;
+      width: 340px;
+      z-index: 16;
+      background: rgba(13, 14, 19, 0.88);
+      border: 1px solid var(--border-hi);
+      box-shadow: var(--specular), 0 18px 44px rgba(0, 0, 0, 0.6);
+      border-radius: 12px;
+      padding: 14px;
+      backdrop-filter: blur(16px) saturate(135%);
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #stage-side-inspector.open {
+      display: flex;
+    }
+
+    .insp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 7px;
+    }
+
+    .insp-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .insp-badge {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+    }
+
+    /* Shared Top-Center 3D Stage Pill Bar (Chapters 4 & 5) */
+    .stage-pill-bar,
+    #cad-layer-bar {
+      position: absolute;
+      left: 50%;
+      top: 14px;
+      transform: translateX(-50%);
+      z-index: 24;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 6px;
+      border-radius: 999px;
+      background: rgba(13, 14, 19, 0.90);
+      border: 1px solid var(--border-hi);
+      box-shadow: var(--specular), 0 12px 30px rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(16px) saturate(135%);
+    }
+
+    #cad-layer-bar.open {
+      display: inline-flex;
+    }
+
+    .layer-pill {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .layer-pill:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .layer-pill.active {
+      background: var(--ink);
+      color: #09090b;
+    }
+
+    /* Bottom Floating Dock */
+    #stage-bottom-dock {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      bottom: 18px;
+      z-index: 16;
+      display: flex;
+      gap: 14px;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    .dock-card {
+      pointer-events: auto;
+      background: rgba(13, 14, 19, 0.88);
+      border: 1px solid var(--border);
+      box-shadow: var(--specular), 0 16px 40px rgba(0, 0, 0, 0.58);
+      border-radius: 11px;
+      padding: 14px 17px;
+      backdrop-filter: blur(16px) saturate(135%);
+    }
+
+    .dock-prompt {
+      flex: 1.15;
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.52;
+      color: var(--ink-soft);
+    }
+
+    .dock-kicker {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--dim);
+      margin-bottom: 5px;
+    }
+
+    .dock-code {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+    }
+
+    /* Overlay Stages */
+    .stage-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 18;
+      display: none;
+      padding: 24px 28px;
+      background: radial-gradient(circle at 50% 42%, #151519 0%, #09090b 88%);
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    #mp-stage-overlay {
+      padding: 0;
+      background: #09090b;
+    }
+
+    #ww-stage-overlay {
+      padding: 12px 16px;
+    }
+
+    .stage-overlay.active {
+      display: flex;
+    }
+
+    /* Full-Bleed 3-Pane Antigravity Agent IDE */
+    .mp-board {
+      width: 100%;
+      height: 100%;
+      background: #0b0b0e;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mp-titlebar {
+      height: 40px;
+      padding: 0 16px;
+      background: #09090b;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .mp-dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mp-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #27272a;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .mp-ide-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 235px 1fr 315px;
+    }
+
+    .mp-explorer {
+      background: #0b0b0e;
+      border-right: 1px solid var(--border);
+      padding: 14px 12px;
+      font-family: var(--mono);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .mp-exp-header {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--dim);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .tree-folder {
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 6px 8px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+
+    .tree-folder:hover {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .tree-folder.active-drop {
+      border-color: rgba(240, 90, 40, 0.6);
+      background: rgba(240, 90, 40, 0.08);
+    }
+
+    .tree-folder.populated {
+      border-color: var(--border);
+      background: var(--surface);
+    }
+
+    .folder-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+
+    .folder-files {
+      margin-top: 6px;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tree-file {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      opacity: 0;
+      transform: translateX(-8px);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tree-file.spawned {
+      opacity: 1;
+      transform: translateX(0);
+      color: var(--ink);
+    }
+
+    .tree-file .f-badge {
+      font-size: 9.5px;
+      color: var(--sage);
+    }
+
+    .mp-main-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: #0d0d11;
+      border-right: 1px solid var(--border);
+    }
+
+    .ide-tabs {
+      height: 36px;
+      background: #09090b;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .ide-tab {
+      height: 100%;
+      padding: 0 14px;
+      border: 0;
+      border-right: 1px solid var(--border);
+      background: transparent;
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .ide-tab.active {
+      background: #0d0d11;
+      color: var(--ink);
+      border-top: 2px solid var(--accent);
+    }
+
+    .ide-editor {
+      flex: 1;
+      min-height: 0;
+      padding: 14px 18px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--ink-soft);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .ed-row {
+      display: grid;
+      grid-template-columns: 30px 1fr;
+      gap: 12px;
+      white-space: pre-wrap;
+    }
+
+    .ed-ln {
+      color: #52525b;
+      text-align: right;
+      user-select: none;
+    }
+
+    .mp-term {
+      height: 150px;
+      flex-shrink: 0;
+      background: #070709;
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--ink-soft);
+      overflow-y: auto;
+    }
+
+    .mp-agent-pane {
+      background: #0b0b0e;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .agent-prompt-box {
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 9px;
+      padding: 10px 11px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--ink-soft);
+    }
+
+    .mp-pipeline {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .mp-card {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--specular);
+      border-radius: 8px;
+      padding: 10px 11px;
+      transition: all 0.2s ease;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .mp-card:hover {
+      border-color: var(--border-hi);
+    }
+
+    .mp-card.lit {
+      border-color: var(--ink);
+      background: var(--surface-hi);
+    }
+
+    .mp-card.done {
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+
+    .mp-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .mp-step-num {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--dim);
+    }
+
+    .mp-card h4 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+
+    .mp-card p {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.38;
+    }
+
+    .mp-file-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--ink-soft);
+    }
+
+    .mp-line {
+      opacity: 0.18;
+      transition: opacity 0.2s ease;
+    }
+
+    .mp-line.on {
+      opacity: 1;
+    }
+
+    /* Multiplayer Cursors, Click Ring & Dragged File Ghost */
+    .cursor-actor {
+      position: absolute;
+      left: 40px;
+      top: 40px;
+      pointer-events: none;
+      z-index: 35;
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+      filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.75));
+      will-change: transform;
+    }
+
+    .cursor-pill {
+      margin-top: 14px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #09090b;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .cursor-drag-ghost {
+      position: absolute;
+      top: 34px;
+      left: 14px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(20, 20, 26, 0.95);
+      border: 1px solid var(--accent);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink);
+      white-space: nowrap;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      transform: scale(0.85);
+    }
+
+    .click-burst {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      pointer-events: none;
+      z-index: 34;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.3);
+    }
+
+    /* Chapter 3 WiredWhite Interactive Engineering Workbench */
+    .ww-workbench {
+      width: 100%;
+      height: 100%;
+      max-width: 1760px;
+      max-height: none;
+      margin: auto;
+      background: var(--rail);
+      border: 1px solid var(--border-hi);
+      box-shadow: var(--specular), 0 28px 72px rgba(0, 0, 0, 0.72);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ww-wb-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 330px 1fr;
+    }
+
+    .ww-act-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .ww-act-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .ww-act-btn:hover {
+      color: var(--ink);
+    }
+
+    .ww-act-btn.active {
+      background: var(--ink);
+      color: #09090b;
+    }
+
+    .ww-act-pane {
+      flex: 1;
+      min-height: 0;
+      display: none;
+      flex-direction: column;
+    }
+
+    .ww-act-pane.active {
+      display: flex;
+    }
+
+    #ww-act-calc.active {
+      display: grid;
+      grid-template-columns: 275px 1fr;
+    }
+
+    /* Act 2: Antigravity Agent Chat Pane */
+    .bam-chat-pane {
+      background: #0b0b0e;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-height: 0;
+    }
+
+    .bam-chat-feed {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-right: 2px;
+    }
+
+    .bam-msg {
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      border: 1px solid var(--border);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .bam-msg.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .bam-msg-user {
+      background: rgba(240, 90, 40, 0.08);
+      border-color: rgba(240, 90, 40, 0.32);
+      color: var(--ink);
+    }
+
+    .bam-msg-agent {
+      background: var(--surface);
+      border-color: var(--border-hi);
+      color: var(--ink-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bam-attach-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+      margin-bottom: 5px;
+    }
+
+    .bam-tool-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .bam-tool-pill:hover {
+      border-color: var(--border-hi);
+      color: var(--ink);
+    }
+
+    .bam-tool-pill.lit {
+      border-color: var(--accent);
+      background: rgba(240, 90, 40, 0.12);
+      color: #ffffff;
+    }
+
+    .bam-tool-pill.done {
+      border-color: rgba(52, 211, 153, 0.4);
+      background: rgba(52, 211, 153, 0.08);
+      color: #6ee7b7;
+    }
+
+    .bam-composer {
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bam-composer-top {
+      display: flex;
+      align-items: center;
+      min-height: 20px;
+      gap: 6px;
+    }
+
+    .bam-composer-attach {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(52, 211, 153, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
+      opacity: 0;
+      transform: scale(0.85);
+      transition: all 0.2s ease;
+    }
+
+    .bam-composer-attach.on {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .bam-composer-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 7px;
+    }
+
+    .bam-composer-input {
+      flex: 1;
+      min-height: 36px;
+      max-height: 54px;
+      font-family: var(--sans);
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--ink-soft);
+      overflow: hidden;
+    }
+
+    .bam-send-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      background: rgba(52, 211, 153, 0.2);
+      color: #6ee7b7;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Act 3 High-Clarity Verdict Banner */
+    .ww-verdict-banner {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 11px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      border-left: 5px solid var(--sage);
+      background: linear-gradient(90deg, rgba(52, 211, 153, 0.14) 0%, rgba(14, 14, 18, 0.96) 65%);
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    .ww-verdict-banner.warn {
+      border-color: rgba(251, 191, 36, 0.45);
+      border-left-color: var(--amber);
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.14) 0%, rgba(14, 14, 18, 0.96) 65%);
+    }
+
+    .ww-verdict-banner.fail {
+      border-color: rgba(251, 113, 133, 0.5);
+      border-left-color: var(--crimson);
+      background: linear-gradient(90deg, rgba(251, 113, 133, 0.16) 0%, rgba(14, 14, 18, 0.96) 65%);
+    }
+
+    .ww-verdict-badge {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: var(--sage);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ww-verdict-banner.warn .ww-verdict-badge {
+      background: rgba(251, 191, 36, 0.18);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: var(--amber);
+    }
+
+    .ww-verdict-banner.fail .ww-verdict-badge {
+      background: rgba(251, 113, 133, 0.2);
+      border-color: rgba(251, 113, 133, 0.6);
+      color: var(--crimson);
+    }
+
+    .ww-verdict-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .ww-verdict-title {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+    }
+
+    .ww-verdict-sub {
+      font-family: var(--sans);
+      font-size: 12.5px;
+      color: var(--ink-soft);
+    }
+
+    .ww-film-stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background: #0b0b0f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 8px 4px;
+    }
+
+    .ww-film-controls {
+      height: 52px;
+      padding: 0 16px;
+      background: #0b0b0e;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .ww-handoff-cta {
+      margin-left: auto;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      background: rgba(52, 211, 153, 0.16);
+      color: #6ee7b7;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .ww-handoff-cta:hover {
+      background: rgba(52, 211, 153, 0.28);
+      color: #ffffff;
+    }
+
+    @keyframes wwPulseGlow {
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.45);
+      }
+
+      50% {
+        box-shadow: 0 0 18px 4px rgba(52, 211, 153, 0.35);
+      }
+    }
+
+    .ww-handoff-cta.pulse {
+      animation: wwPulseGlow 1.4s ease-in-out infinite;
+    }
+
+    .ww-params-col {
+      background: #0b0b0e;
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ww-param-card {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-family: var(--mono);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .ww-param-card:hover,
+    .ww-param-card.active {
+      border-color: var(--ink);
+      background: var(--surface-hi);
+    }
+
+    .ww-p-lbl {
+      font-size: 10px;
+      color: var(--dim);
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .ww-p-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 3px;
+    }
+
+    .ww-plot-col {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--rail);
+      min-width: 0;
+    }
+
+    .ww-kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .ww-kpi-card {
+      background: #0b0b0e;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+    }
+
+    .ww-kpi-lbl {
+      font-size: 10px;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .ww-kpi-val {
+      font-size: 17px;
+      font-weight: 800;
+      margin-top: 3px;
+      color: var(--ink);
+    }
+
+    .ww-kpi-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .ww-ctrl-box {
+      background: #0e0e12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .ww-toggle-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .ww-toggle-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .ww-toggle-btn.active {
+      border-color: var(--accent);
+      color: var(--ink);
+      background: rgba(240, 90, 40, 0.14);
+    }
+
+    .ww-bam-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #0b0b0e;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Live Sim Overlay */
+    #sim-stage-overlay {
+      padding: 0;
+      background: #09090b;
+    }
+
+    #live-sim-iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    .sim-floating-hud {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 270px;
+      background: rgba(14, 14, 17, 0.92);
+      border: 1px solid var(--border-hi);
+      box-shadow: var(--specular), 0 12px 32px rgba(0, 0, 0, 0.5);
+      border-radius: 10px;
+      padding: 13px;
+      backdrop-filter: blur(12px);
+      z-index: 25;
+      font-family: var(--mono);
+    }
+
+    .sim-leg-row {
+      display: grid;
+      grid-template-columns: 10px 24px 1fr 48px;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      margin-top: 5px;
+    }
+
+    .led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #27272a;
+    }
+
+    .led.on {
+      background: var(--sage);
+      box-shadow: 0 0 8px var(--sage);
+    }
+
+    .bar-bg {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .bar-fg {
+      height: 100%;
+      width: 20%;
+      background: var(--ink);
+      transition: width 0.1s ease;
+    }
+
+    /* Q&A Modal */
+    #qa-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 5, 7, 0.84);
+      backdrop-filter: blur(10px);
+      z-index: 90;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    body.show-qa #qa-modal {
+      display: flex;
+    }
+
+    .qa-box {
+      width: min(820px, 96vw);
+      max-height: 88vh;
+      background: var(--rail);
+      border: 1px solid var(--border-hi);
+      border-radius: 14px;
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .qa-item {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 11px;
+      padding: 16px 18px;
+      transition: border-color 0.15s ease;
+    }
+
+    .qa-item:hover {
+      border-color: var(--border-hi);
+    }
+
+    .qa-item h4 {
+      font-size: 15.5px;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .qa-item p {
+      font-size: 15px;
+      line-height: 1.62;
+      color: var(--ink-soft);
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span class="brand-name">HEXAPOD</span>
+      <span class="brand-sub">/ NOV 30 WEBINAR</span>
+    </div>
+
+    <nav class="chapter-tabs" aria-label="Chapters">
+      <button class="chapter-tab active" data-chapter="0"><span class="num">01</span>Stack</button>
+      <button class="chapter-tab" data-chapter="1"><span class="num">02</span>Kinematics</button>
+      <button class="chapter-tab" data-chapter="2"><span class="num">03</span>WiredWhite</button>
+      <button class="chapter-tab" data-chapter="3"><span class="num">04</span>3D CAD &amp; Bugs</button>
+      <button class="chapter-tab" data-chapter="4"><span class="num">05</span>RL Brain</button>
+      <button class="chapter-tab" data-chapter="5"><span class="num">06</span>Live Sim</button>
+      <button class="chapter-tab" data-chapter="6"><span class="num">07</span>Summary</button>
+      <button class="chapter-tab" data-chapter="7" style="display:none;"><span class="num">08</span>WSP Lab</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="btn-top" id="btn-timer" title="Click: Start/Pause · Double-Click: Reset">00:00</button>
+      <span id="beat-counter"
+        style="font-family:var(--mono); font-size:11px; color:var(--dim); min-width:48px; text-align:center;">1 /
+        18</span>
+      <button class="btn-top" id="btn-notes" style="display:none;" title="Open Separate Speaker Notes Window [N]">🎙️ Notes [N]</button>
+      <button class="btn-top" id="btn-qa" style="display:none;">Q&amp;A [?]</button>
+    </div>
+
+    <div class="progress-line">
+      <div id="progress-fill"></div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- LEFT 30%: SPEAKER TELEPROMPTER & TACTILE CONTROLS -->
+    <aside class="story-rail">
+      <div class="beat-meta">
+        <span class="chapter-kicker" id="rail-kicker">01 / ZERO-HARDWARE STACK</span>
+        <div class="beat-dots" id="rail-dots"></div>
+      </div>
+
+      <h1 class="beat-headline" id="rail-title">Start From an Empty Folder</h1>
+
+      <div class="teleprompter-card">
+        <div class="tp-tag">Key Takeaway</div>
+        <div class="tp-script" id="rail-script"></div>
+      </div>
+
+      <div class="rail-widget" id="rail-widget"></div>
+
+      <div class="rail-footer">
+        <button class="btn-nav" id="btn-prev" title="Left Arrow">← Back</button>
+        <button class="btn-nav primary" id="btn-next" title="Space or Right Arrow">Next Step [Space] →</button>
+      </div>
+    </aside>
+
+    <!-- RIGHT 70%: PERSISTENT GIANT INTERACTIVE STAGE -->
+    <main class="visual-stage">
+      <!-- Persistent 3D Three.js Stage (Used in Chapters 2, 3, 4, 5, 7) -->
+      <div id="three-stage"></div>
+      <div id="three-load-banner">Loading 136-Part 3D Hexapod CAD...</div>
+      <div id="pins-layer"></div>
+
+      <!-- Cinematic Multi-Agent Cursors Floating Over Full-Screen 3D CAD Stage -->
+      <div id="cad-agent-cursors">
+        <div class="cad-cursor" id="cad-cur-architect">
+          <svg width="16" height="20" viewBox="0 0 18 22" fill="#38bdf8">
+            <path d="M1 1l14 9-5.8 2L6.5 19 1 1z" stroke="#09090b" stroke-width="1.6" />
+          </svg>
+          <div class="cad-cursor-body">
+            <span class="cad-cursor-pill" style="background:#38bdf8;">CAD Agent · build123d</span>
+            <span class="cad-cursor-tag" id="cad-tag-architect">Init 180×128mm spec</span>
+          </div>
+        </div>
+        <div class="cad-cursor" id="cad-cur-arms">
+          <svg width="16" height="20" viewBox="0 0 18 22" fill="#f05a28">
+            <path d="M1 1l14 9-5.8 2L6.5 19 1 1z" stroke="#09090b" stroke-width="1.6" />
+          </svg>
+          <div class="cad-cursor-body">
+            <span class="cad-cursor-pill" style="background:#f05a28; color:#fff;">Arm Builder · 6× Legs</span>
+            <span class="cad-cursor-tag" id="cad-tag-arms">54/70/92mm Clamshell</span>
+          </div>
+        </div>
+        <div class="cad-cursor" id="cad-cur-verify">
+          <svg width="16" height="20" viewBox="0 0 18 22" fill="#34d399">
+            <path d="M1 1l14 9-5.8 2L6.5 19 1 1z" stroke="#09090b" stroke-width="1.6" />
+          </svg>
+          <div class="cad-cursor-body">
+            <span class="cad-cursor-pill" style="background:#34d399;">Mesh Gate · Trimesh+VTK</span>
+            <span class="cad-cursor-tag" id="cad-tag-verify">0.25mm tol · Watertight ✓</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cinematic Floating Prompt Composer for Chapter 4 Agent CAD Build -->
+      <div id="cad-prompt-composer">
+        <div class="cad-comp-head">
+          <span>⚡ YUSUF → ANTIGRAVITY CAD AGENT</span>
+          <span id="cad-comp-status" style="color:var(--muted);">TYPING DIRECTIVE...</span>
+        </div>
+        <div class="cad-comp-chips">
+          <span>📎 wiredwhite/sizing.json (1.93 kg · 1.57×)</span>
+          <span>📐 54 / 70 / 92 mm IK · 6× VL53L8CX</span>
+        </div>
+        <div class="cad-comp-input-row">
+          <div id="cad-prompt-typed"></div>
+          <div id="cad-prompt-send">Send ↵</div>
+        </div>
+      </div>
+
+      <!-- Cinematic Multi-Agent Cursors & Prompt Composer for Chapter 5 RL Brain -->
+      <div id="rl-agent-cursors">
+        <div class="cad-cursor" id="rl-cur-reward">
+          <svg width="16" height="20" viewBox="0 0 18 22" fill="#38bdf8">
+            <path d="M1 1l14 9-5.8 2L6.5 19 1 1z" stroke="#09090b" stroke-width="1.6" />
+          </svg>
+          <div class="cad-cursor-body">
+            <span class="cad-cursor-pill" style="background:#38bdf8;">Reward Architect · PPO</span>
+            <span class="cad-cursor-tag" id="rl-tag-reward">Tuning vel + mirror + BAM v2</span>
+          </div>
+        </div>
+        <div class="cad-cursor" id="rl-cur-curr">
+          <svg width="16" height="20" viewBox="0 0 18 22" fill="#f05a28">
+            <path d="M1 1l14 9-5.8 2L6.5 19 1 1z" stroke="#09090b" stroke-width="1.6" />
+          </svg>
+          <div class="cad-cursor-body">
+            <span class="cad-cursor-pill" style="background:#f05a28; color:#fff;">Curriculum · 512 Envs</span>
+            <span class="cad-cursor-tag" id="rl-tag-curr">EC-1..EC-17 · Falls &amp; Resets</span>
+          </div>
+        </div>
+        <div class="cad-cursor" id="rl-cur-gate">
+          <svg width="16" height="20" viewBox="0 0 18 22" fill="#34d399">
+            <path d="M1 1l14 9-5.8 2L6.5 19 1 1z" stroke="#09090b" stroke-width="1.6" />
+          </svg>
+          <div class="cad-cursor-body">
+            <span class="cad-cursor-pill" style="background:#34d399;">Sim2Web Gate · WASM MLP</span>
+            <span class="cad-cursor-tag" id="rl-tag-gate">96D Upper + 250D/132D BAM v2 ✓</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="rl-prompt-composer">
+        <div class="cad-comp-head" style="color:#6ee7b7;">
+          <span>🧠 YUSUF → ANTIGRAVITY RL TRAINER</span>
+          <span id="rl-comp-status" style="color:var(--muted);">TYPING TRAINING SPEC...</span>
+        </div>
+        <div class="cad-comp-chips">
+          <span>⚡ model_cad_compact.xml (1.93 kg · BAM v2 · 2.94 Nm)</span>
+          <span>🎯 512 Envs · Stribeck + 20–40ms Delay + Mirror Loss</span>
+        </div>
+        <div class="cad-comp-input-row">
+          <div id="rl-prompt-typed"></div>
+          <div id="rl-prompt-send">Send ↵</div>
+        </div>
+      </div>
+
+      <!-- Chapter 4 Interactive 5-Layer Snap Pill Bar on Top-Center of 3D Stage -->
+      <div id="cad-layer-bar">
+        <button class="layer-pill active" data-stage-pill="agent-build"
+          style="border-color:rgba(52,211,153,0.5); color:#6ee7b7;">▶ Agent Build</button>
+        <button class="layer-pill" data-stage-pill="exploded">00 Exploded (Full)</button>
+        <button class="layer-pill" data-stage-pill="base">01 Base Deck</button>
+        <button class="layer-pill" data-stage-pill="electronics">02 LiPo · ESP32 · Bus</button>
+        <button class="layer-pill" data-stage-pill="servos">03 18× Servos</button>
+        <button class="layer-pill" data-stage-pill="legs">04 6× Legs</button>
+        <button class="layer-pill" data-stage-pill="top">05 Top ToF &amp; Visor</button>
+      </div>
+
+      <!-- Chapter 5 Interactive Parallel MuJoCo RL Real Policy Bar on Top-Center of 3D Stage -->
+      <div id="rl-curriculum-bar" class="stage-pill-bar">
+        <button class="layer-pill" id="btn-rl-director" style="border-color:rgba(52,211,153,0.5); color:#6ee7b7;">▶
+          Agent Train</button>
+        <button class="layer-pill active" data-rl-stage="0">00 Training Swarm (Fall &amp; Reset)</button>
+        <button class="layer-pill" data-rl-stage="1">01 policy_walk_bamv2.json (Walk)</button>
+        <button class="layer-pill" data-rl-stage="2">02 policy_wallclimb_bamv2.json (Climb)</button>
+        <button class="layer-pill" data-rl-stage="3">03 policy_descent_bamv2.json (Slope)</button>
+        <button class="layer-pill" data-rl-stage="4">04 policy_righting_bamv2.json (Flip)</button>
+        <button class="layer-pill" data-rl-stage="5">05 Domain Rand &amp; Sim2Sim</button>
+      </div>
+
+      <!-- Chapter 5 Beat 15: Two-Brain & Sensor Architecture Focus Bar -->
+      <div id="brain-focus-bar" class="stage-pill-bar">
+        <button class="layer-pill active" data-brain-view="tour"
+          style="border-color:rgba(52,211,153,0.5); color:#6ee7b7;">▶ Auto Tour</button>
+        <button class="layer-pill" data-brain-view="sensors">01 Sensors (6× ToF+IMU)</button>
+        <button class="layer-pill" data-brain-view="upper">02 Upper Brain (96D RL+SLAM)</button>
+        <button class="layer-pill" data-brain-view="bridge">03 Brain Bridge (10→50Hz)</button>
+        <button class="layer-pill" data-brain-view="lower">04 Lower Brain (BAM v2)</button>
+      </div>
+
+      <div class="stage-top-hud">
+        <!-- Progressive Repository Tree that builds up as you advance chapters! -->
+        <div id="progressive-repo-dock">
+          <div class="repo-dock-head">
+            <span>📁 spider-robot/ (LIVE REPO)</span>
+            <span id="repo-progress-lbl" style="color:var(--sage);">1 / 6</span>
+          </div>
+          <div class="repo-tree-list" id="repo-tree-list">
+            <div class="repo-item built" data-jump="0"><span>├─</span><span>📄 workspace.json</span><span class="tag">01
+                Stack</span></div>
+            <div class="repo-item" data-jump="5"><span>├─</span><span>📐 cad/kinematics_ik.py</span><span class="tag">02
+                3-DOF</span></div>
+            <div class="repo-item" data-jump="8"><span>├─</span><span>⚡ wiredwhite/sizing.json</span><span
+                class="tag">03 1.93kg</span></div>
+            <div class="repo-item" data-jump="10"><span>├─</span><span>🔩 cad/parts_15_stls.py</span><span
+                class="tag">04
+                CAD+STEP</span></div>
+            <div class="repo-item" data-jump="14"><span>├─</span><span>🧠 algos/bamv2_suite.json</span><span
+                class="tag">05 BAMv2</span></div>
+            <div class="repo-item" data-jump="18"><span>└─</span><span>🌐 web_demo/physics.ts</span><span class="tag">06
+                WASM</span></div>
+          </div>
+          <div id="dock-mini-cursor">
+            <svg width="13" height="16" viewBox="0 0 16 20" fill="#f05a28">
+              <path d="M1 1l13 8-5.5 1.8L6 17 1 1z" stroke="#09090b" stroke-width="1.5" />
+            </svg>
+            <span
+              style="background:#f05a28; color:#fff; font-size:9px; padding:1px 5px; border-radius:999px; font-weight:700;">+
+              commit</span>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+          <div class="stage-badge" id="stage-mode-badge">3D INTERACTIVE STAGE</div>
+          <div class="stage-badge" id="stage-metric-badge">180 × 128 mm · 1.93 kg · 18× STS3215 · 6× ToF</div>
+        </div>
+      </div>
+
+      <!-- Beat 19 Apple Keynote-Style Hardware Callouts & Real BOM Overlay around 3D Robot -->
+      <div id="summary-apple-overlay" style="display:none; position:absolute; inset:0; pointer-events:none; z-index:12;">
+        <!-- Percentage-locked SVG callout leader lines connecting each card center to the 3D hexapod -->
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style="position:absolute; inset:0; width:100%; height:100%; opacity:0.78;">
+          <!-- Top-Left (STS3215) -> front-left leg servo -->
+          <polyline points="225,220 330,220 420,445" fill="none" stroke="#fb923c" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <circle cx="420" cy="445" r="5" fill="#fb923c"/>
+          <!-- Bottom-Left (VL53L8CX) -> front ToF visor -->
+          <polyline points="225,580 340,580 465,535" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <circle cx="465" cy="535" r="5" fill="#a78bfa"/>
+          <!-- Top-Right (ESP32-S3) -> chassis top bay -->
+          <polyline points="775,220 670,220 545,455" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <circle cx="545" cy="455" r="5" fill="#38bdf8"/>
+          <!-- Bottom-Right (Adapter + Power) -> chassis rear/side bus -->
+          <polyline points="775,580 660,580 565,525" fill="none" stroke="#34d399" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <circle cx="565" cy="525" r="5" fill="#34d399"/>
+        </svg>
+
+        <!-- Left Top (y=22%): 18x STS3215 Servo -->
+        <div style="position:absolute; left:2%; top:22%; transform:translateY(-50%); width:238px; display:flex; gap:10px; align-items:center; background:rgba(12,14,20,0.90); backdrop-filter:blur(16px); border:1px solid rgba(251,146,60,0.48); border-radius:14px; padding:10px 12px; box-shadow:0 8px 24px rgba(0,0,0,0.45);">
+          <img src="/assets/bom/sts3215.jpg" alt="STS3215" style="width:54px; height:54px; object-fit:cover; border-radius:10px; background:#fff; flex-shrink:0;"/>
+          <div>
+            <div style="font-size:10px; font-weight:700; color:#fdba74; letter-spacing:0.06em;">18× ACTUATORS</div>
+            <div style="font-size:13.5px; font-weight:700; color:#f8fafc;">Feetech STS3215</div>
+            <div style="font-size:11px; color:#94a3b8;">2.94 Nm · ~$18/ea · <strong style="color:#6ee7b7;">~$320</strong></div>
+          </div>
+        </div>
+
+        <!-- Left Bottom (y=58%): 6x VL53L8CX ToF -->
+        <div style="position:absolute; left:2%; top:58%; transform:translateY(-50%); width:238px; display:flex; gap:10px; align-items:center; background:rgba(12,14,20,0.90); backdrop-filter:blur(16px); border:1px solid rgba(167,139,250,0.48); border-radius:14px; padding:10px 12px; box-shadow:0 8px 24px rgba(0,0,0,0.45);">
+          <img src="/assets/bom/vl53l8cx.jpg" alt="VL53L8CX" style="width:54px; height:54px; object-fit:cover; border-radius:10px; background:#fff; flex-shrink:0;"/>
+          <div>
+            <div style="font-size:10px; font-weight:700; color:#c4b5fd; letter-spacing:0.06em;">6× 8×8 TOF ARRAY</div>
+            <div style="font-size:13.5px; font-weight:700; color:#f8fafc;">ST VL53L8CX</div>
+            <div style="font-size:11px; color:#94a3b8;">Front/Side/Roof · <strong style="color:#6ee7b7;">~$135</strong></div>
+          </div>
+        </div>
+
+        <!-- Right Top (y=22%): ESP32-S3 -->
+        <div style="position:absolute; right:2%; top:22%; transform:translateY(-50%); width:246px; display:flex; gap:10px; align-items:center; background:rgba(12,14,20,0.90); backdrop-filter:blur(16px); border:1px solid rgba(56,189,248,0.48); border-radius:14px; padding:10px 12px; box-shadow:0 8px 24px rgba(0,0,0,0.45);">
+          <img src="/assets/bom/esp32s3.png" alt="ESP32-S3" style="width:54px; height:54px; object-fit:contain; border-radius:10px; background:#fff; padding:2px; flex-shrink:0;"/>
+          <div>
+            <div style="font-size:10px; font-weight:700; color:#7dd3fc; letter-spacing:0.06em;">1× ONBOARD MCU</div>
+            <div style="font-size:13.5px; font-weight:700; color:#f8fafc;">ESP32-S3 + 5V UBEC</div>
+            <div style="font-size:11px; color:#94a3b8;">Fanless Dual-Core · <strong style="color:#6ee7b7;">~$12</strong></div>
+          </div>
+        </div>
+
+        <!-- Right Bottom (y=58%): Waveshare Bus Servo Adapter + Frame -->
+        <div style="position:absolute; right:2%; top:58%; transform:translateY(-50%); width:246px; display:flex; gap:10px; align-items:center; background:rgba(12,14,20,0.90); backdrop-filter:blur(16px); border:1px solid rgba(52,211,153,0.48); border-radius:14px; padding:10px 12px; box-shadow:0 8px 24px rgba(0,0,0,0.45);">
+          <img src="/assets/bom/adapter.jpg" alt="Bus Servo Adapter" style="width:54px; height:54px; object-fit:cover; border-radius:10px; background:#fff; flex-shrink:0;"/>
+          <div>
+            <div style="font-size:10px; font-weight:700; color:#6ee7b7; letter-spacing:0.06em;">BUS + POWER + FRAME</div>
+            <div style="font-size:13.5px; font-weight:700; color:#f8fafc;">Waveshare Adapter</div>
+            <div style="font-size:11px; color:#94a3b8;">+ 3S LiPo &amp; PETG · <strong style="color:#6ee7b7;">~$68</strong></div>
+          </div>
+        </div>
+
+        <!-- Bottom Keynote Summary Pill (cleanly above #stage-dock): Total BOM + Stack Used -->
+        <div style="position:absolute; left:50%; bottom:114px; transform:translateX(-50%); display:flex; gap:14px; align-items:center; background:rgba(10,12,18,0.92); backdrop-filter:blur(16px); border:1px solid rgba(52,211,153,0.38); border-radius:999px; padding:10px 22px; white-space:nowrap; box-shadow:0 10px 30px rgba(0,0,0,0.55);">
+          <span style="font-size:12.5px; color:#94a3b8;">Mass <strong style="color:#f8fafc;">1.93 kg</strong></span>
+          <span style="color:rgba(255,255,255,0.2);">|</span>
+          <span style="font-size:12.5px; color:#94a3b8;">Est. BOM <strong style="color:#34d399; font-size:14px;">~$535 USD</strong></span>
+          <span style="color:rgba(255,255,255,0.2);">|</span>
+          <span style="font-size:11.5px; color:#7dd3fc; font-family:var(--mono);">build123d · Trimesh/VTK · MuJoCo · CUDA PPO · WASM</span>
+        </div>
+      </div>
+
+      <!-- Right-Side Interactive Studio Inspector over 3D Stage (Live IK Canvas / Devlog Visuals / RL Neural Pulse / Blueprint) -->
+      <aside id="stage-side-inspector">
+        <div class="insp-head">
+          <span class="insp-title" id="insp-title">LIVE KINEMATICS VECTOR</span>
+          <span class="insp-badge" id="insp-badge">60 FPS</span>
+        </div>
+        <canvas id="insp-canvas" width="308" height="190"
+          style="width:100%; height:190px; border-radius:8px; background:#08080b; border:1px solid var(--border); display:block;"></canvas>
+        <div id="insp-caption"
+          style="font-family:var(--mono); font-size:11.5px; line-height:1.5; color:var(--ink-soft);">
+        </div>
+      </aside>
+
+      <!-- Bottom Floating Prompt / Code / Telemetry Card over 3D Stage -->
+      <div id="stage-bottom-dock">
+        <div class="dock-card dock-prompt" id="dock-prompt-card">
+          <div class="dock-kicker" id="dock-kicker">ANTIGRAVITY AGENT PROMPT</div>
+          <div id="dock-prompt-text"></div>
+          <div class="dock-code" id="dock-code-text"></div>
+        </div>
+        <div class="dock-card" id="dock-scope-card" style="width:320px; display:none;">
+          <div class="dock-kicker">LIVE POWERTRAIN &amp; 5V BEC SCOPE</div>
+          <canvas id="scope-canvas" width="290" height="110" style="width:100%; height:110px; display:block;"></canvas>
+        </div>
+      </div>
+
+      <!-- Overlay 1: Chapter 1 Interactive Multiplayer IDE & Folder Builder -->
+      <section class="stage-overlay active" id="mp-stage-overlay">
+        <div class="mp-board" id="mp-board">
+          <div class="mp-titlebar">
+            <div class="mp-dots"><span></span><span></span><span></span></div>
+            <span style="font-family:var(--mono); font-size:11.5px; color:var(--muted);">spider-robot — Multi-Agent
+              Orchestrator (Yusuf · Agent Systems)</span>
+            <button class="btn-top" id="btn-mp-replay">▶ Replay Agent Swarm</button>
+          </div>
+
+          <div class="mp-ide-body">
+            <div class="mp-explorer">
+              <div class="mp-exp-header">
+                <span>WORKSPACE</span>
+                <span id="mp-file-count" style="color:var(--sage);">0 / 4 modules</span>
+              </div>
+
+              <div class="tree-folder" id="tf-0" data-focus="0">
+                <div class="folder-row"><span>📂</span><span>cad/</span></div>
+                <div class="folder-files">
+                  <div class="tree-file" id="tfile-0"><span>📐 config.py</span><span class="f-badge">54/70/92</span>
+                  </div>
+                  <div class="tree-file" id="tfile-1"><span>🔩 parts.py</span><span class="f-badge">15 STLs</span></div>
+                </div>
+              </div>
+
+              <div class="tree-folder" id="tf-1" data-focus="1">
+                <div class="folder-row"><span>📂</span><span>wiredwhite/</span></div>
+                <div class="folder-files">
+                  <div class="tree-file" id="tfile-2"><span>⚡ bamv2_1930g.json</span><span class="f-badge">2.94
+                      Nm</span></div>
+                </div>
+              </div>
+
+              <div class="tree-folder" id="tf-2" data-focus="2">
+                <div class="folder-row"><span>📂</span><span>packages/algos/</span></div>
+                <div class="folder-files">
+                  <div class="tree-file" id="tfile-3"><span>🧠 train_bamv2.py</span><span class="f-badge">96D+250/132D</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tree-folder" id="tf-3" data-focus="3">
+                <div class="folder-row"><span>📂</span><span>apps/web_demo/</span></div>
+                <div class="folder-files">
+                  <div class="tree-file" id="tfile-4"><span>🌐 physics.ts</span><span class="f-badge">WASM</span></div>
+                  <div class="tree-file" id="tfile-5"><span>🗺️ maze_mapper.ts</span><span class="f-badge">2D
+                      SLAM</span></div>
+                </div>
+              </div>
+
+              <div class="tree-folder" id="tf-4" data-focus="4">
+                <div class="folder-row"><span>📂</span><span>packages/web/</span></div>
+                <div class="folder-files">
+                  <div class="tree-file" id="tfile-6"><span>📜 contracts.ts</span><span class="f-badge">Manifest</span></div>
+                  <div class="tree-file" id="tfile-7"><span>🧪 builder.ts</span><span class="f-badge">Py↔TS Parity</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mp-main-pane">
+              <div class="ide-tabs">
+                <button class="ide-tab active" data-focus="0">📐 cad/config.py</button>
+                <button class="ide-tab" data-focus="1">⚡ wiredwhite/sizing.json</button>
+                <button class="ide-tab" data-focus="2">🧠 algos/train_walk.py</button>
+                <button class="ide-tab" data-focus="3">🌐 web_demo/physics.ts</button>
+                <button class="ide-tab" data-focus="4">📜 contracts/manifest.ts</button>
+              </div>
+
+              <div class="ide-editor" id="ide-editor-body"></div>
+
+              <div class="mp-term" id="mp-term">
+                <div class="mp-line"><span style="color:#71717a;">// TERMINAL · Agent Swarm Execution Log</span></div>
+                <div class="mp-line"><span style="color:#f4f4f5;">[Architect → Swarm]</span> Init empty repo: <span
+                    style="color:#a1a1aa;">cad/ wiredwhite/ algos/ web_demo/</span></div>
+                <div class="mp-line"><span style="color:#fb923c;">[Architect → CAD Agent]</span> Spec: <span
+                    style="color:#d4d4d8;">coxa=54, femur=70, tibia=92, STS3215=2.94Nm</span></div>
+                <div class="mp-line"><span style="color:#34d399;">[WiredWhite + BAM v2]</span> 1.93 kg verified -> <span
+                    style="color:#86efac;">R=4.44Ω · Stribeck · 20–40ms delay · 5V UBEC</span></div>
+                <div class="mp-line"><span style="color:#7dd3fc;">[Two-Brain RL]</span> 10Hz 96D Upper + 50Hz 250D/132D BAM v2
+                  Specialists -> <span style="color:#34d399;">SHA-256 PASS</span></div>
+                <div class="mp-line"><span style="color:#34d399;">[WASM Agent]</span> Mounted MuJoCo WASM + 6× ToF + 2D
+                  SLAM -> <span style="color:#f4f4f5;">READY FOR DEMO ✓</span></div>
+              </div>
+            </div>
+
+            <div class="mp-agent-pane">
+              <div class="mp-exp-header" style="margin-bottom:0;">
+                <span>AGENT ORCHESTRATOR</span>
+                <span style="color:var(--sage);">SWARM ACTIVE</span>
+              </div>
+
+              <div class="agent-prompt-box">
+                <div
+                  style="font-family:var(--mono); font-size:9.5px; color:var(--accent); font-weight:700; margin-bottom:4px;">
+                  YUSUF (ARCHITECT SPEC)</div>
+                "Build an 18-DOF hexapod: 180×128 mm bay, ESP32-S3 + Waveshare Bus Adapter, BAM v2 (2.94 N·m), 6× ToF + 2D
+                SLAM."
+              </div>
+
+              <div class="mp-pipeline">
+                <div class="mp-card" id="mpc-0" data-focus="0">
+                  <div class="mp-card-head">
+                    <span class="mp-step-num" style="color:var(--ink);">🧭 ARCHITECT</span>
+                    <span class="mp-file-tag">config.py</span>
+                  </div>
+                  <h4>Kinematics &amp; Pins</h4>
+                  <p>Lock 54/70/92 mm links &amp; safe ESP32-S3 GPIO map.</p>
+                </div>
+
+                <div class="mp-card" id="mpc-1" data-focus="1">
+                  <div class="mp-card-head">
+                    <span class="mp-step-num" style="color:var(--accent);">⚡ BAM v2 + CAD</span>
+                    <span class="mp-file-tag">STEP + STL</span>
+                  </div>
+                  <h4>1.93 kg + Pin Wiring</h4>
+                  <p>Model ESP32-S3, XT60, Waveshare STEP &amp; cable slots.</p>
+                </div>
+
+                <div class="mp-card" id="mpc-2" data-focus="2">
+                  <div class="mp-card-head">
+                    <span class="mp-step-num" style="color:var(--steel);">🧠 TWO-BRAIN RL</span>
+                    <span class="mp-file-tag">BAM v2 Suite</span>
+                  </div>
+                  <h4>MuJoCo PPO + SHA-256</h4>
+                  <p>Train walk, climb, descent, righting &amp; 96D navigator.</p>
+                </div>
+
+                <div class="mp-card" id="mpc-3" data-focus="3">
+                  <div class="mp-card-head">
+                    <span class="mp-step-num" style="color:var(--sage);">🌐 WASM AGENT</span>
+                    <span class="mp-file-tag">physics.ts</span>
+                  </div>
+                  <h4>Browser 3D + 2D SLAM</h4>
+                  <p>Port physics + A* mapper to Three.js at 60 FPS.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="click-burst" id="mp-burst"></div>
+
+          <div class="cursor-actor" id="cur-yusuf">
+            <svg width="16" height="20" viewBox="0 0 16 20" fill="#f4f4f5">
+              <path d="M1 1l13 8-5.5 1.8L6 17 1 1z" stroke="#09090b" stroke-width="1.4" />
+            </svg>
+            <span class="cursor-pill" style="background:#f4f4f5;">Yusuf · Architect</span>
+            <div class="cursor-drag-ghost" id="ghost-yusuf">📐 config.py</div>
+          </div>
+          <div class="cursor-actor" id="cur-agent">
+            <svg width="16" height="20" viewBox="0 0 16 20" fill="#f05a28">
+              <path d="M1 1l13 8-5.5 1.8L6 17 1 1z" stroke="#09090b" stroke-width="1.4" />
+            </svg>
+            <span class="cursor-pill" style="background:#f05a28; color:#fff;">Antigravity · Agent</span>
+            <div class="cursor-drag-ghost" id="ghost-agent">🔩 parts.py (15 STLs)</div>
+          </div>
+          <div class="cursor-actor" id="cur-sim">
+            <svg width="16" height="20" viewBox="0 0 16 20" fill="#34d399">
+              <path d="M1 1l13 8-5.5 1.8L6 17 1 1z" stroke="#09090b" stroke-width="1.4" />
+            </svg>
+            <span class="cursor-pill" style="background:#34d399;">WiredWhite + MuJoCo</span>
+            <div class="cursor-drag-ghost" id="ghost-sim">⚡ sizing_1930g.json</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Overlay 2: Chapter 3 Unified WiredWhite Cinema Stage (Prompt -> WiredWhite -> Agent BAM -> Calculator) -->
+      <section class="stage-overlay" id="ww-stage-overlay">
+        <div class="ww-workbench" id="ww-workbench">
+          <div class="mp-titlebar">
+            <div class="mp-dots"><span></span><span></span><span></span></div>
+            <div class="ww-act-switch" role="tablist" aria-label="WiredWhite Video Chapters">
+              <button class="ww-act-btn active" data-ww-chapter="0">01 · Prompt</button>
+              <button class="ww-act-btn" data-ww-chapter="1">02 · WiredWhite</button>
+              <button class="ww-act-btn" data-ww-chapter="2">03 · Agent BAM</button>
+              <button class="ww-act-btn" data-ww-chapter="3">04 · Calculator</button>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <a class="btn-top"
+                href="https://wiredwhite.com/calcs/18-dof-hexapod-servo-torque-bam-dynamics-power-distribution-calculator/"
+                target="_blank" rel="noopener"
+                style="text-decoration:none; color:#6ee7b7; border-color:rgba(52,211,153,0.4);">↗ Open on WiredWhite</a>
+              <label class="btn-top" style="cursor:pointer; color:var(--ink);">
+                📂 Custom (.mp4)
+                <input type="file" id="ww-file-input" accept="video/*" hidden />
+              </label>
+              <button class="btn-top" id="btn-ww-show-3d">3D Load Test →</button>
+            </div>
+          </div>
+
+          <!-- Unified WiredWhite Cinema Film (Prompt -> Capture -> Antigravity Agent BAM -> Live Calculator) -->
+          <div class="ww-act-pane active" id="ww-act-film">
+            <div class="ww-film-stage">
+              <video id="ww-video" src="/assets/presentation/wiredwhite_demo.mp4?v=2" muted playsinline preload="auto"
+                style="width:100%; height:100%; max-height:100%; object-fit:contain; border-radius:10px; border:1px solid rgba(255, 255, 255, 0.22); background:#09090b; filter:brightness(1.12) contrast(1.04) saturate(1.04);"></video>
+            </div>
+            <div class="ww-film-controls">
+              <button class="btn-top" id="ww-vid-play">⏸ Pause</button>
+              <button class="btn-top" id="ww-vid-replay">↺ Replay</button>
+              <button class="btn-top" id="ww-vid-speed">⚡ 1.0×</button>
+              <input type="range" id="ww-vid-seek" min="0" max="100" step="0.2" value="0"
+                style="flex:1; max-width:260px;" />
+              <span id="ww-vid-time"
+                style="font-family:var(--mono); font-size:11px; color:var(--muted); min-width:74px;">00:00 /
+                00:38</span>
+              <button class="ww-handoff-cta" id="btn-ww-next-3d">Next: 3D Load Test →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Overlay 3: Chapter 6 Full-Stage Live MuJoCo WASM Simulator -->
+      <section class="stage-overlay" id="sim-stage-overlay">
+        <iframe id="live-sim-iframe" title="Live Hexapod Simulator" allow="fullscreen"></iframe>
+        <div class="sim-floating-hud" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span style="font-size:10px; color:var(--dim);">LIVE WASM TELEMETRY</span>
+            <span id="sim-link-pill" style="font-size:10px; color:var(--amber);">CONNECTING...</span>
+          </div>
+          <div
+            style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:8px; color:var(--ink-soft);">
+            <span>Vx: <strong id="sim-vx">0.00</strong> m/s</span>
+            <span>Bus: <strong id="sim-vbus">11.8</strong> V</span>
+            <span>Z: <strong id="sim-z">0.07</strong> m</span>
+          </div>
+          <div id="sim-leg-bars">
+            <div class="sim-leg-row"><span class="led" id="sled-0"></span><strong>L1</strong>
+              <div class="bar-bg">
+                <div class="bar-fg" id="sbar-0"></div>
+              </div><span id="sval-0">0.4 Nm</span>
+            </div>
+            <div class="sim-leg-row"><span class="led" id="sled-1"></span><strong>R1</strong>
+              <div class="bar-bg">
+                <div class="bar-fg" id="sbar-1"></div>
+              </div><span id="sval-1">0.4 Nm</span>
+            </div>
+            <div class="sim-leg-row"><span class="led" id="sled-2"></span><strong>L2</strong>
+              <div class="bar-bg">
+                <div class="bar-fg" id="sbar-2"></div>
+              </div><span id="sval-2">0.4 Nm</span>
+            </div>
+            <div class="sim-leg-row"><span class="led" id="sled-3"></span><strong>R2</strong>
+              <div class="bar-bg">
+                <div class="bar-fg" id="sbar-3"></div>
+              </div><span id="sval-3">0.4 Nm</span>
+            </div>
+            <div class="sim-leg-row"><span class="led" id="sled-4"></span><strong>L3</strong>
+              <div class="bar-bg">
+                <div class="bar-fg" id="sbar-4"></div>
+              </div><span id="sval-4">0.4 Nm</span>
+            </div>
+            <div class="sim-leg-row"><span class="led" id="sled-5"></span><strong>R3</strong>
+              <div class="bar-bg">
+                <div class="bar-fg" id="sbar-5"></div>
+              </div><span id="sval-5">0.4 Nm</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Q&A Teleprompter Modal -->
+  <div id="qa-modal">
+    <div class="qa-box">
+      <div
+        style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:12px;">
+        <div>
+          <div class="chapter-kicker">LIVE WEBINAR Q&amp;A TELEPROMPTER</div>
+          <h2 style="font-size:20px;">7 Likely Questions — Read Directly</h2>
+        </div>
+        <button class="btn-top" id="btn-qa-close">Close [Esc]</button>
+      </div>
+
+      <!-- Apple Keynote-Style Single-Page Architecture & BOM Summary -->
+      <div style="display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:14px 0 18px;">
+        <div style="background:linear-gradient(145deg,#13151d,#0c0d12); border:1px solid rgba(56,189,248,0.28); border-radius:12px; padding:12px 14px;">
+          <div style="font-size:10px; letter-spacing:0.08em; color:#7dd3fc; font-weight:700;">HARDWARE &amp; MASS</div>
+          <div style="font-size:22px; font-weight:800; color:#f8fafc; margin:4px 0 2px;">1.93 kg</div>
+          <div style="font-size:11px; color:#94a3b8; line-height:1.4;">18× STS3215 (2.94 Nm)<br>ESP32-S3 · 5V 3A UBEC · 3S LiPo</div>
+        </div>
+        <div style="background:linear-gradient(145deg,#13151d,#0c0d12); border:1px solid rgba(52,211,153,0.28); border-radius:12px; padding:12px 14px;">
+          <div style="font-size:10px; letter-spacing:0.08em; color:#6ee7b7; font-weight:700;">EST. BOM COST</div>
+          <div style="font-size:22px; font-weight:800; color:#f8fafc; margin:4px 0 2px;">~$535</div>
+          <div style="font-size:11px; color:#94a3b8; line-height:1.4;">18× Servo ~$320 · 6× ToF ~$135<br>ESP32+Board ~$25 · Frame/LiPo ~$55</div>
+        </div>
+        <div style="background:linear-gradient(145deg,#13151d,#0c0d12); border:1px solid rgba(251,146,60,0.28); border-radius:12px; padding:12px 14px;">
+          <div style="font-size:10px; letter-spacing:0.08em; color:#fdba74; font-weight:700;">SENSOR &amp; CONTROL</div>
+          <div style="font-size:22px; font-weight:800; color:#f8fafc; margin:4px 0 2px;">10 ↔ 50 Hz</div>
+          <div style="font-size:11px; color:#94a3b8; line-height:1.4;">6× VL53L8CX (8×8 ToF) + IMU<br>A* SLAM + 5 BAM v2 Specialists</div>
+        </div>
+        <div style="background:linear-gradient(145deg,#13151d,#0c0d12); border:1px solid rgba(167,139,250,0.28); border-radius:12px; padding:12px 14px;">
+          <div style="font-size:10px; letter-spacing:0.08em; color:#c4b5fd; font-weight:700;">TOOLCHAIN &amp; STATUS</div>
+          <div style="font-size:22px; font-weight:800; color:#f8fafc; margin:4px 0 2px;">Sim2Sim ✓</div>
+          <div style="font-size:11px; color:#94a3b8; line-height:1.4;">build123d → Trimesh/VTK → MuJoCo<br>Next: Print &amp; Oracle→GRU Student</div>
+        </div>
+      </div>
+
+      <div class="qa-item">
+        <h4>1. Why build a 6-legged hexapod instead of a 4-legged quadruped?</h4>
+        <p>"A hexapod always keeps 3 legs on the floor in a triangle. That gives us static balance even when standing
+          still, so we can focus on clean kinematics and motor sizing first."</p>
+      </div>
+
+      <div class="qa-item">
+        <h4>2. How did WiredWhite and BAM v2 help you the most in this project?</h4>
+        <p>"Our heavy three-kilo prototype kept stalling on stairs. WiredWhite showed us our motors were hitting their
+          limit, so we trimmed the build to 1.93 kg, added an isolated 5V UBEC rail, and upgraded simulation to BAM v2
+          (winding resistance, Stribeck gear friction, voltage sag, and 20–40 ms bus latency) before printing a single part."</p>
+      </div>
+
+      <div class="qa-item">
+        <h4>3. Will this work on a real 3D-printed robot right away?</h4>
+        <p>"Our 1:1 CAD internals (`ESP32-S3`, `Waveshare Adapter STEP`, `LiPo XT60`), internal wire channels (21.36 mm Hip-to-Knee bridge avoiding Octal PSRAM GPIO 33–37), and Sim-to-Sim physics (`Python MuJoCo → Browser WASM`) are verified digitally. Physical hardware assembly and real-world transfer testing are the next step."</p>
+      </div>
+
+      <div class="qa-item">
+        <h4>4. Why run MuJoCo inside the browser with WebAssembly?</h4>
+        <p>"Because anyone can open a single link and test the real physics, BAM v2 actuator dynamics, and 2D SLAM map
+          in seconds without installing Python or ROS."</p>
+      </div>
+
+      <div class="qa-item">
+        <h4>5. Why a Two-Brain RL architecture with PPO instead of pure IK or SAC?</h4>
+        <p>"Analytic IK works on flat ground, but fails on rubble, steep descents, or upside-down flips. We split control into
+          a 10 Hz 96D Upper Brain PPO navigator (with U-profile gap vs. monotonic stair discrimination and A* SLAM) driving
+          specialized 50 Hz BAM v2 Lower Brain PPO policies for walking, wall-climbing, rubble descent, squeezing, and self-righting."</p>
+      </div>
+
+      <div class="qa-item">
+        <h4>6. Which CAD &amp; mesh libraries did you use and why?</h4>
+        <p>"We assemble official STEP components (`STS3215`, `Waveshare Bus Adapter`) alongside `build123d` printable brackets in Python,
+          verify watertightness and export multi-material GLBs in Trimesh, smooth studio normals via VTK, and train CUDA PPO on C++ OpenMP MuJoCo."</p>
+      </div>
+
+      <div class="qa-item">
+        <h4>7. Polite Backup Phrase if Audio Cuts or Question is Complex:</h4>
+        <p>"Thank you for the great question! Could you please rephrase that in simpler words or type it in the chat so
+          I can answer accurately?"</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/webinar.ts"></script>
+</body>
+
+</html>

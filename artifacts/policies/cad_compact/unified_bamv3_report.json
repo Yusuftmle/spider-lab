@@ -1,0 +1,130 @@
+{
+  "policy": "policy_unified_bamv3_test.json",
+  "obs_dim": 253,
+  "act_dim": 19,
+  "action_scale": 1.85,
+  "hidden_dims": [
+    512,
+    256,
+    128
+  ],
+  "total_steps": 2789376,
+  "train_time_sec": 983.07,
+  "mean_sps": 2974,
+  "eval_20ms": {
+    "flat": {
+      "pass_pct": 100.0,
+      "upright_pct": 100.0,
+      "mean_end_x": -0.68,
+      "mean_vx": 0.264,
+      "edge_foot_pct": 0.0
+    },
+    "rubble": {
+      "pass_pct": 81.25,
+      "upright_pct": 81.25,
+      "mean_end_x": 1.628,
+      "mean_vx": 0.204,
+      "edge_foot_pct": 13.16
+    },
+    "tunnel_40cm": {
+      "pass_pct": 50.0,
+      "upright_pct": 100.0,
+      "mean_end_x": 2.659,
+      "mean_vx": 0.191,
+      "edge_foot_pct": 0.93
+    },
+    "stairs_gap": {
+      "pass_pct": 93.75,
+      "upright_pct": 93.75,
+      "mean_end_x": 5.354,
+      "mean_vx": 0.237,
+      "edge_foot_pct": 8.5
+    },
+    "slit_28cm": {
+      "pass_pct": 0.0,
+      "upright_pct": 100.0,
+      "mean_end_x": 0.517,
+      "mean_vx": 0.079,
+      "edge_foot_pct": 0.0
+    },
+    "roof_108mm": {
+      "pass_pct": 0.0,
+      "upright_pct": 100.0,
+      "mean_end_x": 0.32,
+      "mean_vx": 0.053,
+      "edge_foot_pct": 0.0
+    },
+    "wall_96mm": {
+      "pass_pct": 56.25,
+      "upright_pct": 100.0,
+      "mean_end_x": 0.666,
+      "mean_vx": 0.1,
+      "edge_foot_pct": 2.75
+    },
+    "descent_scree_24cm": {
+      "pass_pct": 100.0,
+      "upright_pct": 100.0,
+      "mean_end_x": 1.828,
+      "mean_vx": 0.203,
+      "edge_foot_pct": 7.37
+    }
+  },
+  "eval_40ms": {
+    "flat": {
+      "pass_pct": 100.0,
+      "upright_pct": 100.0,
+      "mean_end_x": -0.726,
+      "mean_vx": 0.256,
+      "edge_foot_pct": 0.0
+    },
+    "rubble": {
+      "pass_pct": 43.75,
+      "upright_pct": 50.0,
+      "mean_end_x": 1.534,
+      "mean_vx": 0.199,
+      "edge_foot_pct": 11.83
+    },
+    "tunnel_40cm": {
+      "pass_pct": 25.0,
+      "upright_pct": 100.0,
+      "mean_end_x": 2.661,
+      "mean_vx": 0.19,
+      "edge_foot_pct": 0.89
+    },
+    "stairs_gap": {
+      "pass_pct": 37.5,
+      "upright_pct": 43.75,
+      "mean_end_x": 4.697,
+      "mean_vx": 0.186,
+      "edge_foot_pct": 8.36
+    },
+    "slit_28cm": {
+      "pass_pct": 0.0,
+      "upright_pct": 100.0,
+      "mean_end_x": 0.436,
+      "mean_vx": 0.068,
+      "edge_foot_pct": 0.0
+    },
+    "roof_108mm": {
+      "pass_pct": 0.0,
+      "upright_pct": 100.0,
+      "mean_end_x": 0.323,
+      "mean_vx": 0.053,
+      "edge_foot_pct": 0.0
+    },
+    "wall_96mm": {
+      "pass_pct": 31.25,
+      "upright_pct": 100.0,
+      "mean_end_x": 0.545,
+      "mean_vx": 0.086,
+      "edge_foot_pct": 2.71
+    },
+    "descent_scree_24cm": {
+      "pass_pct": 100.0,
+      "upright_pct": 100.0,
+      "mean_end_x": 1.815,
+      "mean_vx": 0.201,
+      "edge_foot_pct": 7.9
+    }
+  }
+}

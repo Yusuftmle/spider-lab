@@ -17,7 +17,7 @@
       <freejoint name="root"/>
       <geom name="torso_geom" type="box" size="0.14 0.1 0.04" rgba="0.2 0.3 0.8 1" mass="2.5" contype="1" conaffinity="0"/>
 
-      <!-- FL Bacak -->
+      <!-- FL 2-DOF Bacak -->
       <body name="FL_hip_link" pos="0.14 0.1 0.0">
         <joint name="FL_hip" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
         <geom name="FL_thigh" type="capsule" fromto="0 0 0 0 0.04 -0.12" size="0.02" rgba="0.3 0.3 0.3 1" mass="0.35" contype="0" conaffinity="0"/>
@@ -30,7 +30,7 @@
         </body>
       </body>
 
-      <!-- FR Bacak -->
+      <!-- FR 2-DOF Bacak -->
       <body name="FR_hip_link" pos="0.14 -0.1 0.0">
         <joint name="FR_hip" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
         <geom name="FR_thigh" type="capsule" fromto="0 0 0 0 -0.04 -0.12" size="0.02" rgba="0.3 0.3 0.3 1" mass="0.35" contype="0" conaffinity="0"/>
@@ -43,7 +43,7 @@
         </body>
       </body>
 
-      <!-- RL Bacak -->
+      <!-- RL 2-DOF Bacak -->
       <body name="RL_hip_link" pos="-0.14 0.1 0.0">
         <joint name="RL_hip" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
         <geom name="RL_thigh" type="capsule" fromto="0 0 0 0 0.04 -0.12" size="0.02" rgba="0.3 0.3 0.3 1" mass="0.35" contype="0" conaffinity="0"/>
@@ -56,7 +56,7 @@
         </body>
       </body>
 
-      <!-- RR Bacak -->
+      <!-- RR 2-DOF Bacak -->
       <body name="RR_hip_link" pos="-0.14 -0.1 0.0">
         <joint name="RR_hip" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
         <geom name="RR_thigh" type="capsule" fromto="0 0 0 0 -0.04 -0.12" size="0.02" rgba="0.3 0.3 0.3 1" mass="0.35" contype="0" conaffinity="0"/>

@@ -5,12 +5,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --loader ts-node/esm tests/test_parity.ts",
-    "build": "tsc -b"
-  },
-  "devDependencies": {
-    "@types/node": "^20.10.0",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.3.3"
+    "test": "pytest",
+    "test:parity": "pytest tests/test_parity.py -v -s",
+    "web:dev": "npm --prefix apps/web_demo run dev",
+    "web:build": "npm --prefix apps/web_demo run build"
   }
 }

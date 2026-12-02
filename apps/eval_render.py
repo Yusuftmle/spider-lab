@@ -34,6 +34,8 @@ def parse_args():
     parser.add_argument("--output", type=str, default="artifacts/videos/walk_demo.mp4", help="Video çıktı yolu (.mp4 veya .gif)")
     parser.add_argument("--width", type=int, default=640, help="Render genişliği")
     parser.add_argument("--height", type=int, default=480, help="Render yüksekliği")
+    parser.add_argument("--stochastic", action="store_true", help="Orneklenmis (stochastic) eylemlerle render et")
+    parser.add_argument("--noise-std", type=float, default=0.15, help="Stochastic render icin gurultu std")
     return parser.parse_args()
 
 
@@ -44,6 +46,8 @@ def render_policy_video(
     cmd_x: float = 0.5,
     width: int = 640,
     height: int = 480,
+    stochastic: bool = False,
+    noise_std: float = 0.15,
 ) -> Path:
     artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
     manifest = artifact["manifest"]
@@ -110,6 +114,8 @@ def render_policy_video(
         # 2. Politika çıkarımı
         action_out, _ = policy_runner.forward(raw_obs)
         action_arr = np.array(action_out, dtype=np.float32)
+        if stochastic:
+            action_arr = np.clip(action_arr + np.random.normal(0, noise_std, size=action_arr.shape).astype(np.float32), -1.0, 1.0)
 
         # 3. PD hedefi ve fizik adımı
         pd_targets = default_pose + action_arr * action_scale
@@ -144,6 +150,8 @@ def main():
         cmd_x=args.cmd_vel_x,
         width=args.width,
         height=args.height,
+        stochastic=args.stochastic,
+        noise_std=args.noise_std,
     )
 
 

@@ -5,7 +5,7 @@ Registry ve Plugin Mimarisi Birim Testleri
 import pytest
 from packages.core.registry import Registry, REWARDS, BACKENDS
 from packages.backends.cpu_reference import CpuReferenceBackend
-import packages.envs.rewards.track_lin_vel  # Decorator tetikleme
+import packages.envs.rewards  # Tüm ödül dekoratörlerini tetikle
 
 
 def test_registry_registration_and_get():
@@ -37,9 +37,15 @@ def test_registry_duplicate_key_error():
 
 
 def test_global_registries():
-    # track_lin_vel ve cpu_reference kayıtlı olmalı
+    # track_lin_vel, feet_air_time, gait_contact ve cpu_reference kayıtlı olmalı
     assert REWARDS.contains("track_lin_vel")
+    assert REWARDS.contains("feet_air_time")
+    assert REWARDS.contains("gait_contact")
     assert BACKENDS.contains("cpu_reference")
 
     reward = REWARDS.build("track_lin_vel", weight=2.0)
     assert reward.weight == 2.0
+
+    air_time = REWARDS.build("feet_air_time", weight=1.5, min_air_time_s=0.15)
+    assert air_time.weight == 1.5
+    assert air_time.min_air_time_s == 0.15

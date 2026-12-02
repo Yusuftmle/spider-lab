@@ -1,0 +1,4 @@
+{
+  "wiredwhiteVideo": null,
+  "note": "Drop wiredwhite_calc.mp4 into apps/web_demo/public/assets/webinar/ and set wiredwhiteVideo to '/assets/webinar/wiredwhite_calc.mp4', or load any local .mp4 directly inside Scene 3."
+}

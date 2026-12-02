@@ -32,7 +32,7 @@ class JsonMlpPolicyRunner {
   }
 
   normalizeObs(obs) {
-    const { mean, var: variance, eps } = this.manifest.normalizer;
+    const { mean, var: variance, eps = 1e-8 } = this.manifest.normalizer;
     const out = new Float32Array(obs.length);
     for (let i = 0; i < obs.length; i++) {
       const m = mean[i] ?? 0.0;

@@ -6,7 +6,8 @@ Online gözlem normalizasyonu, GAE, klip kayıp fonksiyonu, checkpoint ve artifa
 from __future__ import annotations
 import math
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Dict, List, Optional, Tuple, Any, Sequence
+import json
 import numpy as np
 import torch
 import torch.nn as nn
@@ -46,11 +47,28 @@ class RunningMeanStd:
         return np.clip(norm, -5.0, 5.0).astype(np.float32)
 
 
+class RewardNormalizer:
+    """Discounted return varyansına göre ödülleri ölçekleyen online normalizer (CleanRL / SB3 standardı)."""
+
+    def __init__(self, num_envs: int, gamma: float = 0.99, eps: float = 1e-8) -> None:
+        self.return_rms = RunningMeanStd(shape=())
+        self.returns = np.zeros(num_envs, dtype=np.float64)
+        self.gamma = gamma
+        self.eps = eps
+
+    def normalize(self, rewards: np.ndarray, dones: np.ndarray) -> np.ndarray:
+        self.returns = self.returns * self.gamma + rewards
+        self.return_rms.update(self.returns)
+        norm_rewards = rewards / np.sqrt(self.return_rms.var + self.eps)
+        self.returns[dones.astype(bool)] = 0.0
+        return np.clip(norm_rewards, -10.0, 10.0).astype(np.float32)
+
+
 class PPOTrainer:
     def __init__(
         self,
         env: SpiderVectorEnv,
-        hidden_units: int = 64,
+        hidden_units: int | Sequence[int] = (128, 128),
         lr: float = 3e-4,
         gamma: float = 0.99,
         gae_lambda: float = 0.95,
@@ -61,6 +79,8 @@ class PPOTrainer:
         num_steps: int = 128,
         minibatch_size: int = 64,
         update_epochs: int = 4,
+        reward_scale: float = 1.0,
+        normalize_rewards: bool = True,
         device: str | torch.device = "cuda" if torch.cuda.is_available() else "cpu",
     ) -> None:
         self.env = env
@@ -74,6 +94,8 @@ class PPOTrainer:
         self.num_steps = num_steps
         self.minibatch_size = minibatch_size
         self.update_epochs = update_epochs
+        self.reward_scale = reward_scale
+        self.normalize_rewards = normalize_rewards
 
         # Model ve Optimizer
         self.model = ActorCritic(
@@ -98,6 +120,9 @@ class PPOTrainer:
         # Gözlem normalizasyonu
         self.obs_normalizer = RunningMeanStd(shape=(env.obs_dim,))
 
+        # Ödül normalizasyonu
+        self.reward_normalizer = RewardNormalizer(num_envs=env.num_envs, gamma=gamma) if normalize_rewards else None
+
         # Son durum
         self.current_raw_obs = env.reset()
 
@@ -120,17 +145,23 @@ class PPOTrainer:
             action_np = action_t.cpu().numpy()
             next_raw_obs, rewards, dones, infos = self.env.step(action_np)
 
-            # İstatistik topla
+            # Ham istatistik topla (kullanıcıya gerçek puanı gösterir)
             for info in infos:
                 if "episode" in info:
                     episode_returns.append(info["episode"]["return"])
                     episode_lens.append(info["episode"]["len"])
 
+            # Ödül normalizasyonu ve ölçekleme
+            if self.reward_normalizer is not None:
+                scaled_rewards = self.reward_normalizer.normalize(rewards, dones) * self.reward_scale
+            else:
+                scaled_rewards = rewards * self.reward_scale
+
             # Hafızaya ekle
             self.buffer.add(
                 obs=obs_t,
                 action=action_t,
-                reward=torch.tensor(rewards, dtype=torch.float32, device=self.device),
+                reward=torch.tensor(scaled_rewards, dtype=torch.float32, device=self.device),
                 done=torch.tensor(dones, dtype=torch.float32, device=self.device),
                 value=value_t,
                 log_prob=log_prob_t,
@@ -186,10 +217,13 @@ class PPOTrainer:
                 total_entropy += float(entropy_loss.item())
                 n_updates += 1
 
+        current_std = float(torch.clamp(self.model.log_std, -2.5, -0.7).exp().mean().item())
+
         return {
             "policy_loss": total_pg_loss / max(1, n_updates),
             "value_loss": total_vf_loss / max(1, n_updates),
             "entropy": total_entropy / max(1, n_updates),
+            "action_std": current_std,
             "mean_episode_return": float(np.mean(episode_returns)) if episode_returns else 0.0,
             "mean_episode_len": float(np.mean(episode_lens)) if episode_lens else 0.0,
             "episodes_completed": len(episode_returns),
@@ -198,13 +232,18 @@ class PPOTrainer:
     def save_checkpoint(self, path: str | Path) -> None:
         ckpt_path = Path(path)
         ckpt_path.parent.mkdir(parents=True, exist_ok=True)
-        torch.save({
+        ckpt_data = {
             "model_state_dict": self.model.state_dict(),
             "optimizer_state_dict": self.optimizer.state_dict(),
             "normalizer_mean": self.obs_normalizer.mean.tolist(),
             "normalizer_var": self.obs_normalizer.var.tolist(),
             "normalizer_count": float(self.obs_normalizer.count),
-        }, ckpt_path)
+        }
+        if self.reward_normalizer is not None:
+            ckpt_data["reward_normalizer_var"] = float(self.reward_normalizer.return_rms.var)
+            ckpt_data["reward_normalizer_mean"] = float(self.reward_normalizer.return_rms.mean)
+            ckpt_data["reward_normalizer_count"] = float(self.reward_normalizer.return_rms.count)
+        torch.save(ckpt_data, ckpt_path)
 
     def load_checkpoint(self, path: str | Path) -> None:
         data = torch.load(path, map_location=self.device, weights_only=False)
@@ -213,15 +252,51 @@ class PPOTrainer:
         self.obs_normalizer.mean = np.array(data["normalizer_mean"], dtype=np.float64)
         self.obs_normalizer.var = np.array(data["normalizer_var"], dtype=np.float64)
         self.obs_normalizer.count = float(data["normalizer_count"])
+        if self.reward_normalizer is not None and "reward_normalizer_var" in data:
+            self.reward_normalizer.return_rms.var = float(data["reward_normalizer_var"])
+            self.reward_normalizer.return_rms.mean = float(data["reward_normalizer_mean"])
+            self.reward_normalizer.return_rms.count = float(data["reward_normalizer_count"])
 
-    def export_web_artifact(self, robot_yaml_path: str | Path, output_json_path: str | Path) -> Dict[str, Any]:
+    def load_pretrained_dagger(self, artifact_or_path: str | Path | dict) -> None:
+        """
+        DAgger tarafından eğitilmiş aktör ağırlıklarını ve gözlem normalizasyonu
+        istatistiklerini (mean, var) PPO eğitmenine aktararak 'Warm-Start' başlatır.
+        """
+        if isinstance(artifact_or_path, (str, Path)):
+            p = Path(artifact_or_path)
+            if not p.exists():
+                raise FileNotFoundError(f"DAgger artifact dosyası bulunamadı: {p}")
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        elif isinstance(artifact_or_path, dict):
+            data = artifact_or_path
+        else:
+            raise TypeError(f"Desteklenmeyen tip: {type(artifact_or_path)}")
+
+        # 1. Aktör sinir ağı ağırlıklarını aktar
+        self.model.load_pretrained_dagger(data)
+
+        # 2. Gözlem normalizer parametrelerini aktar (eğer artifact içinde varsa)
+        if "normalizer" in data and isinstance(data["normalizer"], dict):
+            norm_dict = data["normalizer"]
+            if "mean" in norm_dict and "var" in norm_dict:
+                self.obs_normalizer.mean = np.array(norm_dict["mean"], dtype=np.float64)
+                self.obs_normalizer.var = np.array(norm_dict["var"], dtype=np.float64)
+                self.obs_normalizer.count = float(norm_dict.get("count", 10000.0))
+
+    def export_web_artifact(
+        self,
+        robot_yaml_path: str | Path,
+        output_json_path: str | Path,
+        *,
+        kind: str = "perpetual",
+        slot: str = "walk",
+        duration_s: Optional[float] = None,
+        description: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """Eğitilen modeli manifest, hash'ler ve normalizer ile web için paketler."""
         weights = self.model.export_actor_weights()
-
-        network_layers = [
-            {"type": "dense", "units": self.model.actor_fc1.out_features, "act": "elu"},
-            {"type": "dense", "units": self.model.actor_fc2.out_features, "act": "linear"},
-        ]
+        network_layers = self.model.get_network_layers_spec()
 
         obs_spec_dicts = [
             {
@@ -229,6 +304,7 @@ class PPOTrainer:
                 "dim": s.dim,
                 **({"scale": s.scale} if s.scale is not None else {}),
                 **({"clip": s.clip} if s.clip is not None else {}),
+                **({"real_sensor": s.real_sensor} if getattr(s, "real_sensor", None) is not None else {}),
             }
             for s in self.env.obs_spec
         ]
@@ -253,6 +329,10 @@ class PPOTrainer:
             obs_spec=obs_spec_dicts,
             action_spec=action_spec_dict,
             normalizer=normalizer_dict,
+            kind=kind,
+            slot=slot,
+            duration_s=duration_s,
+            description=description,
         )
 
         save_policy_artifact(artifact, output_json_path)

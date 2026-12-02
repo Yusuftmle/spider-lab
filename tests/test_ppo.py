@@ -128,3 +128,71 @@ def test_ppo_training_step_and_export(test_setup, tmp_path):
     js_actions = json.loads(res.stdout)["actions"]
     assert len(js_actions) == 50
     assert len(js_actions[0]) == 8
+
+
+def test_actor_critic_128x128_shapes_and_export():
+    model = ActorCritic(obs_dim=87, action_dim=24, hidden_units=(128, 128))
+    obs = torch.randn(5, 87)
+
+    action, log_prob, entropy, value = model.get_action_and_value(obs)
+    assert action.shape == (5, 24)
+    assert log_prob.shape == (5,)
+    assert entropy.shape == (5,)
+    assert value.shape == (5,)
+
+    weights = model.export_actor_weights()
+    assert "layer_0_w" in weights
+    assert "layer_0_b" in weights
+    assert "layer_1_w" in weights
+    assert "layer_1_b" in weights
+    assert "layer_2_w" in weights
+    assert "layer_2_b" in weights
+
+    layers_spec = model.get_network_layers_spec()
+    assert len(layers_spec) == 3
+    assert layers_spec[0]["units"] == 128
+    assert layers_spec[1]["units"] == 128
+    assert layers_spec[2]["units"] == 24
+
+
+def test_dagger_warm_start_lossless():
+    dagger_artifact_path = WORKSPACE_ROOT / "artifacts" / "policies" / "policy_walk.json"
+    assert dagger_artifact_path.exists(), "DAgger policy_walk.json bulunamadı!"
+
+    with open(dagger_artifact_path, "r", encoding="utf-8") as f:
+        artifact = json.load(f)
+
+    weights = artifact["weights"]
+    w0 = np.array(weights["layer_0_w"], dtype=np.float32)
+    b0 = np.array(weights["layer_0_b"], dtype=np.float32)
+    w1 = np.array(weights["layer_1_w"], dtype=np.float32)
+    b1 = np.array(weights["layer_1_b"], dtype=np.float32)
+    w2 = np.array(weights["layer_2_w"], dtype=np.float32)
+    b2 = np.array(weights["layer_2_b"], dtype=np.float32)
+
+    # ActorCritic 128x128 oluştur ve DAgger ağırlıklarını yükle
+    model = ActorCritic(obs_dim=87, action_dim=24, hidden_units=(128, 128))
+    model.load_pretrained_dagger(dagger_artifact_path)
+    model.eval()
+
+    # 100 rastgele gözlem ile test et
+    np.random.seed(42)
+    test_obs = np.random.uniform(-3.0, 3.0, size=(100, 87)).astype(np.float32)
+
+    # 1. Doğrudan ham matris çarpımı
+    def elu(x):
+        return np.where(x > 0, x, np.exp(x) - 1.0)
+
+    h1 = elu(test_obs @ w0.T + b0)
+    h2 = elu(h1 @ w1.T + b1)
+    expected_actions = h2 @ w2.T + b2
+
+    # 2. PyTorch Model Forward
+    with torch.no_grad():
+        obs_tensor = torch.tensor(test_obs, dtype=torch.float32)
+        model_mean, _ = model.forward_actor(obs_tensor)
+        actual_actions = model_mean.numpy()
+
+    max_diff = np.max(np.abs(expected_actions - actual_actions))
+    assert max_diff < 1e-5, f"Kayıpsız aktarım başarısız! Maksimum fark: {max_diff}"
+

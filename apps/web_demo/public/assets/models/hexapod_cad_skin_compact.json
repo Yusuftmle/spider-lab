@@ -1,0 +1,14 @@
+{
+  "preset": "compact",
+  "units": "m",
+  "frame": "Three.js (+X sol-yansima=-simY, +Y yukari=+simZ, +Z ileri=+simX)",
+  "servo_scale": 0.56,
+  "horn_half_m": 0.010192,
+  "coxa_len_m": 0.022,
+  "femur_len_m": 0.06800735254367721,
+  "tibia_len_m": 0.10323595782365635,
+  "yaw_front_rear_x_m": 0.058,
+  "yaw_front_rear_y_m": 0.04,
+  "yaw_mid_y_m": 0.043,
+  "triangles": 197954
+}

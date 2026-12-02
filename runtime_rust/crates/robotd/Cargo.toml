@@ -1,0 +1,23 @@
+[package]
+name = "robotd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Isolated 50 Hz motor control, sealed-bundle boot gate, SafetyGuard, and robot.* JSON-RPC daemon"
+
+[dependencies]
+proto = { path = "../proto" }
+robot_core = { path = "../robot_core" }
+arc-swap.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+tempfile.workspace = true
+tokio-tungstenite.workspace = true
