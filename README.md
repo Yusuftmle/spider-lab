@@ -248,6 +248,24 @@ Written in **Rust 1.89 (Edition 2024)**, the hardware runtime splits authority a
 
 ## 🚀 Quick Start & Developer Workflows
 
+### 0. Prerequisites & Isolated Environments (No `.env` / API Keys Required)
+This project runs **100% locally**—no `.env` file, cloud service, or external API keys are required. Use isolated environments so dependencies never bloat your system Python:
+
+- **Browser 3D Simulator Only (Lightweight):** Requires **Node.js 20+** only—zero Python, PyTorch, or CAD packages needed.
+- **Python RL, Tests & Desktop Sim (Isolated `.venv`):**
+  ```bash
+  python -m venv .venv
+  # Windows: .venv\Scripts\activate  |  Linux/macOS: source .venv/bin/activate
+  pip install -e ".[dev,gpu]"
+  # Optional (only for apps/desktop_sim): pip install dearpygui rich
+  ```
+  *(Or with [uv](https://docs.astral.sh/uv/): `uv sync --extra dev --extra gpu`)*
+- **Parametric CAD Rebuild (Optional, Isolated `uv` Env):** Heavy OpenCASCADE/VTK CAD dependencies are **only** needed if you regenerate STLs/bundles, and can be run ephemerally without polluting `.venv`:
+  ```bash
+  uv run --with build123d --with trimesh --with vtk --with mujoco --with pyyaml --with jsonschema --with numpy --no-project python -m apps.robot_cli build --robot hexapod_compact
+  ```
+- **Rust Runtime (Optional):** Requires **Rust 1.89+** (`cargo test` inside `runtime_rust/`).
+
 ### 1. Launch the 3D Interactive Web Simulator
 ```bash
 npm --prefix apps/web_demo install
