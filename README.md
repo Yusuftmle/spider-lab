@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/spider_lab_live_demo.gif" alt="Spider Lab Live 3D MuJoCo WASM + Three.js Simulator" width="840" />
+<img src="docs/media/spider_lab_cad_greeting_exploded.gif" alt="Spider Lab 1:1 CAD Hexapod Greeting & Exploded Internals" width="840" />
 
 # 🕷️ Spider Lab — 3D Interactive Contract-First Robotics Platform
 
@@ -43,17 +43,17 @@ The browser runtime is a full engineering cockpit—not a passive viewer. Every 
 
 ### Live 3D Simulator Showcase
 
+<div align="center">
+<img src="docs/media/spider_lab_live_demo.gif" alt="Live 3D MuJoCo WASM + Three.js Simulator" width="820" />
+</div>
+
+<br />
+
 | Live 1:1 CAD MuJoCo WASM + ToF Frustum + 5 cm 2D SLAM & A\* HUD | Two-Brain Parkour Showcase (`28 cm` Slit + `9.5 cm` Wall Mantle) |
 | :---: | :---: |
 | <img src="docs/media/sim_hero_gauntlet.png" alt="Live 1:1 CAD MuJoCo WASM Simulator" width="440" /> | <img src="docs/media/sim_parkour_slit_wall.png" alt="Two-Brain Parkour Showcase" width="440" /> |
 | **Rubble Mountain Slope Descent (`24 cm` Cascade) + BAM v3 Physics** | **Interactive 18-Joint STS3215 Live Angle & Torque Simulator (`[J]`)** |
 | <img src="docs/media/sim_rubble_descent.png" alt="Rubble Mountain Slope Descent" width="440" /> | <img src="docs/media/sim_18joint_lab.png" alt="Interactive 18-Joint STS3215 Lab" width="440" /> |
-
-### Interactive Engineering Suite
-
-| Interactive Engineering Presentation Deck (`/presentation.html`) | Executive Summary & Hardware BOM (`/summary.html`) |
-| :---: | :---: |
-| <img src="docs/media/sim_presentation_deck.png" alt="Interactive Engineering Presentation Deck" width="440" /> | <img src="docs/media/sim_summary_bom.png" alt="Executive Summary and Hardware BOM" width="440" /> |
 
 ### Four Bundled Interactive Web Interfaces
 
