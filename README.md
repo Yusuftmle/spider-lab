@@ -26,6 +26,11 @@
 
 ---
 
+> [!WARNING]
+> **Simulation-Only / Not Physically Verified:** All CAD assemblies, STL/STEP files, electronics layouts, and RL policies in this repository have been verified **digitally in simulation only**—they have **not yet been physically 3D-printed, assembled, or hardware-tested**.
+>
+> **3D Printing Settings Not Finalized:** Printer-specific dimensional tolerances, fit clearances, structural stress fillets, and slicer profiles have **not** been tuned or verified on a real 3D printer yet. Always inspect clearances and calibrate tolerances before sending any STL to a printer.
+
 ## 🎯 Executive Overview
 
 **Spider Lab** is an end-to-end, contract-first robotics engineering platform built around four tightly integrated pillars:
@@ -131,6 +136,9 @@ flowchart TB
 ---
 
 ## 🔩 Hardware Morphologies, Parametric CAD & 5-Gate Fail-Closed Factory
+
+> [!IMPORTANT]
+> **Digital Verification Only:** The CAD parts, print plates, and BOMs below pass all automated digital BRep, DfAM, and MuJoCo physics gates, but **have not been physically printed or bench-tested yet**. Printer-specific tolerances and slicer settings are not finalized.
 
 ### Multi-Robot Specification Matrix
 
