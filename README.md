@@ -50,14 +50,14 @@ Every printable component is designed around solder-free M3 nut pockets, interna
 - 📄 Full generated assembly booklet: [KURULUM_KITAPCIGI.md](robots/bundles/hexapod_compact/release/manual/KURULUM_KITAPCIGI.md) · Bill of Materials: [BOM.csv](robots/bundles/hexapod_compact/release/manual/BOM.csv)
 
 <div align="center">
-<img src="apps/web_demo/public/assets/presentation/lego_manual_overview_v2_1794806348749.jpg" alt="Full Robot & 14 Printable Parts Overview" width="820" />
+<img src="docs/media/manual_en_01_overview.png" alt="Full Robot & 14 Printable Parts Overview" width="820" />
 </div>
 
 <br />
 
 | Chassis Assembly, M3 Nut Pockets & Color-Coded Wiring | 3-DOF Leg Clamshell, Ø14 Flex Cable Pocket & Snap Spine |
 | :---: | :---: |
-| <img src="apps/web_demo/public/assets/presentation/lego_manual_chassis_wiring_v3_1794806372058.jpg" alt="Chassis Assembly and Color-Coded Wiring" width="440" /> | <img src="apps/web_demo/public/assets/presentation/lego_manual_leg_assembly_v2_1794806381387.jpg" alt="3-DOF Leg Clamshell and Flex Cable Pocket" width="440" /> |
+| <img src="docs/media/manual_en_02_chassis_wiring.png" alt="Chassis Assembly and Color-Coded Wiring" width="440" /> | <img src="docs/media/manual_en_03_leg_assembly.png" alt="3-DOF Leg Clamshell and Flex Cable Pocket" width="440" /> |
 
 ---
 
