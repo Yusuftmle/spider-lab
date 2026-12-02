@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="cad/renders/compact_hero_3_4.png" alt="Spider Lab 1:1 CAD Hexapod Hero" width="760" />
+<img src="docs/media/spider_lab_live_demo.gif" alt="Spider Lab Live 3D MuJoCo WASM + Three.js Simulator" width="840" />
 
 # 🕷️ Spider Lab — 3D Interactive Contract-First Robotics Platform
 
@@ -41,15 +41,19 @@
 
 The browser runtime is a full engineering cockpit—not a passive viewer. Every joint angle, foot contact, LiDAR/ToF ray, and neural network forward pass executes client-side with **zero backend dependencies** and **zero hidden heuristics**.
 
-| Compact 180 mm 1:1 CAD Web Skin | Raspberry Pi 5 206 mm 1:1 CAD Web Skin |
-| :---: | :---: |
-| <img src="cad/renders/web_skin_compact_overview.png" alt="Compact 180mm 1:1 CAD Web Skin" width="420" /> | <img src="cad/renders/web_skin_pi5_overview.png" alt="Raspberry Pi 5 206mm 1:1 CAD Web Skin" width="420" /> |
+### Live 3D Simulator Showcase
 
-> [!TIP]
-> **Showcase Video Reels (In-Repo MP4s):**
-> - 🎥 [Live Browser Sim Demo (`wiredwhite_demo.mp4`)](apps/web_demo/public/assets/presentation/wiredwhite_demo.mp4) — Real-time MuJoCo WASM + Three.js locomotion & HUD telemetry
-> - 🎬 [Cinematic Exploded CAD & RL Locomotion Showcase (`compact_cinematic_exploded_rl_showcase.mp4`)](cad/renders/compact_cinematic_exploded_rl_showcase.mp4) — Parametric CAD internals & RL gait showcase
-> - 🤖 [CAD Greeting & Exploded Showcase (`compact_cad_selam_ve_patlatilmis_vitrin.mp4`)](cad/renders/compact_cad_selam_ve_patlatilmis_vitrin.mp4) — Articulated CAD assembly & exploded presentation
+| Live 1:1 CAD MuJoCo WASM + ToF Frustum + 5 cm 2D SLAM & A\* HUD | Two-Brain Parkour Showcase (`28 cm` Slit + `9.5 cm` Wall Mantle) |
+| :---: | :---: |
+| <img src="docs/media/sim_hero_gauntlet.png" alt="Live 1:1 CAD MuJoCo WASM Simulator" width="440" /> | <img src="docs/media/sim_parkour_slit_wall.png" alt="Two-Brain Parkour Showcase" width="440" /> |
+| **Rubble Mountain Slope Descent (`24 cm` Cascade) + BAM v3 Physics** | **Interactive 18-Joint STS3215 Live Angle & Torque Simulator (`[J]`)** |
+| <img src="docs/media/sim_rubble_descent.png" alt="Rubble Mountain Slope Descent" width="440" /> | <img src="docs/media/sim_18joint_lab.png" alt="Interactive 18-Joint STS3215 Lab" width="440" /> |
+
+### Interactive Engineering Suite
+
+| Interactive Engineering Presentation Deck (`/presentation.html`) | Executive Summary & Hardware BOM (`/summary.html`) |
+| :---: | :---: |
+| <img src="docs/media/sim_presentation_deck.png" alt="Interactive Engineering Presentation Deck" width="440" /> | <img src="docs/media/sim_summary_bom.png" alt="Executive Summary and Hardware BOM" width="440" /> |
 
 ### Four Bundled Interactive Web Interfaces
 
@@ -85,6 +89,17 @@ The browser runtime is a full engineering cockpit—not a passive viewer. Every 
 | `5` | **U-Dead-End Zigzag Maze** (`dead_end_u_maze`) | Stall detection (`stallEma`), A\* replanning, and U-turn recovery |
 | `6` | **Parkour Showcase** (`parkour_showcase`) | `28 cm` narrow slit + `9.5 cm` vertical wall mantle |
 | `7` | **Rubble Mountain Slope Descent** (`rubble_slope_descent`) | `24 cm` cascade descent with active pitch/roll stabilization |
+
+### Interactive Keyboard & Disturbance Controls
+
+| Key(s) | Action |
+| :--- | :--- |
+| `W` / `S` / `A` / `D` or Arrow Keys + `Q` / `E` | Omnidirectional velocity & yaw steering ($V_x$, $V_y$, $\omega_z$) |
+| `1` – `5` | Trigger pure RL skills: `1` Walk, `2` Prowl, `3` Threat, `4` Righting, `5` Climb |
+| `T` / `M` | Instant A/B toggle between `RL Policy` and `Inverse Kinematics` |
+| `I` / `B` / `P` | Disturbance tests: `I` benchmark lateral push, `B` throw heavy physics ball, `P` air-drop impulse recovery |
+| `J` / `F` / `G` / `K` | Toggle `18-Joint Sim`, `ToF` laser frustum, `2D SLAM Map`, and `PARKOUR` two-brain mode |
+| `R` / `Space` / `V` | `R` reset simulation, `Space` pause/resume, `V` reset camera view |
 
 **Live 50 Hz Telemetry & Contacts HUD:** Continuously streams Physics FPS, forward/lateral velocity ($V_x$, $V_y$), yaw rate ($\omega_z$), base height ($Z$), a live Peak Torque ($\tau$) chart, 6-leg tripod contact indicators (`L1–R3`), a `1.5 Hz` gait phase clock, and a real-time stance timeline.
 
@@ -128,9 +143,9 @@ flowchart TB
 
 ### CAD Hardware Visual Gallery
 
-| Exploded Internals | Front Visor & Sensor Bay | Leg Clamshell Mechanism | Compact vs. Pi5 Scale |
+| 1:1 CAD Hero | Exploded Internals | Leg Clamshell Mechanism | Compact vs. Pi5 Scale |
 | :---: | :---: | :---: | :---: |
-| <img src="cad/renders/compact_exploded_internals.png" alt="Exploded Internals" width="210" /> | <img src="cad/renders/compact_front_visor.png" alt="Front Visor" width="210" /> | <img src="cad/renders/compact_leg_detail.png" alt="Leg Detail" width="210" /> | <img src="cad/renders/comparison_compact_vs_pi5.png" alt="Compact vs Pi5 Comparison" width="210" /> |
+| <img src="cad/renders/compact_hero_3_4.png" alt="Compact Hero" width="210" /> | <img src="cad/renders/compact_exploded_internals.png" alt="Exploded Internals" width="210" /> | <img src="cad/renders/compact_leg_detail.png" alt="Leg Detail" width="210" /> | <img src="cad/renders/comparison_compact_vs_pi5.png" alt="Compact vs Pi5 Comparison" width="210" /> |
 
 <details>
 <summary><b>📖 Illustrated LEGO-Style Assembly Manual Gallery (Click to Expand 6-Step Build Plates)</b></summary>
@@ -283,7 +298,7 @@ spider-robot/
 ├── cad/                   # Parametric build123d archetypes, electronics, STLs, renders & manuals
 ├── runtime_rust/          # 6-crate fail-closed Rust runtime (robotd, sensord, linkd, robotctl)
 ├── spec/schemas/          # Strict JSON Schemas (blueprint, policy, bundle, IPC, robot, experiment)
-├── docs/                  # Architecture Decision Records (ADR 0001–0004) & engineering notes
+├── docs/                  # Architecture Decision Records (ADR 0001–0004), notes & live media
 └── tests/                 # Unit, contract-gate, BAM v3, reflex & parity test suites
 ```
 
