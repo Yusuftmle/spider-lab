@@ -336,7 +336,7 @@
     "html_path": "manual/KURULUM_KITAPCIGI.html",
     "html_sha256": "sha256:59df56cc08b02f4a961e570449427f09443d36bbc0142a493e89892d27cc621b",
     "md_path": "manual/KURULUM_KITAPCIGI.md",
-    "md_sha256": "sha256:44e0da58f012beb26ce93071332d5f4e30de3efd5e2787c6178ae5b922a79071",
+    "md_sha256": "sha256:494517856186b134bed5267ca29a4b2df8ed0431ed51878118ada1d470167a6d",
     "bom_csv_path": "manual/BOM.csv",
     "bom_csv_sha256": "sha256:d8c490b3b2d14137f9e902cae178a8149a1b9aad47510f1538bc9cf878fc8482",
     "images": [
@@ -398,5 +398,5 @@
     "manual_bom": "PASS",
     "policy_hash": "PASS"
   },
-  "bundle_sha256": "sha256:6927e26378ddb1a5c3d2dcc17f0074912683e9a0d349c3a53c63535041bdab7d"
+  "bundle_sha256": "sha256:a09b638795dba6799e7f2e4237c85fafc59308fe2617a72eb48252042b4f489c"
 }

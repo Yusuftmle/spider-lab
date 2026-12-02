@@ -47,7 +47,7 @@
 
 Every printable component is designed around solder-free M3 nut pockets, internal color-coded power/UART/I2C wire channels, `Ø14 mm` coxa flex-cable pockets, and snap-fit femur spine wire bridges. *(Digitally verified in CAD; physical 3D-print tolerance calibration is pending.)*
 
-- 📄 Full generated assembly booklet: [KURULUM_KITAPCIGI.md](robots/bundles/hexapod_compact/release/manual/KURULUM_KITAPCIGI.md) · Bill of Materials: [BOM.csv](robots/bundles/hexapod_compact/release/manual/BOM.csv)
+- 📖 Full Assembly & Wiring Manual: [docs/ASSEMBLY_GUIDE.md](docs/ASSEMBLY_GUIDE.md) ([Bundle Edition](robots/bundles/hexapod_compact/release/manual/KURULUM_KITAPCIGI.md)) · Bill of Materials: [BOM.csv](robots/bundles/hexapod_compact/release/manual/BOM.csv)
 
 <div align="center">
 <img src="docs/media/manual_en_01_overview.png" alt="Full Robot & 14 Printable Parts Overview" width="820" />
