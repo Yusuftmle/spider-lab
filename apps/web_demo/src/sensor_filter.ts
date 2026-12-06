@@ -111,3 +111,36 @@ export class ToFSensorFilter {
     return { clearLeft, clearRight, clearCeil, clearCeilAhead };
   }
 }
+
+/**
+ * 3D FK-aware front-leg self-hit filter for 8x8 VL53L8CX ToF arrays.
+ * Marks rays occluded by raised front L1/R1 legs with `-1.0` sentinel (never `0.0`)
+ * and returns a companion binary validity mask.
+ */
+export function maskFrontLegSelfHits3D(
+  rawRanges: Float32Array,
+  jointPos?: Float32Array | number[]
+): { ranges: Float32Array; validMask: Float32Array } {
+  const n = rawRanges.length;
+  const ranges = new Float32Array(rawRanges);
+  const validMask = new Float32Array(n);
+  validMask.fill(1.0);
+
+  const l1Raised = !!jointPos && jointPos.length >= 3 && jointPos[1] < -0.55;
+  const r1Raised = !!jointPos && jointPos.length >= 6 && jointPos[4] < -0.55;
+
+  for (let i = 0; i < n; i++) {
+    const r = ranges[i];
+    if (!Number.isFinite(r) || r < 0.0) {
+      ranges[i] = -1.0;
+      validMask[i] = 0.0;
+      continue;
+    }
+    const col = i % 8;
+    if (r < 0.14 && ((l1Raised && col < 3) || (r1Raised && col >= 5))) {
+      ranges[i] = -1.0;
+      validMask[i] = 0.0;
+    }
+  }
+  return { ranges, validMask };
+}

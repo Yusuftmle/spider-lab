@@ -17,9 +17,9 @@
     "stand_belly_height_mm": 35.91
   },
   "stats": {
-    "solid_100_parts_mass_g": 925.5,
-    "realistic_print_35pct_mass_g": 629.3,
-    "total_estimated_mass_g": 1920.3,
+    "solid_100_parts_mass_g": 924.1,
+    "realistic_print_35pct_mass_g": 628.4,
+    "total_estimated_mass_g": 1919.4,
     "overall_bbox_mm": [
       418.7,
       411.7,
@@ -47,7 +47,7 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 217.4
+      "mass_solid_1pc_g": 217.5
     },
     "02_VISOR_POD": {
       "qty": 1,
@@ -91,7 +91,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 96.7
+      "mass_solid_1pc_g": 95.3
     },
     "05_SKID_RAILS": {
       "qty": 1,

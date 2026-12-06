@@ -176,10 +176,12 @@ class TorchBatchedTofElevationMemory:
             b_arr = np.asarray(boxes, dtype=np.float32)
             if b_arr.shape[1] == 5:
                 b_arr = np.concatenate([b_arr, np.zeros((b_arr.shape[0], 1), dtype=np.float32)], axis=1)
+            if b_arr.shape[1] == 6:
+                b_arr = np.concatenate([b_arr, np.full((b_arr.shape[0], 1), -0.02, dtype=np.float32)], axis=1)
             b_arr = b_arr[b_arr[:, 4] > 0.002]
-            b_t = torch.tensor(b_arr[:, :6], dtype=torch.float32, device=self.device) if len(b_arr) else torch.zeros((0, 6), dtype=torch.float32, device=self.device)
+            b_t = torch.tensor(b_arr[:, :7], dtype=torch.float32, device=self.device) if len(b_arr) else torch.zeros((0, 7), dtype=torch.float32, device=self.device)
         else:
-            b_t = torch.zeros((0, 6), dtype=torch.float32, device=self.device)
+            b_t = torch.zeros((0, 7), dtype=torch.float32, device=self.device)
 
         self.num_boxes = int(b_t.shape[0])
         self.box_cx = b_t[:, 0]
@@ -189,6 +191,7 @@ class TorchBatchedTofElevationMemory:
         self.box_top_z = b_t[:, 4]
         self.box_cos = torch.cos(b_t[:, 5])
         self.box_sin = torch.sin(b_t[:, 5])
+        self.box_bottom_z = b_t[:, 6]
         self.box_bound_r = torch.hypot(self.box_hx, self.box_hy) + self.max_range_m + 0.16
 
         # Tall walls (> 13 cm) also reflect side horizontal ToF sensors (`clear_left`, `clear_right`)
@@ -383,6 +386,7 @@ class TorchBatchedTofElevationMemory:
         hx = self.box_hx[b_idx][None, None, :]
         hy = self.box_hy[b_idx][None, None, :]
         top_z = self.box_top_z[b_idx][None, None, :]
+        bottom_z = self.box_bottom_z[b_idx][None, None, :]
         c = self.box_cos[b_idx][None, None, :]
         s = self.box_sin[b_idx][None, None, :]
         near = near_kb[:, b_idx][:, None, :]  # (K, 1, Ba)
@@ -423,11 +427,11 @@ class TorchBatchedTofElevationMemory:
         tmax = torch.where(par_y, tmax, torch.minimum(tmax, torch.maximum(ty1, ty2)))
         valid &= tmin <= tmax
 
-        # Z slab (-0.02 .. top_z)
+        # Z slab (bottom_z .. top_z)
         par_z = torch.abs(ldz) < 1e-6
-        valid &= torch.where(par_z, (loz >= -0.02) & (loz <= top_z), torch.ones_like(valid))
+        valid &= torch.where(par_z, (loz >= bottom_z) & (loz <= top_z), torch.ones_like(valid))
         inv_z = 1.0 / torch.where(par_z, torch.ones_like(ldz), ldz)
-        tz1 = (-0.02 - loz) * inv_z
+        tz1 = (bottom_z - loz) * inv_z
         tz2 = (top_z - loz) * inv_z
         enter_top = (~par_z) & (tz1 > tz2)
         tz_min = torch.minimum(tz1, tz2)

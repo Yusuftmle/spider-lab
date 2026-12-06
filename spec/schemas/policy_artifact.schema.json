@@ -100,8 +100,10 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "type": { "type": "string", "enum": ["dense"] },
+                  "type": { "type": "string", "enum": ["dense", "gru"] },
                   "units": { "type": "integer", "minimum": 1 },
+                  "hidden_size": { "type": "integer", "minimum": 1 },
+                  "gate_order": { "type": "string", "enum": ["rzn"] },
                   "in_dim": { "type": "integer", "minimum": 1 },
                   "out_dim": { "type": "integer", "minimum": 1 },
                   "act": { "type": "string", "enum": ["elu", "relu", "tanh", "linear", "identity"] }

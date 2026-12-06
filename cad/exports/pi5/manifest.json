@@ -13,13 +13,13 @@
     "electronics_pairwise_min_gap_mm": 3.0,
     "bus_adapter_to_yaw_servos_mm": 27.6,
     "brain_to_lid_clearance_mm": 7.1,
-    "front_sensor_to_yaw_L1_mm": 16.66,
+    "front_sensor_to_yaw_L1_mm": 19.76,
     "stand_belly_height_mm": 45.28
   },
   "stats": {
-    "solid_100_parts_mass_g": 1175.2,
-    "realistic_print_35pct_mass_g": 799.2,
-    "total_estimated_mass_g": 2259.2,
+    "solid_100_parts_mass_g": 1170.0,
+    "realistic_print_35pct_mass_g": 795.6,
+    "total_estimated_mass_g": 2255.6,
     "overall_bbox_mm": [
       518.2,
       506.4,
@@ -47,18 +47,18 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 353.8
+      "mass_solid_1pc_g": 334.5
     },
     "02_VISOR_POD": {
       "qty": 1,
       "bbox_mm": [
-        33.2,
-        63.2,
-        16.0
+        33.6,
+        68.0,
+        19.67
       ],
-      "min_z_mm": -0.0,
+      "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 19.9
+      "mass_solid_1pc_g": 29.7
     },
     "03_BRAIN_SLED": {
       "qty": 1,
@@ -69,7 +69,7 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 39.3
+      "mass_solid_1pc_g": 38.5
     },
     "03B_BUS_SHELF": {
       "qty": 1,
@@ -91,18 +91,18 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 144.0
+      "mass_solid_1pc_g": 145.6
     },
     "05_SKID_RAILS": {
       "qty": 1,
       "bbox_mm": [
         146.0,
         81.6,
-        3.4
+        3.7
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 8.9
+      "mass_solid_1pc_g": 8.7
     },
     "06_COXA_BOT": {
       "qty": 6,
@@ -124,7 +124,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 14.7
+      "mass_solid_1pc_g": 14.6
     },
     "08_FEMUR_L": {
       "qty": 6,
@@ -135,7 +135,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 15.6
+      "mass_solid_1pc_g": 15.5
     },
     "09_FEMUR_R": {
       "qty": 6,
@@ -153,11 +153,11 @@
       "bbox_mm": [
         53.5,
         38.0,
-        5.9
+        5.95
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 8.0
+      "mass_solid_1pc_g": 8.3
     },
     "11_TIBIA_L": {
       "qty": 6,
@@ -168,7 +168,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 16.3
+      "mass_solid_1pc_g": 16.7
     },
     "12_TIBIA_R": {
       "qty": 6,
@@ -179,7 +179,7 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 15.1
+      "mass_solid_1pc_g": 15.3
     },
     "13_FOOT_TPU_CLAW": {
       "qty": 6,
@@ -234,8 +234,8 @@
       "print_repeats": 1,
       "bbox_mm": [
         156.0,
-        153.5,
-        16.0
+        158.3,
+        19.7
       ],
       "parts": [
         "02_VISOR_POD",

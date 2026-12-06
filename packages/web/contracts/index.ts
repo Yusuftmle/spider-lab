@@ -56,9 +56,13 @@ export interface NormalizerSpec {
 }
 
 export interface NetworkLayerSpec {
-  type: 'dense';
+  type: 'dense' | 'gru';
   units?: number;
-  act?: 'elu' | 'relu' | 'tanh' | 'linear';
+  hidden_size?: number;
+  gate_order?: 'rzn';
+  in_dim?: number;
+  out_dim?: number;
+  act?: 'elu' | 'relu' | 'tanh' | 'linear' | 'identity';
 }
 
 export interface PolicyManifest {
@@ -137,6 +141,7 @@ export interface PhysicsPort {
 export interface PolicyPort {
   load(artifact: PolicyArtifact, expectedRobotHash?: string): void;
   act(obs: Float32Array): { action: Float32Array; activations?: Float32Array[] };
+  reset?(): void;
 }
 
 export interface HudPanel {

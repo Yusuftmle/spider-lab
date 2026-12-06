@@ -26,6 +26,7 @@
       <site name="tof_side_l" pos="0.000 0.0815 0.000" size="0.006"/>
       <site name="tof_side_r" pos="0.000 -0.0815 0.000" size="0.006"/>
       <site name="tof_rear" pos="-0.1040 0.000 0.002" size="0.006"/>
+      <site name="tof_top_ceil" pos="0.0360 0.000 0.0394" size="0.006"/>
       <body name="L1_yaw_link" pos="0.08600 0.06100 0" quat="0.978148 0 0 0.207912">
         <joint name="L1_yaw" type="hinge" axis="0 0 1" range="-0.78 0.78"/>
         <geom name="L1_coxa_col" type="capsule" fromto="0.006 0 0 0.05500 0 0" size="0.014" mass="0.068" rgba="0.32 0.36 0.42 0.85"/>

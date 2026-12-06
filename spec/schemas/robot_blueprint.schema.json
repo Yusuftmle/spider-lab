@@ -26,7 +26,7 @@
     },
     "archetype": {
       "type": "string",
-      "enum": ["hexapod", "quadruped", "biped", "arm_rover"]
+      "enum": ["hexapod", "quadruped", "biped", "arm_rover", "walle"]
     },
     "preset": {
       "type": "string",
@@ -109,7 +109,11 @@
             "tibia": { "type": "number", "exclusiveMinimum": 0 },
             "thigh": { "type": "number", "exclusiveMinimum": 0 },
             "shin": { "type": "number", "exclusiveMinimum": 0 },
-            "foot_radius": { "type": "number", "exclusiveMinimum": 0 }
+            "foot_radius": { "type": "number", "exclusiveMinimum": 0 },
+            "neck": { "type": "number", "exclusiveMinimum": 0 },
+            "arm": { "type": "number", "exclusiveMinimum": 0 },
+            "track_length": { "type": "number", "exclusiveMinimum": 0 },
+            "sprocket_radius": { "type": "number", "exclusiveMinimum": 0 }
           }
         },
         "nozzle_mm": { "type": "number", "exclusiveMinimum": 0 },

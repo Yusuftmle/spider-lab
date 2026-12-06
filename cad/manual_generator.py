@@ -404,6 +404,8 @@ def generate_manual_documents(
         ll = blueprint["cad"]["link_lengths_mm"]
         if "coxa" in ll:
             leg_summary = f"Coxa {ll.get('coxa', 54):.0f} / Femur {ll.get('femur', 70):.0f} / Tibia {ll.get('tibia', 92):.0f} mm"
+        elif "neck" in ll:
+            leg_summary = f"Neck {ll.get('neck', 75):.0f} / Arm {ll.get('arm', 85):.0f} / Track {ll.get('track_length', 115):.0f} mm"
         else:
             leg_summary = f"Thigh {ll.get('thigh', 85):.0f} / Shin {ll.get('shin', 95):.0f} mm"
         mats_bp = blueprint["cad"]["material_assignments"]

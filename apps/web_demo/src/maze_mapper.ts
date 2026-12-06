@@ -19,6 +19,7 @@ export class OnboardTofMazeMapper {
   public readonly ny: number;
 
   private readonly occ: Float32Array;
+  private readonly elevCost: Float32Array;
   private readonly seenFree: Uint8Array;
   private readonly visits: Float32Array;
 
@@ -49,6 +50,7 @@ export class OnboardTofMazeMapper {
     const total = this.nx * this.ny;
 
     this.occ = new Float32Array(total);
+    this.elevCost = new Float32Array(total);
     this.seenFree = new Uint8Array(total);
     this.visits = new Float32Array(total);
 
@@ -64,6 +66,7 @@ export class OnboardTofMazeMapper {
 
   public reset(): void {
     this.occ.fill(0);
+    this.elevCost.fill(0);
     this.seenFree.fill(0);
     this.visits.fill(0);
     this.lastPathLen = 0;
@@ -163,11 +166,19 @@ export class OnboardTofMazeMapper {
       const val = el63[i];
       if (val > 0.135) {
         this.occ[idx] = Math.min(5.0, this.occ[idx] + 1.5);
+        this.elevCost[idx] = 2.5;
         el63Blocked.push(idx);
       } else if (markDeepCliffs && val < -0.145 && gridLocalX[i] >= 0.05) {
         // Bacak boyunu aşan dik uçurumları (>14.5 cm) da duvar gibi geçilmez engel olarak haritaya işle
         this.occ[idx] = Math.min(5.0, this.occ[idx] + 1.5);
+        this.elevCost[idx] = 2.5;
         el63Blocked.push(idx);
+      } else if (val > 0.025) {
+        // Traversability cost: prefer lower/flatter terrain over high step edges (0.025..0.135 m)
+        const stepPenalty = Math.min(2.2, (val - 0.025) * 20.0);
+        this.elevCost[idx] = Math.max(this.elevCost[idx] * 0.9, stepPenalty);
+      } else if (val >= -0.04) {
+        this.elevCost[idx] *= 0.7;
       } else if (val > -0.10) {
         this.seenFree[idx] = 1;
         this.occ[idx] = Math.max(0.0, this.occ[idx] - 0.35);
@@ -377,7 +388,7 @@ export class OnboardTofMazeMapper {
         if (ny + 2 < this.ny && this.occ[nx * this.ny + ny + 2] >= 1.2) adjWall += 0.35;
         if (ny - 2 >= 0 && this.occ[nx * this.ny + ny - 2] >= 1.2) adjWall += 0.35;
 
-        const ng = gc + stepCostArr[d] + adjWall;
+        const ng = gc + stepCostArr[d] + adjWall + this.elevCost[nIdx];
         if (ng < this.gCost[nIdx]) {
           this.gCost[nIdx] = ng;
           this.parent[nIdx] = cur;
@@ -415,6 +426,23 @@ export class OnboardTofMazeMapper {
       this.pathBuf[len - 1 - i] = tmp;
     }
     return { reachable: false, pathLen: len, sealed };
+  }
+
+  public hasHighCostOnSegment(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    minCost = 0.75
+  ): boolean {
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.max(2, Math.ceil(dist / (this.res * 0.75)));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const [ix, iy] = this.worldToCell(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+      if (this.elevCost[ix * this.ny + iy] >= minCost) return true;
+    }
+    return false;
   }
 
   public planSubgoal(

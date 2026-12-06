@@ -21,6 +21,12 @@ class SpiderWebDemoApp {
   private visionRunner: JsonMlpPolicyRunner;
   private navPolicy: JsonMlpPolicyRunner;
   private navTestPolicy: JsonMlpPolicyRunner = new JsonMlpPolicyRunner();
+  private navGruPolicy: JsonMlpPolicyRunner = new JsonMlpPolicyRunner();
+  private navGruObsBuf: Float32Array = new Float32Array(90);
+  private isNavGruValid: boolean = false;
+  private navGruTestMode: boolean = false;
+  private navGruVxErrEma: number = 0.0;
+  private navFootContactEma: Float32Array = new Float32Array([1, 1, 1, 1, 1, 1]);
   private squeezeTestPolicy: JsonMlpPolicyRunner = new JsonMlpPolicyRunner();
   private wallclimbTestPolicy: JsonMlpPolicyRunner = new JsonMlpPolicyRunner();
   private squeezeTestArtifact: PolicyArtifact | null = null;
@@ -45,6 +51,10 @@ class SpiderWebDemoApp {
   private isNavTestPolicyValid: boolean = false;
   private parkourTestMode: boolean = true;
   private bamV2TestMode: boolean = true;
+  private oracleGruTestMode: boolean = false;
+  private oracleGruPolicy: JsonMlpPolicyRunner = new JsonMlpPolicyRunner();
+  private oracleGruObsBuf: Float32Array = new Float32Array(215);
+  private isOracleGruValid: boolean = false;
   private wspLabMode: 'off' | 'surgical' | 'boost' = 'off';
 
   private syncAllPoliciesWeightSpaceMode(): void {
@@ -127,6 +137,7 @@ class SpiderWebDemoApp {
   private btnSlamMap: HTMLElement | null = null;
   private btnParkourTest: HTMLElement | null = null;
   private btnBamV2Test: HTMLElement | null = null;
+  private btnOracleGruTest: HTMLElement | null = null;
   private slamMapCard: HTMLElement | null = null;
   private slamModeTag: HTMLElement | null = null;
   private slamStatsVal: HTMLElement | null = null;
@@ -365,6 +376,7 @@ class SpiderWebDemoApp {
     this.btnSlamMap = document.getElementById('btn-slam-map');
     this.btnParkourTest = document.getElementById('btn-parkour-test');
     this.btnBamV2Test = document.getElementById('btn-bamv2-test');
+    this.btnOracleGruTest = document.getElementById('btn-oracle-gru-test');
     this.slamMapCard = document.getElementById('slam-map-card');
     this.slamModeTag = document.getElementById('slam-mode-tag');
     this.slamStatsVal = document.getElementById('slam-stats-val');
@@ -459,6 +471,7 @@ class SpiderWebDemoApp {
     this.btnSlamMap?.addEventListener('click', () => this.toggleSlamMap());
     this.btnParkourTest?.addEventListener('click', () => this.toggleParkourTestMode());
     this.btnBamV2Test?.addEventListener('click', () => this.toggleBamV2TestMode());
+    this.btnOracleGruTest?.addEventListener('click', () => this.toggleOracleGruTestMode());
     this.physics.bamV2Mode = this.bamV2TestMode;
     const btnWsp = document.getElementById('btn-wsp-lab') as HTMLButtonElement | null;
     btnWsp?.addEventListener('click', () => {
@@ -853,6 +866,11 @@ class SpiderWebDemoApp {
       if (k === 'k') {
         this.toggleParkourTestMode();
       }
+      if (k === 'u') {
+        this.navGruTestMode = !this.navGruTestMode;
+        this.navGruPolicy.reset();
+        console.log(`[Spider Lab] 10Hz GRU Upper Brain: ${this.navGruTestMode ? 'ON' : 'OFF (default parkour)'}`);
+      }
       if (k === 'v') {
         this.renderer.camera.position.set(0.85, 0.50, 0.90);
         this.renderer.controls.target.set(0, 0.14, 0);
@@ -989,6 +1007,47 @@ class SpiderWebDemoApp {
     this.lastPhaseWarp = 0.0;
     this.adaptivePhaseActive = false;
     this.snagReflex.reset();
+    if (this.isOracleGruValid) {
+      this.oracleGruPolicy.reset();
+    }
+  }
+
+  private async toggleOracleGruTestMode(): Promise<void> {
+    this.oracleGruTestMode = !this.oracleGruTestMode;
+    if (this.oracleGruTestMode && !this.isOracleGruValid) {
+      try {
+        const res = await fetch('/assets/hexapod_cad/policy_oracle_gru_test.json');
+        if (res.ok) {
+          const art = await res.json();
+          this.oracleGruPolicy.load(art);
+          this.isOracleGruValid = true;
+        }
+        if (!this.unifiedBamV3Artifact) {
+          const uRes = await fetch('/assets/hexapod_cad/policy_unified_bamv3_test.json');
+          if (uRes.ok) {
+            this.unifiedBamV3Artifact = await uRes.json();
+          }
+        }
+      } catch (err) {
+        console.warn('[Spider Lab] Failed to load policy_oracle_gru_test.json:', err);
+        this.oracleGruTestMode = false;
+      }
+    }
+    if (this.isOracleGruValid) {
+      this.oracleGruPolicy.reset();
+    }
+    this.resetProprioPhaseState();
+    this.syncOracleGruTestUI();
+    console.log(`[Spider Lab] TEST: ORACLE GRU Mode: ${this.oracleGruTestMode ? 'ON' : 'OFF'}`);
+  }
+
+  private syncOracleGruTestUI(): void {
+    if (!this.btnOracleGruTest) return;
+    const on = this.oracleGruTestMode;
+    this.btnOracleGruTest.style.background = on ? '#0f172a' : '#ffffff';
+    this.btnOracleGruTest.style.borderColor = on ? '#38bdf8' : 'rgba(15, 23, 42, 0.20)';
+    this.btnOracleGruTest.style.color = on ? '#38bdf8' : '#334155';
+    this.btnOracleGruTest.style.fontWeight = on ? '700' : '600';
   }
 
   private toggleBamV2TestMode(): void {
@@ -1093,8 +1152,9 @@ class SpiderWebDemoApp {
       }
 
       // Non-destructive optional Parkour Test policies (*_test.json + *_bamv2_test.json + unified_bamv3)
-      const [navTestRes, sqzTestRes, wcTestRes, walkBamV2Res, rightingBamV2Res, descentBamV2Res, sqzBamV2Res, wcBamV2Res, unifiedBamV3Res] = await Promise.all([
+      const [navTestRes, navGruRes, sqzTestRes, wcTestRes, walkBamV2Res, rightingBamV2Res, descentBamV2Res, sqzBamV2Res, wcBamV2Res, unifiedBamV3Res] = await Promise.all([
         fetch(`/assets/hexapod_cad/policy_nav_test.json?v=${t}`).catch(() => null),
+        fetch(`/assets/hexapod_cad/policy_nav_gru.json?v=${t}`).catch(() => null),
         fetch(`/assets/hexapod_cad/policy_squeeze_test.json?v=${t}`).catch(() => null),
         fetch(`/assets/hexapod_cad/policy_wallclimb_test.json?v=${t}`).catch(() => null),
         fetch(`/assets/hexapod_cad/policy_walk_bamv2_test.json?v=${t}`).catch(() => null),
@@ -1104,6 +1164,15 @@ class SpiderWebDemoApp {
         fetch(`/assets/hexapod_cad/policy_wallclimb_bamv2_test.json?v=${t}`).catch(() => null),
         fetch(`/assets/hexapod_cad/policy_unified_bamv3_test.json?v=${t}`).catch(() => null),
       ]);
+      if (navGruRes && navGruRes.ok) {
+        try {
+          this.navGruPolicy.load(await navGruRes.json());
+          this.isNavGruValid = true;
+          console.log('[Spider Lab] 10Hz Sensor-Grounded GRU Upper Brain (policy_nav_gru.json) Loaded');
+        } catch (gruErr) {
+          console.warn('[Spider Lab] policy_nav_gru.json load warning:', gruErr);
+        }
+      }
       if (navTestRes && navTestRes.ok) {
         try {
           this.navTestPolicy.load(await navTestRes.json());
@@ -1533,6 +1602,9 @@ class SpiderWebDemoApp {
     this.lastMazeMapTick = -1;
     this.slamDrawSkip = 0;
     this.navMazeMapper.reset();
+    this.navGruPolicy.reset();
+    this.navGruVxErrEma = 0.0;
+    this.navFootContactEma.fill(1.0);
     this.navImuSumVx = 0.0;
     this.navImuSumVy = 0.0;
     this.navImuSumWz = 0.0;
@@ -1938,6 +2010,10 @@ class SpiderWebDemoApp {
     this.navImuSumRoll += roll50;
     this.navImuSumPitch += pitch50;
     this.navImuCount++;
+    for (let fi = 0; fi < 6; fi++) {
+      const c = st.feetContact[fi] ? 1.0 : 0.0;
+      this.navFootContactEma[fi] = 0.90 * this.navFootContactEma[fi] + 0.10 * c;
+    }
 
     const runUpperTick = this.navStepCounter % 5 === 0;
     this.navStepCounter++;
@@ -2112,10 +2188,16 @@ class SpiderWebDemoApp {
           this.navStallEma > 0.40 ||
           this.navEscapePhase > 0.15) &&
         !nearFinalDirect;
-      const blockedDirect =
-        rawBlockedDirect &&
+      const highCostDirect =
+        !isMazePreset &&
+        !nearFinalDirect &&
         !onClimbableStep &&
-        !(!isMazePreset && centerFwdDist > 0.34 && frontCenterPeak <= 0.125 && !isSheerCliff);
+        this.navMazeMapper.hasHighCostOnSegment(st.basePos[0], st.basePos[1], curGoalX, curGoalY, 1.15);
+      const blockedDirect =
+        (rawBlockedDirect &&
+          !onClimbableStep &&
+          !(!isMazePreset && centerFwdDist > 0.34 && frontCenterPeak <= 0.125 && !isSheerCliff)) ||
+        highCostDirect;
       let planDeltaYaw = effectiveDeltaYaw;
       let planDist = distToTarget;
       this.navMazeSealed = false;
@@ -2132,33 +2214,13 @@ class SpiderWebDemoApp {
         this.navMazeMapper.clearLastPath();
       }
 
-      // 6 ayak nominal dünya XY konumunda geometrik zemin desteği [L1, R1, L2, R2, L3, R3]
-      // Dinamik tripod salınımı yerine train_upper_nav_rl.py ile 1-1 zemin desteği ölçülerek
-      // düz zeminde hayali uçurum tetiklenmesi engellenir.
-      const [bqw, bqx, bqy, bqz] = st.baseQuat;
-      const bYaw = Math.atan2(2.0 * (bqw * bqz + bqx * bqy), 1.0 - 2.0 * (bqy * bqy + bqz * bqz));
-      const bCy = Math.cos(bYaw);
-      const bSy = Math.sin(bYaw);
-      const supZ = st.basePos[2] - 0.056;
-      const fLx = [0.16, 0.16, 0.0, 0.0, -0.16, -0.16];
-      const fLy = [0.18, -0.18, 0.21, -0.21, 0.18, -0.18];
-      let sup0 = 1.0, sup1 = 1.0, sup2 = 1.0, sup3 = 1.0, sup4 = 1.0, sup5 = 1.0;
-      const calcSup = (lx: number, ly: number): number => {
-        const fwx = st.basePos[0] + bCy * lx - bSy * ly;
-        const fwy = st.basePos[1] + bSy * lx + bCy * ly;
-        const fgz = this.terrainCourse.getTerrainHeight(fwx, fwy);
-        return (fgz - supZ) >= -0.055 ? 1.0 : 0.0;
-      };
-      sup0 = calcSup(fLx[0], fLy[0]);
-      sup1 = calcSup(fLx[1], fLy[1]);
-      sup2 = calcSup(fLx[2], fLy[2]);
-      sup3 = calcSup(fLx[3], fLy[3]);
-      sup4 = calcSup(fLx[4], fLy[4]);
-      sup5 = calcSup(fLx[5], fLy[5]);
-      const leftContactFrac = (sup0 + sup2 + sup4) / 3.0;
-      const rightContactFrac = (sup1 + sup3 + sup5) / 3.0;
-      const frontContactFrac = (sup0 + sup1) / 2.0;
-      const rearContactFrac = (sup4 + sup5) / 2.0;
+      // 6 ayak gerçek fiziksel temasından (st.feetContact 50 Hz EMA) zemin desteği [L1, R1, L2, R2, L3, R3]
+      // Sıfır oracle (getTerrainHeight yok): tripod salınımı (~0.5 duty) 1.8x ile normalize edilir.
+      const sup = (i: number): number => Math.min(1.0, this.navFootContactEma[i] * 1.8);
+      const leftContactFrac = (sup(0) + sup(2) + sup(4)) / 3.0;
+      const rightContactFrac = (sup(1) + sup(3) + sup(5)) / 3.0;
+      const frontContactFrac = (sup(0) + sup(1)) / 2.0;
+      const rearContactFrac = (sup(4) + sup(5)) / 2.0;
 
       // 4-Kare Zamansal Bellek Güncellemesi (10 Hz kayan pencere)
       for (let i = 3; i > 0; i--) {
@@ -2184,21 +2246,34 @@ class SpiderWebDemoApp {
         this.gapExitHoldSec > 0.0 ||
         (this.parkourTestMode && this.wallMantleLatchSec > 0.0) ||
         (this.bamV2TestMode && this.descentLatchSec > 0.0);
+      const actualFootContacts = st.feetContact.reduce((acc, c) => acc + (c ? 1 : 0), 0);
+      const highCenteredStall =
+        this.simTime > 0.6 &&
+        this.cmdVelX > 0.15 &&
+        actualFootContacts <= 2 &&
+        Math.abs(vx_b) < 0.06;
+      const severeClimbStall =
+        onClimbOrMantle &&
+        this.simTime > 0.6 &&
+        this.cmdVelX > 0.15 &&
+        ((distToTarget > 0.30 && netProg < 0.08) || highCenteredStall);
       const stalledNow =
-        !onClimbOrMantle &&
+        ((!onClimbOrMantle &&
           this.simTime > 0.6 &&
           this.cmdVelX > 0.18 &&
-          (Math.abs(vx_b) < 0.045 || (distToTarget > 0.30 && netProg < 0.08))
+          (Math.abs(vx_b) < 0.045 || (distToTarget > 0.30 && netProg < 0.08))) ||
+          severeClimbStall)
           ? 1.0
           : 0.0;
       const deadEndNow = !onClimbOrMantle && frontCenterPeak > 0.135 && tof.clearLeft < 0.34 && tof.clearRight < 0.34;
-      if (onClimbOrMantle) {
-        this.navStallEma = 0.0;
-        this.navEscapePhase = 0.0;
+      if (onClimbOrMantle && !severeClimbStall) {
+        this.navStallEma = Math.max(0.0, this.navStallEma - 0.05);
+        this.navEscapePhase = Math.max(0.0, this.navEscapePhase - 0.12);
       } else {
         this.navStallEma = 0.88 * this.navStallEma + 0.12 * stalledNow;
+        // Only jump stall EMA on sustained 2.5s zero-progress (not single-tick contact dip)
         if (stalledNow > 0.5 && distToTarget > 0.30 && netProg < 0.08) {
-          this.navStallEma = Math.max(this.navStallEma, 0.62);
+          this.navStallEma = Math.max(this.navStallEma, 0.65);
           this.navPosHist.length = 0;
         }
         this.navEscapePhase = (this.navStallEma > 0.52 || deadEndNow)
@@ -2237,6 +2312,60 @@ class SpiderWebDemoApp {
       this.navObsBuf.set(this.navHistFrontZ, 90);
       this.navObsBuf[94] = this.navStallEma;
       this.navObsBuf[95] = this.navEscapePhase;
+
+      // Sensor-grounded 90D GRU Upper Brain (opt-in via 'U' key; real st.feetContact, ZERO if/else override shield)
+      if (this.navGruTestMode && this.isNavGruValid) {
+        this.navGruVxErrEma = 0.75 * this.navGruVxErrEma + 0.25 * Math.abs(this.cmdVelX - vx_b);
+        this.navGruObsBuf.set(this.navElevGridBuf, 0);
+        this.navGruObsBuf[63] = Math.min(1.0, Math.max(0.02, tof.clearLeft));
+        this.navGruObsBuf[64] = Math.min(1.0, Math.max(0.02, tof.clearRight));
+        this.navGruObsBuf[65] = Math.min(1.0, Math.max(0.02, effectiveCeil));
+        this.navGruObsBuf[66] = Math.min(1.0, Math.max(0.0, planDist) / 3.0);
+        this.navGruObsBuf[67] = Math.sin(planDeltaYaw);
+        this.navGruObsBuf[68] = Math.cos(planDeltaYaw);
+        for (let fi = 0; fi < 6; fi++) {
+          this.navGruObsBuf[69 + fi] = st.feetContact[fi] ? 1.0 : 0.0;
+        }
+        this.navGruObsBuf[75] = rollRad;
+        this.navGruObsBuf[76] = pitchRad;
+        this.navGruObsBuf[77] = st.baseAngVel[0] * 0.25;
+        this.navGruObsBuf[78] = st.baseAngVel[1] * 0.25;
+        this.navGruObsBuf[79] = st.baseAngVel[2] * 0.25;
+        this.navGruObsBuf[80] = st.baseLinVel[2];
+        this.navGruObsBuf[81] = vx_b;
+        this.navGruObsBuf[82] = vy_b;
+        this.navGruObsBuf[83] = wz_b;
+        this.navGruObsBuf[84] = this.cmdVelX;
+        this.navGruObsBuf[85] = this.cmdVelY;
+        this.navGruObsBuf[86] = this.cmdYaw;
+        this.navGruObsBuf[87] = this.navGruVxErrEma;
+        this.navGruObsBuf[88] = Math.min(1.5, Math.max(0.0, netProg));
+        this.navGruObsBuf[89] = actualFootContacts / 6.0;
+
+        const { action: gAct } = this.navGruPolicy.act(this.navGruObsBuf);
+        const clip1 = (v: number) => Math.max(-1.0, Math.min(1.0, v));
+        if (distToTarget <= 0.14) {
+          this.navTargetVx = 0.0;
+          this.navTargetVy = 0.0;
+          this.navTargetWz = 0.0;
+          this.navTargetBodyH = 0.0;
+          this.navTargetAlphaL = 0.0;
+          this.navTargetAlphaR = 0.0;
+          this.navModeLabel = 'GRU-NAV: GOAL REACHED';
+        } else {
+          this.navTargetVx = 0.10 + 0.35 * clip1(gAct[0]);
+          this.navTargetVy = 0.25 * clip1(gAct[1]);
+          this.navTargetWz = 0.90 * clip1(gAct[2]);
+          this.navTargetBodyH = -0.020 * (clip1(gAct[3]) + 1.0);
+          this.navTargetAlphaL = 0.50 * (clip1(gAct[4]) + 1.0);
+          this.navTargetAlphaR = 0.50 * (clip1(gAct[5]) + 1.0);
+          this.navModeLabel = blockedDirect ? 'GRU-NAV: A* + BELIEF' : 'GRU-NAV: DIRECT BELIEF';
+        }
+        if (this.visionNavBadge) {
+          this.visionNavBadge.innerText = this.navModeLabel;
+          this.visionNavBadge.style.color = '#34d399';
+        }
+      } else {
 
       const activeNavRunner = (this.parkourTestMode && this.isNavTestPolicyValid) ? this.navTestPolicy : this.navPolicy;
       const { action } = activeNavRunner.act(this.navObsBuf);
@@ -2393,9 +2522,13 @@ class SpiderWebDemoApp {
         return planDeltaYaw >= 0.0 ? 1.0 : -1.0;
       };
 
-      if (wantWallMode || wantDescentMode || isCrossableGap) {
+      const hardStallEscape = this.navStallEma > 0.62 || this.navEscapePhase > 0.45;
+      if ((wantWallMode || wantDescentMode || isCrossableGap) && !hardStallEscape) {
         // Preserve clean wall-mantle / steep slope descent / gap-cross alignment & forward push; do not let generic detour/edge-strafe overwrite it
       } else if (deadEndNow || this.navStallEma > 0.58 || this.navEscapePhase > 0.28) {
+        if (hardStallEscape) {
+          this.wallMantleLatchSec = 0.0;
+        }
         if (this.navLatchedTurn === 0.0) {
           if (frontRightEdgePeak > frontLeftEdgePeak + 0.02 || frOuter + 0.08 < flOuter) {
             this.navLatchedTurn = 1.0;
@@ -2408,15 +2541,18 @@ class SpiderWebDemoApp {
         let unjamVy = 0.0;
         if (!inCorridor && !(tof.clearLeft < 0.32 && tof.clearRight < 0.32)) {
           if (frontRightEdgePeak > frontLeftEdgePeak + 0.02 || frOuter + 0.08 < flOuter) {
-            unjamVy = 0.18;
+            unjamVy = 0.20;
           } else if (frontLeftEdgePeak > frontRightEdgePeak + 0.02 || flOuter + 0.08 < frOuter) {
-            unjamVy = -0.18;
+            unjamVy = -0.20;
+          } else {
+            // Crab-walk toward the clearer side when high-centered or snagged
+            unjamVy = tof.clearLeft >= tof.clearRight ? 0.20 : -0.20;
           }
         }
-        tVx = -0.35;
+        tVx = -0.30;
         tVy = unjamVy;
         tWz = 1.45 * this.navLatchedTurn;
-        label = 'RL-NAV: UNJAM REV';
+        label = 'RL-NAV: CRAB UNJAM';
       } else if (isDeepCliff) {
         const cliffTurn =
           Math.abs(planDeltaYaw) > 0.35 && Math.abs(planDeltaYaw) <= 2.35
@@ -2664,6 +2800,7 @@ class SpiderWebDemoApp {
           this.visionNavBadge.innerText = label;
           this.visionNavBadge.style.color = '#38bdf8';
         }
+      }
       }
     }
 
@@ -3593,8 +3730,10 @@ class SpiderWebDemoApp {
             // 0. Aktif Alt Beyin uzmanı ve aksiyon ölçeği çözümlenir (Bumpless transfer)
             const resolved = this.resolveActiveLowerPolicy();
             const actionScale =
-              (resolved.artifact?.manifest as any)?.action_spec?.scale ??
-              (this.currentSkill === 'righting' ? 2.40 : 1.00);
+              this.oracleGruTestMode && this.isOracleGruValid && this.currentSkill !== 'righting'
+                ? 1.85
+                : ((resolved.artifact?.manifest as any)?.action_spec?.scale ??
+                  (this.currentSkill === 'righting' ? 2.40 : 1.00));
             if (Math.abs(actionScale - this.lastLowerActionScale) > 1e-4) {
               const scaleRatio = this.lastLowerActionScale / actionScale;
               for (let i = 0; i < numDof; i++) {
@@ -3621,18 +3760,43 @@ class SpiderWebDemoApp {
             });
             const savedCmdVx = this.cmdVelX;
             const savedCmdWz = this.cmdYaw;
-            if (snagOut.mode === 'MICRO_STEP_BACK' && snagOut.overrideVx !== null) {
+            if (
+              !(this.oracleGruTestMode && this.isOracleGruValid) &&
+              snagOut.mode === 'MICRO_STEP_BACK' &&
+              snagOut.overrideVx !== null
+            ) {
               this.cmdVelX = snagOut.overrideVx;
               if (snagOut.overrideWz !== null) this.cmdYaw = snagOut.overrideWz;
             }
 
             // 2. Gözlem oluştur (Obs Vector)
-            const obs = this.buildObservation(state, resolved);
+            const obsTarget =
+              this.oracleGruTestMode && this.isOracleGruValid && this.currentSkill !== 'righting' && this.unifiedBamV3Artifact
+                ? { runner: resolved.runner, artifact: this.unifiedBamV3Artifact, slot: 'unified_bamv3' }
+                : resolved;
+            const obs = this.buildObservation(state, obsTarget);
             this.cmdVelX = savedCmdVx;
             this.cmdYaw = savedCmdWz;
 
             // 2. Doğrudan 1:1 Sim-to-Sim RL Politika Çıkarımı (eğitimle aynı 50 Hz sıfır-gecikmeli PD hedefi)
-            const { action } = resolved.runner.act(obs);
+            let action: Float32Array;
+            if (this.oracleGruTestMode && this.isOracleGruValid && this.currentSkill !== 'righting') {
+              const gObs = this.oracleGruObsBuf;
+              gObs.set(obs.subarray(0, Math.min(84, obs.length)), 0);
+              for (let i = 0; i < 64; i++) {
+                const v = obs.length >= 148 ? obs[84 + i] : 0.0;
+                gObs[84 + i] = Number.isFinite(v) ? v : -1.0;
+                gObs[148 + i] = Number.isFinite(v) ? 1.0 : 0.0;
+              }
+              if (obs.length >= 3) {
+                gObs[212] = obs[obs.length - 3];
+                gObs[213] = obs[obs.length - 2];
+                gObs[214] = obs[obs.length - 1];
+              }
+              action = this.oracleGruPolicy.act(gObs).action;
+            } else {
+              action = resolved.runner.act(obs).action;
+            }
             const rawAction = action.subarray(0, numDof);
             const activeBasePose = this.getActiveDefaultPose();
 

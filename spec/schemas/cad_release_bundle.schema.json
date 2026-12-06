@@ -24,7 +24,7 @@
   "properties": {
     "schema_version": { "type": "integer", "minimum": 1 },
     "robot_id": { "type": "string", "minLength": 1 },
-    "archetype": { "type": "string", "enum": ["hexapod", "quadruped", "biped", "arm_rover"] },
+    "archetype": { "type": "string", "enum": ["hexapod", "quadruped", "biped", "arm_rover", "walle"] },
     "blueprint_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
     "robot_yaml_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
     "model_xml_sha256": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },

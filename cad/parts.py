@@ -251,7 +251,7 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
 
     # 2. Ust Stealth Kubbe (Flat-top print uyumlu sekizgen kubbe — bacak altın halkalarına +2mm pay bırakır)
     dome_len = min(tot_l - 18.0, cfg.bay_length_mm + 44.0)
-    dome_w = max(spine_outer_w + 22.0, min(88.0, tot_w - 22.0)) if not is_pi5 else max(spine_outer_w + 22.0, tot_w - 22.0)
+    dome_w = max(spine_outer_w + 22.0, min(86.0, tot_w - 22.0)) if not is_pi5 else max(spine_outer_w + 22.0, tot_w - 22.0)
     dome_h = canopy_outer_z - 14.0
     dome_z_mid = 14.0 + dome_h / 2.0
     dome_outer = _chamfer_safe(

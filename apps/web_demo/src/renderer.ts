@@ -168,8 +168,8 @@ export class SimulationRenderer {
 
     // 1. Scene
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0e131f);
-    this.scene.fog = new THREE.FogExp2(0x0e131f, 0.024);
+    this.scene.background = new THREE.Color(0x0b0e17);
+    this.scene.fog = new THREE.FogExp2(0x0b0e17, 0.042);
 
     // 2. Camera (Robot ve Pist Genel Bakış Açısı)
     this.camera = new THREE.PerspectiveCamera(
@@ -269,11 +269,11 @@ export class SimulationRenderer {
     this.sunLight = sunLight;
 
     // 3. Gökyüzü / Zemin Yumuşak Yansıma Işığı
-    const hemiLight = new THREE.HemisphereLight(0xa5c4e8, 0x1e2738, 0.85);
+    const hemiLight = new THREE.HemisphereLight(0xb8d0f0, 0x141926, 0.72);
     this.scene.add(hemiLight);
 
-    // 4. Dolgu Işığı
-    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.7);
+    // 4. Stüdyo Rim / Dolgu Işığı
+    const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.55);
     fillLight.position.set(-6, 8, -4);
     this.scene.add(fillLight);
 
@@ -377,7 +377,9 @@ export class SimulationRenderer {
     this.groundMesh = ground;
 
     // İnce Mühendislik Zemin Izgarası (50 cm aralık, göz yormayan düşük kontrast)
-    const studioGrid = new THREE.GridHelper(40, 80, 0x2c3a4f, 0x222c3c);
+    const studioGrid = new THREE.GridHelper(40, 80, 0x222b3d, 0x161c28);
+    (studioGrid.material as THREE.Material).transparent = true;
+    (studioGrid.material as THREE.Material).opacity = 0.48;
     studioGrid.position.y = 0.001;
     this.scene.add(studioGrid);
 
@@ -865,13 +867,21 @@ export class SimulationRenderer {
     const lineMat = new THREE.LineBasicMaterial({
       vertexColors: true,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
     });
     this.tofGridLines = new THREE.LineSegments(lineGeo, lineMat);
     this.tofGridLines.frustumCulled = false;
 
-    const hitDotGeo = new THREE.SphereGeometry(0.0044, 8, 8);
-    const hitDotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
+    const hitDotGeo = new THREE.SphereGeometry(0.0034, 8, 8);
+    const hitDotMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
     this.tofImpactDots = new THREE.InstancedMesh(hitDotGeo, hitDotMat, 64);
     this.tofImpactDots.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.tofImpactDots.frustumCulled = false;
@@ -2126,15 +2136,7 @@ export class SimulationRenderer {
    */
   public updateFootVisuals(feetContact: boolean[]): void {
     for (let i = 0; i < Math.min(this.mechaLegs.length, feetContact.length); i++) {
-      const inContact = feetContact[i];
-      const haloMat = this.mechaLegs[i].footHalo.material as THREE.MeshBasicMaterial;
-      if (inContact) {
-        haloMat.color.setHex(0x22c55e); // Zümrüt Yeşili (Temas)
-        this.mechaLegs[i].footHalo.scale.set(1.25, 1.25, 1.25);
-      } else {
-        haloMat.color.setHex(0x00f0ff); // Siber Cyan (Salınım / Havada)
-        this.mechaLegs[i].footHalo.scale.set(1.0, 1.0, 1.0);
-      }
+      this.mechaLegs[i].footHalo.visible = false;
     }
   }
 
