@@ -75,6 +75,10 @@ reference_repos/
 microduck/
 scratch/
 
+# Rust build artifacts
+spider_rs/target/
+spider_rs/crates/firmware_esp32s3/target/
+
 # OS
 .DS_Store
 Thumbs.db

@@ -1,0 +1,522 @@
+//! `firmware_esp32s3` — Dual-Core ESP32-S3 Firmware (No Linux).
+//!
+//! - Core 0: 50 Hz `HexapodController` + `Sts3215Bus` (UART1 Left + UART2 Right @ 1 Mbps) + I2C MPU6050
+//!   (zero heap allocation on normal ticks; zero USB/Flash blocking on Core 0).
+//! - Core 1: Wi-Fi AP + TCP JSON-RPC (`:9201`), USB-CDC 50 Hz telemetry streamer, NVS `zero_ticks`, A/B OTA gate.
+
+use std::io::{BufRead, BufReader, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use esp_idf_hal::delay::BLOCK;
+use esp_idf_hal::gpio::AnyIOPin;
+use esp_idf_hal::i2c::{I2cConfig, I2cDriver};
+use esp_idf_hal::peripherals::Peripherals;
+use esp_idf_hal::uart::{UartConfig, UartDriver};
+use esp_idf_hal::units::Hertz;
+use esp_idf_svc::eventloop::EspSystemEventLoop;
+use esp_idf_svc::nvs::{EspDefaultNvsPartition, EspNvs, NvsDefault};
+use esp_idf_svc::wifi::{AccessPointConfiguration, BlockingWifi, Configuration, EspWifi};
+use spider_core::controller::SensorSample;
+use spider_core::sts3215::{BusError, HalfDuplexUart};
+use spider_core::{
+    HexapodController, ImuFilter, NUM_DOF, PolicyRunner, SafetyConfig, Sts3215Bus, UartBusId,
+};
+use spider_proto::{
+    AuthoritySource, BlackboxSample, CommandIntent, ControlMode, EventKind, EventRecord,
+    HealthReport, LogLevel, ResetReason, TelemetryFrame,
+};
+
+struct TcpRpcReq {
+    id: Option<i64>,
+    method: String,
+    params: Option<CommandIntent>,
+}
+
+fn extract_json_str<'a>(s: &'a str, key: &str) -> Option<&'a str> {
+    let pat = format!("\"{key}\"");
+    let pos = s.find(&pat)? + pat.len();
+    let rest = s[pos..].trim_start().strip_prefix(':')?.trim_start();
+    let inner = rest.strip_prefix('"')?;
+    let end = inner.find('"')?;
+    Some(&inner[..end])
+}
+
+fn extract_json_num_str<'a>(s: &'a str, key: &str) -> Option<&'a str> {
+    let pat = format!("\"{key}\"");
+    let pos = s.find(&pat)? + pat.len();
+    let rest = s[pos..].trim_start().strip_prefix(':')?.trim_start();
+    let end = rest
+        .find(|c: char| !c.is_ascii_digit() && c != '-' && c != '+' && c != '.' && c != 'e' && c != 'E')
+        .unwrap_or(rest.len());
+    if end == 0 { None } else { Some(&rest[..end]) }
+}
+
+fn parse_tcp_rpc_req(trimmed: &str) -> Option<TcpRpcReq> {
+    let method = extract_json_str(trimmed, "method")?.to_owned();
+    let id = extract_json_num_str(trimmed, "id").and_then(|v| v.parse::<i64>().ok());
+    let params = if method == "robot.set_command" {
+        let vx = extract_json_num_str(trimmed, "vx").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+        let vy = extract_json_num_str(trimmed, "vy").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+        let wz = extract_json_num_str(trimmed, "wz").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+        if !vx.is_finite() || !vy.is_finite() || !wz.is_finite() {
+            return None;
+        }
+        let mode = match extract_json_str(trimmed, "mode").unwrap_or("walk") {
+            "prowl" => ControlMode::Prowl,
+            "threat" => ControlMode::Threat,
+            "climb" => ControlMode::Climb,
+            "stand" => ControlMode::Stand,
+            "relax" => ControlMode::Relax,
+            _ => ControlMode::Walk,
+        };
+        let source = match extract_json_str(trimmed, "source").unwrap_or("operator_cli") {
+            "local_gamepad" => AuthoritySource::LocalGamepad,
+            "remote_ws" => AuthoritySource::RemoteWs,
+            "autonomous_nav" => AuthoritySource::AutonomousNav,
+            _ => AuthoritySource::OperatorCli,
+        };
+        Some(CommandIntent { vx, vy, wz, mode, source })
+    } else {
+        None
+    };
+    Some(TcpRpcReq { id, method, params })
+}
+
+static POLICY_WALK_SPOL: &[u8] = include_bytes!("../../../policies/policy_walk.spol");
+
+struct EspHalfDuplexUart<'d> {
+    bus_id: UartBusId,
+    driver: UartDriver<'d>,
+}
+
+impl<'d> HalfDuplexUart for EspHalfDuplexUart<'d> {
+    fn bus_id(&self) -> UartBusId {
+        self.bus_id
+    }
+
+    fn flush_rx(&mut self) {
+        let _ = self.driver.clear_rx();
+    }
+
+    fn write_bytes(&mut self, data: &[u8]) -> Result<(), BusError> {
+        self.driver
+            .write(data)
+            .map_err(|_| BusError::IoError { bus: self.bus_id })?;
+        self.driver
+            .wait_tx_done(BLOCK)
+            .map_err(|_| BusError::IoError { bus: self.bus_id })?;
+        Ok(())
+    }
+
+    fn read_exact(&mut self, buf: &mut [u8], timeout_ms: u32) -> Result<(), BusError> {
+        let ticks = timeout_ms.max(1);
+        let mut read_total = 0;
+        while read_total < buf.len() {
+            let n = self
+                .driver
+                .read(&mut buf[read_total..], ticks)
+                .map_err(|_| BusError::Timeout {
+                    bus: self.bus_id,
+                    servo_id: 0,
+                })?;
+            if n == 0 {
+                return Err(BusError::Timeout {
+                    bus: self.bus_id,
+                    servo_id: 0,
+                });
+            }
+            read_total += n;
+        }
+        Ok(())
+    }
+}
+
+struct SharedBridge {
+    health: Mutex<HealthReport>,
+    telemetry: Mutex<Option<TelemetryFrame>>,
+    events: Mutex<Vec<EventRecord>>,
+    blackbox: Mutex<Vec<BlackboxSample>>,
+    calib_result: Mutex<Option<Result<[u16; NUM_DOF], String>>>,
+    pending_cmd: Mutex<Option<CommandIntent>>,
+    init_req: AtomicBool,
+    relax_req: AtomicBool,
+    calib_req: AtomicBool,
+    logs_req: AtomicBool,
+    blackbox_req: AtomicBool,
+}
+
+fn read_reset_reason() -> ResetReason {
+    let raw = unsafe { esp_idf_svc::sys::esp_reset_reason() };
+    match raw {
+        esp_idf_svc::sys::esp_reset_reason_t_ESP_RST_POWERON => ResetReason::PowerOn,
+        esp_idf_svc::sys::esp_reset_reason_t_ESP_RST_BROWNOUT => ResetReason::Brownout,
+        esp_idf_svc::sys::esp_reset_reason_t_ESP_RST_TASK_WDT
+        | esp_idf_svc::sys::esp_reset_reason_t_ESP_RST_INT_WDT
+        | esp_idf_svc::sys::esp_reset_reason_t_ESP_RST_WDT => ResetReason::Watchdog,
+        esp_idf_svc::sys::esp_reset_reason_t_ESP_RST_PANIC => ResetReason::Panic,
+        esp_idf_svc::sys::esp_reset_reason_t_ESP_RST_SW => ResetReason::Software,
+        _ => ResetReason::Unknown,
+    }
+}
+
+fn init_mpu6050(i2c: &mut I2cDriver<'_>) {
+    let _ = i2c.write(0x68, &[0x6B, 0x00], 20);
+    let _ = i2c.write(0x68, &[0x1A, 0x03], 20);
+}
+
+fn load_nvs_zero_ticks(nvs: &EspNvs<NvsDefault>) -> Option<[u16; NUM_DOF]> {
+    let mut raw = [0u8; NUM_DOF * 2];
+    if let Ok(Some(bytes)) = nvs.get_raw("zero_ticks", &mut raw) {
+        if bytes.len() == NUM_DOF * 2 {
+            let mut ticks = [2048u16; NUM_DOF];
+            for i in 0..NUM_DOF {
+                ticks[i] = u16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]);
+            }
+            return Some(ticks);
+        }
+    }
+    None
+}
+
+fn save_nvs_zero_ticks(nvs: &mut EspNvs<NvsDefault>, ticks: &[u16; NUM_DOF]) -> Result<(), String> {
+    let mut raw = [0u8; NUM_DOF * 2];
+    for (i, &t) in ticks.iter().enumerate() {
+        let b = t.to_le_bytes();
+        raw[i * 2] = b[0];
+        raw[i * 2 + 1] = b[1];
+    }
+    nvs.set_raw("zero_ticks", &raw)
+        .map(|_| ())
+        .map_err(|e| format!("{e:?}"))
+}
+
+fn main() {
+    esp_idf_svc::sys::link_patches();
+    esp_idf_svc::log::EspLogger::initialize_default();
+
+    let peripherals = Peripherals::take().expect("peripherals");
+    let sys_loop = EspSystemEventLoop::take().expect("sysloop");
+    let nvs_part = EspDefaultNvsPartition::take().expect("nvs");
+    let mut nvs_store = EspNvs::new(nvs_part.clone(), "spider", true).expect("nvs ns");
+
+    let mut wifi = BlockingWifi::wrap(
+        EspWifi::new(peripherals.modem, sys_loop.clone(), Some(nvs_part)).expect("wifi"),
+        sys_loop,
+    )
+    .expect("blocking wifi");
+
+    let ap_cfg = Configuration::AccessPoint(AccessPointConfiguration {
+        ssid: "SpiderLab-Hexapod".try_into().unwrap(),
+        password: "spiderlab18dof".try_into().unwrap(),
+        channel: 6,
+        max_connections: 4,
+        ..Default::default()
+    });
+    wifi.set_configuration(&ap_cfg).expect("wifi cfg");
+    wifi.start().expect("wifi start");
+    log::info!("Wi-Fi AP 'SpiderLab-Hexapod' started on 192.168.71.1:9201");
+
+    let uart_cfg = UartConfig::new().baudrate(Hertz(1_000_000));
+    let uart_left_drv = UartDriver::new(
+        peripherals.uart1,
+        peripherals.pins.gpio17,
+        peripherals.pins.gpio18,
+        Option::<AnyIOPin>::None,
+        Option::<AnyIOPin>::None,
+        &uart_cfg,
+    )
+    .expect("uart1");
+    let uart_right_drv = UartDriver::new(
+        peripherals.uart2,
+        peripherals.pins.gpio15,
+        peripherals.pins.gpio16,
+        Option::<AnyIOPin>::None,
+        Option::<AnyIOPin>::None,
+        &uart_cfg,
+    )
+    .expect("uart2");
+
+    let i2c_cfg = I2cConfig::new().baudrate(Hertz(400_000));
+    let mut i2c = I2cDriver::new(
+        peripherals.i2c0,
+        peripherals.pins.gpio8,
+        peripherals.pins.gpio9,
+        &i2c_cfg,
+    )
+    .expect("i2c0");
+    init_mpu6050(&mut i2c);
+    let mut imu_filter = ImuFilter::default();
+    let mut i2c_err_streak: u8 = 0;
+
+    let mut bus = Sts3215Bus::new(
+        EspHalfDuplexUart {
+            bus_id: UartBusId::Left,
+            driver: uart_left_drv,
+        },
+        EspHalfDuplexUart {
+            bus_id: UartBusId::Right,
+            driver: uart_right_drv,
+        },
+        4,
+    );
+    let _ = bus.verify_and_configure();
+    if let Some(saved_zeros) = load_nvs_zero_ticks(&nvs_store) {
+        bus.set_zero_ticks(saved_zeros);
+        log::info!("Loaded calibrated zero_ticks from NVS");
+    }
+
+    let reset_reason = read_reset_reason();
+    log::warn!("Boot reset_reason={:?}", reset_reason);
+
+    let shared = Arc::new(SharedBridge {
+        health: Mutex::new(HealthReport::default()),
+        telemetry: Mutex::new(None),
+        events: Mutex::new(Vec::new()),
+        blackbox: Mutex::new(Vec::new()),
+        calib_result: Mutex::new(None),
+        pending_cmd: Mutex::new(None),
+        init_req: AtomicBool::new(false),
+        relax_req: AtomicBool::new(false),
+        calib_req: AtomicBool::new(false),
+        logs_req: AtomicBool::new(false),
+        blackbox_req: AtomicBool::new(false),
+    });
+
+    // Core 1: TCP JSON-RPC server (:9201)
+    {
+        let sh = shared.clone();
+        std::thread::Builder::new()
+            .name("rpc-net".into())
+            .stack_size(8192)
+            .spawn(move || rpc_server_loop(sh))
+            .expect("spawn rpc thread");
+    }
+
+    // Core 1: USB-CDC 50 Hz telemetry streamer (isolated from Core 0)
+    {
+        let sh = shared.clone();
+        std::thread::Builder::new()
+            .name("usb-stream".into())
+            .stack_size(6144)
+            .spawn(move || loop {
+                if let Some(tel) = *sh.telemetry.lock().unwrap() {
+                    if let Ok(line) = serde_json::to_string(&serde_json::json!({
+                        "jsonrpc": "2.0",
+                        "method": "robot.telemetry",
+                        "params": tel
+                    })) {
+                        println!("{line}");
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            })
+            .expect("spawn usb streamer");
+    }
+
+    // Core 0: Deterministic 50 Hz control loop (zero heap alloc / zero USB or Flash I/O on normal ticks)
+    let runner = PolicyRunner::from_spol_bytes(POLICY_WALK_SPOL, None).expect("valid embedded .spol");
+    let mut ctrl = HexapodController::with_reset_reason(bus, SafetyConfig::default(), 500, reset_reason);
+    ctrl.set_policy(runner);
+
+    let period = Duration::from_millis(20);
+    let started = Instant::now();
+    let mut next_tick = started + period;
+    let mut healthy_streak: u32 = 0;
+    let mut ota_confirmed = false;
+
+    loop {
+        let now = Instant::now();
+        let now_ms = now.duration_since(started).as_millis() as u64;
+
+        if shared.init_req.swap(false, Ordering::SeqCst) {
+            let _ = ctrl.init_servos();
+        }
+        if shared.relax_req.swap(false, Ordering::SeqCst) {
+            let _ = ctrl.relax();
+        }
+        if shared.calib_req.swap(false, Ordering::SeqCst) {
+            let res = match ctrl.calib_zeros(now_ms) {
+                Ok(ticks) => {
+                    ctrl.bus_mut().set_zero_ticks(ticks);
+                    match save_nvs_zero_ticks(&mut nvs_store, &ticks) {
+                        Ok(()) => Ok(ticks),
+                        Err(e) => Err(e),
+                    }
+                }
+                Err(e) => Err(format!("{e:?}")),
+            };
+            *shared.calib_result.lock().unwrap() = Some(res);
+        }
+        if let Some(cmd) = shared.pending_cmd.lock().unwrap().take() {
+            ctrl.submit_command(cmd, now_ms);
+        }
+
+        let mut imu_buf = [0u8; 14];
+        let sensor = if i2c.write_read(0x68, &[0x3B], &mut imu_buf, 10).is_ok() {
+            i2c_err_streak = 0;
+            let ax = (i16::from_be_bytes([imu_buf[0], imu_buf[1]]) as f32) * (9.81 / 16384.0);
+            let ay = (i16::from_be_bytes([imu_buf[2], imu_buf[3]]) as f32) * (9.81 / 16384.0);
+            let az = (i16::from_be_bytes([imu_buf[4], imu_buf[5]]) as f32) * (9.81 / 16384.0);
+            let gx = (i16::from_be_bytes([imu_buf[8], imu_buf[9]]) as f32) * (core::f32::consts::PI / (180.0 * 131.0));
+            let gy = (i16::from_be_bytes([imu_buf[10], imu_buf[11]]) as f32) * (core::f32::consts::PI / (180.0 * 131.0));
+            let gz = (i16::from_be_bytes([imu_buf[12], imu_buf[13]]) as f32) * (core::f32::consts::PI / (180.0 * 131.0));
+            let (imu_quat, projected_gravity) = imu_filter.update([gx, gy, gz], [ax, ay, az], 0.02);
+            SensorSample {
+                imu_quat,
+                gyro: [gx, gy, gz],
+                projected_gravity,
+                elevation_grid: [0.0; 63],
+                raw_tof: None,
+                valid: true,
+            }
+        } else {
+            i2c_err_streak = i2c_err_streak.saturating_add(1);
+            if i2c_err_streak >= 5 {
+                i2c_err_streak = 0;
+                init_mpu6050(&mut i2c);
+            }
+            SensorSample::default()
+        };
+        let (tel, health) = ctrl.step(&sensor, now_ms, 50.0);
+
+        if !ota_confirmed {
+            if health.healthy {
+                healthy_streak += 1;
+                if healthy_streak >= 50 {
+                    unsafe {
+                        let _ = esp_idf_svc::sys::esp_ota_mark_app_valid_cancel_rollback();
+                    }
+                    ota_confirmed = true;
+                    log::info!("A/B OTA health gate PASSED (50 healthy ticks); image confirmed.");
+                }
+            } else {
+                healthy_streak = 0;
+            }
+        }
+
+        *shared.health.lock().unwrap() = health;
+        *shared.telemetry.lock().unwrap() = Some(tel);
+
+        // Snapshot logs/blackbox ONLY on explicit RPC demand
+        if shared.logs_req.swap(false, Ordering::SeqCst) {
+            let mut ev_buf = [EventRecord {
+                seq: 0,
+                t_ms: 0,
+                level: LogLevel::Info,
+                kind: EventKind::Boot,
+                detail_code: 0,
+                suppressed: 0,
+            }; 64];
+            let n_ev = ctrl.copy_events(&mut ev_buf);
+            *shared.events.lock().unwrap() = ev_buf[..n_ev].to_vec();
+        }
+        if shared.blackbox_req.swap(false, Ordering::SeqCst) {
+            let mut bb_buf = [BlackboxSample {
+                seq: 0,
+                t_ms: 0,
+                bus_voltage_v: 0.0,
+                hottest_servo_c: 0.0,
+                mode: ControlMode::Stand,
+                fallen: false,
+                degraded: false,
+                joint_pos: [0.0; NUM_DOF],
+                joint_targets: [0.0; NUM_DOF],
+            }; 250];
+            let n_bb = ctrl.copy_blackbox(&mut bb_buf);
+            *shared.blackbox.lock().unwrap() = bb_buf[..n_bb].to_vec();
+        }
+
+        let after = Instant::now();
+        if next_tick > after {
+            std::thread::sleep(next_tick - after);
+            next_tick += period;
+        } else {
+            next_tick = after + period;
+        }
+    }
+}
+
+fn rpc_server_loop(shared: Arc<SharedBridge>) {
+    let listener = TcpListener::bind("0.0.0.0:9201").expect("bind 9201");
+    for stream in listener.incoming().flatten() {
+        let sh = shared.clone();
+        std::thread::spawn(move || handle_tcp_client(stream, sh));
+    }
+}
+
+fn handle_tcp_client(mut stream: TcpStream, shared: Arc<SharedBridge>) {
+    let reader_stream = match stream.try_clone() {
+        Ok(s) => s,
+        Err(_) => return,
+    };
+    let mut reader = BufReader::new(reader_stream);
+    let mut line = String::new();
+
+    while reader.read_line(&mut line).unwrap_or(0) > 0 {
+        let trimmed = line.trim();
+        if !trimmed.is_empty() {
+            if let Some(req) = parse_tcp_rpc_req(trimmed) {
+                let id = req.id;
+                let resp = match req.method.as_str() {
+                    "robot.health" => {
+                        let h = *shared.health.lock().unwrap();
+                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": h})
+                    }
+                    "robot.state" => {
+                        let st = *shared.telemetry.lock().unwrap();
+                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": st})
+                    }
+                    "robot.init" => {
+                        shared.init_req.store(true, Ordering::SeqCst);
+                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "message": "init queued"}})
+                    }
+                    "robot.relax" => {
+                        shared.relax_req.store(true, Ordering::SeqCst);
+                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "message": "relax queued"}})
+                    }
+                    "robot.logs" => {
+                        shared.logs_req.store(true, Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(25));
+                        let ev = shared.events.lock().unwrap().clone();
+                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": ev})
+                    }
+                    "robot.blackbox" => {
+                        shared.blackbox_req.store(true, Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(25));
+                        let bb = shared.blackbox.lock().unwrap().clone();
+                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": bb})
+                    }
+                    "robot.calib_zeros" => {
+                        *shared.calib_result.lock().unwrap() = None;
+                        shared.calib_req.store(true, Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(30));
+                        let fallback = [2048u16; NUM_DOF];
+                        match shared.calib_result.lock().unwrap().take() {
+                            Some(Ok(zero_ticks)) => serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "zero_ticks": zero_ticks, "message": "saved to NVS"}}),
+                            Some(Err(e)) => serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": false, "zero_ticks": fallback, "message": e}}),
+                            None => serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": false, "zero_ticks": fallback, "message": "calib timeout"}}),
+                        }
+                    }
+                    "robot.set_command" => {
+                        if let Some(cmd) = req.params {
+                            *shared.pending_cmd.lock().unwrap() = Some(cmd);
+                        }
+                        if id.is_none() {
+                            line.clear();
+                            continue;
+                        }
+                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "message": "ok"}})
+                    }
+                    _ => serde_json::json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "unknown method"}}),
+                };
+                if writeln!(stream, "{}", resp).is_err() {
+                    return;
+                }
+            }
+        }
+        line.clear();
+    }
+}

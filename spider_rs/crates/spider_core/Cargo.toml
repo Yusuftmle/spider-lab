@@ -1,0 +1,14 @@
+[package]
+name = "spider_core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["std"]
+std = ["spider_proto/std"]
+
+[dependencies]
+spider_proto = { path = "../spider_proto", default-features = false }
+sha2 = { workspace = true }
+libm = "0.2"

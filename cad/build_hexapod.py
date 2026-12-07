@@ -47,10 +47,10 @@ RENDERS_DIR = CAD_ROOT / "renders"
 
 # Endustriyel PBR Materyal Paleti (Gercek Mat PETG + Anodize/Paslanmaz Donanim)
 PALETTE: Dict[str, Tuple[Tuple[float, float, float], float, float]] = {
-    "carbon": ((0.135, 0.15, 0.175), 0.04, 0.60),
-    "titanium": ((0.26, 0.30, 0.36), 0.35, 0.38),
-    "chrome": ((0.78, 0.81, 0.85), 0.78, 0.24),
-    "gold": ((0.78, 0.58, 0.22), 0.62, 0.32),
+    "carbon": ((0.09, 0.10, 0.12), 0.06, 0.72),
+    "titanium": ((0.50, 0.55, 0.62), 0.65, 0.30),
+    "chrome": ((0.86, 0.89, 0.93), 0.85, 0.20),
+    "gold": ((0.86, 0.64, 0.22), 0.72, 0.28),
     "servo_dark": ((0.10, 0.11, 0.13), 0.08, 0.50),
     "tpu": ((0.06, 0.065, 0.075), 0.02, 0.88),
     "cyan": ((0.06, 0.70, 0.84), 0.12, 0.18),

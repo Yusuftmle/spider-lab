@@ -39,7 +39,7 @@
 1. **3D Interactive Browser Infrastructure ([apps/web_demo/](apps/web_demo/))** — A zero-server **MuJoCo 3.17 WASM + Three.js** physics simulator running 1:1 CAD geometries directly in the browser, complete with an **18-Joint Servo Lab**, live **VL53L8CX ToF & 2D SLAM + A\*** HUD, **8 USAR/parkour arenas**, an interactive **Presentation Deck**, an **Executive BOM** viewer, and an **Interactive Engineering Guide**.
 2. **Single-Blueprint CAD-to-Sim Pipeline ([cad/](cad/), [robots/bundles/](robots/bundles/))** — A single `blueprint.yaml` drives watertight STLs, `180×180 mm` / `220×220 mm` print-bed layouts, 1:1 MuJoCo XMLs, BOM CSVs, and LEGO-style illustrated assembly manuals, all enforced by **ADR 0004's 5 fail-closed contract gates**.
 3. **Hierarchical Multi-Skill RL, BAM v3 & Reactive Reflexes ([packages/](packages/))** — A 10 Hz high-level ToF/vision navigator paired with 50 Hz specialist skills (`walk`, `wallclimb`, `squeeze`, `descent`, `righting`, `prowl`, `threat`), realistic **BAM v3** actuator/backlash/voltage-sag physics, a live **Weight-Space Surgery Lab**, and a 5-stage reactive fall-prevention & climbing reflex stack.
-4. **Fail-Closed 3-Process Rust Hardware Runtime ([runtime_rust/](runtime_rust/))** — Isolated `robotd`, `sensord`, and `linkd` daemons plus a `robotctl` CLI enforcing SHA-256 `bundle.seal.json` boot gates over strict JSON-RPC 2.0 NDJSON.
+4. **Fail-Closed Rust Runtimes ([spider_rs/](spider_rs/) & [runtime_rust/](runtime_rust/))** — A standalone, Linux-free **`#![no_std]` ESP32-S3 + Windows Host stack ([spider_rs/](spider_rs/))** featuring real STS3215 Protocol 1.0 I/O, Dense + GRU `.spol` inference, ToF/IMU/foot filters, slew-rate & thermal hysteresis protection, rate-limited blackbox logging, USB-CDC 1:1 MuJoCo mirroring, and ESP32-S3 Wi-Fi + A/B OTA, alongside the original `runtime_rust/` daemon workspace.
 
 ---
 
@@ -222,17 +222,18 @@ Joint torques in training and simulation pass through a vectorized electromechan
 
 ---
 
-## 🦀 Fail-Closed Rust Hardware Runtime (`runtime_rust/`)
+## 🦀 Fail-Closed Rust Hardware Runtime (`spider_rs/` & `runtime_rust/`)
 
-Written in **Rust 1.89 (Edition 2024)**, the hardware runtime splits authority across 6 workspace crates (`robotd`, `sensord`, `linkd`, `robotctl`, `robot_core`, `proto`):
+### Linux-Free ESP32-S3 + Windows Host Stack ([spider_rs/](spider_rs/))
+A standalone, Microduck-inspired Rust workspace with **zero Linux/systemd dependency**, where one shared `#![no_std]`, zero-heap-allocation control core (`spider_core`) drives both **ESP32-S3** and **Windows 1:1 MuJoCo simulation**:
+- **Real Bus & Sensor Stack:** Feetech STS3215 Protocol 1.0 (`PING`, `READ_DATA`, `SYNC_WRITE`, sign-magnitude velocity, 1 Hz voltage/temp/current), `ToFSensorFilter` (Median-3 + `hip < -0.55 rad` / `14 cm` self-hit mask + VL53L8CX `target_status`), `ImuFilter` + staleness tracker, and `FootContactEstimator`.
+- **Hardware Protection & Blackbox:** `SlewRateLimiter`, `60–75 °C` thermal derating + `<= 65 °C` hysteresis latch, rate-limited `EventRing<64>`, 5 s RAM `BlackboxRing<250>`, `esp_reset_reason()` diagnostics, and rotating JSONL recording (`spider_link --record`).
+- **USB-CDC 1:1 MuJoCo Mirroring & ESP32-S3 A/B OTA:** `spider_link --usb COMx --mirror-mujoco` mirrors physical joint/IMU state into [apps/mujoco_rust_bridge.py](apps/mujoco_rust_bridge.py); `firmware_esp32s3` boots Core 0 at 50 Hz + Core 1 Wi-Fi AP/TCP with a 50-tick OTA health gate.
+- **Verified Metrics:** Strict `#![no_std]` check passing; **24/24** workspace unit tests passing; `firmware_esp32s3` (`xtensa-esp32s3-espidf`) release ELF compiled (`1,950,364 bytes` / `~1.86 MB`, `esp-idf v5.3.2` + `141.25 KB` `policy_walk.spol`); `policy_walk.spol` (`141.25 KB`, **40.70 µs/inf**, parity `8.345e-7`) & `policy_nav_gru.spol` (`585.89 KB`, **171.94 µs/inf**, parity `7.525e-7`); closed-loop MuJoCo `vx=0.5` walked `+0.90 m` in `3 s` at `49.99 Hz`.
+- **Hardware Bring-Up Warning:** Firmware is compiled to Xtensa silicon ELF, **not yet physically flashed** to an ESP32-S3 board. See [spider_rs/README.md](spider_rs/README.md) for quick-start commands and mandatory physical power/wiring/sensor best practices (isolated Buck, star ground, fuse + E-stop, silicone service loops, ToF optical baffle, 1-leg bench test).
 
-- **`robotd` (50 Hz Motor & Safety Authority):** The *only* process permitted to touch `ActuatorBus`. Refuses to energize servos (`BootGateError`) unless `bundle.seal.json` and `robot_hash` pass SHA-256 verification.
-- **`sensord`:** Isolated daemon for IMU, ToF, and thermal sensor polling.
-- **`linkd`:** WebSocket / Gamepad / AI-agent gateway bridging external commands.
-- **`robotctl`:** Diagnostics and verification CLI.
-- **Fail-Closed IPC:** Strict JSON-RPC 2.0 NDJSON with `#[serde(deny_unknown_fields)]` over Unix domain sockets (Linux / Raspberry Pi 5) or TCP loopback (Windows / dev).
-
-*Currently validated against simulated (`--bus sim`) and loopback IPC integration tests (`robot_core` / `robotd`); physical STS3215 + Raspberry Pi 5 hardware bring-up is the next milestone.*
+### Legacy 3-Process Daemon Workspace ([runtime_rust/](runtime_rust/))
+Written in **Rust 1.89 (Edition 2024)**, splitting authority across 6 workspace crates (`robotd`, `sensord`, `linkd`, `robotctl`, `robot_core`, `proto`) over strict JSON-RPC 2.0 NDJSON.
 
 ---
 
@@ -346,7 +347,8 @@ spider-robot/
 │   ├── octopod_8leg/      # 24-DOF octopod specs
 │   └── quadruped_8dof/    # 8-DOF quadruped specs
 ├── cad/                   # Parametric build123d archetypes, electronics, STLs, renders & manuals
-├── runtime_rust/          # 6-crate fail-closed Rust runtime (robotd, sensord, linkd, robotctl)
+├── spider_rs/             # Linux-free ESP32-S3 + Windows Host Rust stack (spider_core, spider_sim, spider_link, spider_ctl, firmware_esp32s3)
+├── runtime_rust/          # Legacy 6-crate daemon workspace (robotd, sensord, linkd, robotctl)
 ├── spec/schemas/          # Strict JSON Schemas (blueprint, policy, bundle, IPC, robot, experiment)
 ├── docs/                  # Architecture Decision Records (ADR 0001–0004), notes & live media
 └── tests/                 # Unit, contract-gate, BAM v3, reflex & parity test suites

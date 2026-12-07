@@ -452,6 +452,21 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     top_tof_opt_cut = bd.Box(9.8, 12.8, 8.0).translate((top_tof_x, 0.0, canopy_outer_z - 1.5))
     top_tof_wire_groove = bd.Box(16.0, 4.6, 3.2).rotate(bd.Axis.Z, -38.0).translate((29.5, +8.0, canopy_inner_z - 0.6))
     top_holes.extend([top_tof_pcb_cut, top_tof_opt_cut, top_tof_wire_groove])
+    # Industrial top-lid cooling louver grooves (clear of OLED/USB & top ToF)
+    for vy in (-26.0, -20.5, +20.5, +26.0):
+        top_holes.append(
+            _chamfer_safe(bd.Box(34.0, 2.6, 1.8), 0.25).translate((-6.0, vy, canopy_outer_z - 0.3))
+        )
+    # Transverse rear armor grooves & 4 recessed corner bolt pockets
+    for gx in (-26.0, -31.0):
+        top_holes.append(
+            _chamfer_safe(bd.Box(2.4, 34.0, 1.6), 0.25).translate((gx, 0.0, canopy_outer_z - 0.3))
+        )
+    for bx in (-38.0, +38.0):
+        for by in (-28.0, +28.0):
+            top_holes.append(
+                bd.Cylinder(2.6, 2.0).translate((bx, by, canopy_outer_z - 0.4))
+            )
 
     chassis_top = _safe_cut(chassis_top + bd.Compound(side_eaves + bosses_top), bd.Compound(top_holes))
 
@@ -748,6 +763,9 @@ def build_femur_modular(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     femur_holes = [(19.5, 4.0), (plate_end_x - 8.0, 3.8)] if L < 76.0 else [(18.5, 4.2), ((18.5 + plate_end_x - 8.5) / 2.0, 4.2), (plate_end_x - 8.5, 4.0)]
     for hx, hr in femur_holes:
         fp = _safe_cut(fp, bd.Cylinder(hr, 14.0, rotation=(90, 0, 0)).translate((hx, 0.0, 0.0)))
+    # CNC-style outer weight-relief pocket (preserves wall thickness around servo horn & bearings)
+    outer_pocket = _chamfer_safe(bd.Box(16.0, 2.0, 14.0), 0.35).translate((23.5, +t / 2.0 + 0.1, 0.0))
+    fp = _safe_cut(fp, outer_pocket)
 
     y_mid = gap_half + t / 2.0
     # Her yari plaka icinde Knee besik rayi + yarim kopru omuzu (Y=0 duzleminde birlesir!)
@@ -901,6 +919,8 @@ def build_tibia_modular(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     flute_ribs = bd.Compound([
         _chamfer_safe(bd.Box(L - 44.0, 2.4, 15.2), 0.3).translate((26.0 + (L - 44.0) / 2.0, 0.0, 0.0)),
         _chamfer_safe(bd.Cylinder(7.6, 9.0, rotation=(0, 90, 0)).translate((L - 16.0, 0.0, 0.0)), 0.4),
+        _chamfer_safe(bd.Cylinder(7.8, 3.2, rotation=(0, 90, 0)).translate((40.0, 0.0, 0.0)), 0.35),
+        _chamfer_safe(bd.Cylinder(7.8, 3.2, rotation=(0, 90, 0)).translate((56.0, 0.0, 0.0)), 0.35),
     ])
     # 12 mm altigen anti-donus bayonet ucu + merkez M3 somun/vida kilit kanali
     with bd.BuildPart() as p_hex_tip:

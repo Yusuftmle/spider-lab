@@ -1,0 +1,477 @@
+//! Deterministic 50 Hz `HexapodController` shared identically by `spider_sim` and `firmware_esp32s3`.
+
+use spider_proto::{
+    AuthoritySource, BlackboxSample, CommandIntent, ControlMode, EventKind, EventRecord,
+    FaultCode, HealthReport, LogLevel, ResetReason, TelemetryFrame,
+};
+
+use crate::arbiter::CommandArbiter;
+use crate::blackbox::{BlackboxRing, EventRing};
+use crate::config::{DEFAULT_POSE_RAD, JOINT_SPECS, NUM_DOF};
+use crate::foot_contact::FootContactEstimator;
+use crate::obs::{ImuStalenessTracker, ObservationInput, build_obs_walk_69, build_obs_walk_132};
+use crate::policy::PolicyRunner;
+use crate::ramp::PoseRamp;
+use crate::safety::{SafetyConfig, SafetyGuard};
+use crate::sts3215::{ActuatorBus, BusFeedback, radian_to_sts_tick};
+use crate::tof_filter::{FilteredToFReading, RawToFReading, ToFSensorFilter};
+
+#[derive(Debug, Clone, Copy)]
+pub struct SensorSample {
+    pub imu_quat: [f32; 4],
+    pub gyro: [f32; 3],
+    pub projected_gravity: [f32; 3],
+    pub elevation_grid: [f32; 63],
+    pub raw_tof: Option<RawToFReading>,
+    pub valid: bool,
+}
+
+impl Default for SensorSample {
+    fn default() -> Self {
+        Self {
+            imu_quat: [1.0, 0.0, 0.0, 0.0],
+            gyro: [0.0, 0.0, 0.0],
+            projected_gravity: [0.0, 0.0, -1.0],
+            elevation_grid: [0.0; 63],
+            raw_tof: None,
+            valid: false,
+        }
+    }
+}
+
+pub struct HexapodController<'a, B: ActuatorBus> {
+    safety: SafetyGuard<B>,
+    policy: Option<PolicyRunner<'a>>,
+    arbiter: CommandArbiter,
+    ramp: PoseRamp,
+    imu_tracker: ImuStalenessTracker,
+    tof_filter: ToFSensorFilter,
+    last_filtered_tof: Option<FilteredToFReading>,
+    foot_est: FootContactEstimator,
+    events: EventRing<64>,
+    blackbox: BlackboxRing<250>,
+    reset_reason: ResetReason,
+    torque_on: bool,
+    last_derating_scale: f32,
+    feedback: BusFeedback,
+    hold_pose: [f32; NUM_DOF],
+    last_action: [f32; NUM_DOF],
+    was_driving: bool,
+    seq: u32,
+    bus_errors: u32,
+    last_bus_fault: Option<FaultCode>,
+    last_policy_fault: Option<FaultCode>,
+    slow_tick_counter: u32,
+    obs_buf: [f32; 132],
+    act_buf: [f32; NUM_DOF],
+}
+
+impl<'a, B: ActuatorBus> HexapodController<'a, B> {
+    pub fn new(bus: B, safety_cfg: SafetyConfig, deadman_ms: u64) -> Self {
+        Self::with_reset_reason(bus, safety_cfg, deadman_ms, ResetReason::PowerOn)
+    }
+
+    pub fn with_reset_reason(
+        bus: B,
+        safety_cfg: SafetyConfig,
+        deadman_ms: u64,
+        reset_reason: ResetReason,
+    ) -> Self {
+        let mut safety = SafetyGuard::new(bus, safety_cfg);
+        let mut fb = BusFeedback::default();
+        // Adopt current pose on startup — NEVER jump on boot (Microduck Invariant 2).
+        let _ = safety.read_fast(&mut fb);
+        let _ = safety.read_slow(&mut fb);
+        safety.adopt_pose(fb.joint_pos);
+
+        let mut events = EventRing::new(5000);
+        let boot_lvl = if matches!(reset_reason, ResetReason::Brownout | ResetReason::Watchdog | ResetReason::Panic) {
+            LogLevel::Warn
+        } else {
+            LogLevel::Info
+        };
+        events.record(0, boot_lvl, EventKind::Boot, reset_reason as u16);
+
+        Self {
+            safety,
+            policy: None,
+            arbiter: CommandArbiter::new(deadman_ms),
+            ramp: PoseRamp::default(),
+            imu_tracker: ImuStalenessTracker::new(500),
+            tof_filter: ToFSensorFilter::new(),
+            last_filtered_tof: None,
+            foot_est: FootContactEstimator::default(),
+            events,
+            blackbox: BlackboxRing::new(),
+            reset_reason,
+            torque_on: false,
+            last_derating_scale: 1.0,
+            feedback: fb,
+            hold_pose: fb.joint_pos,
+            last_action: [0.0; NUM_DOF],
+            was_driving: false,
+            seq: 0,
+            bus_errors: 0,
+            last_bus_fault: None,
+            last_policy_fault: None,
+            slow_tick_counter: 0,
+            obs_buf: [0.0; 132],
+            act_buf: [0.0; NUM_DOF],
+        }
+    }
+
+    pub fn set_policy(&mut self, mut runner: PolicyRunner<'a>) {
+        runner.reset();
+        self.policy = Some(runner);
+        self.last_policy_fault = None;
+    }
+
+    pub fn submit_command(&mut self, intent: CommandIntent, now_ms: u64) -> bool {
+        self.arbiter.submit(intent, now_ms)
+    }
+
+    /// Powers torque on and starts a smooth 1.0 s (50-tick) ramp to `DEFAULT_POSE_RAD`.
+    pub fn init_servos(&mut self) -> Result<(), FaultCode> {
+        if self.safety.read_fast(&mut self.feedback).is_err() {
+            return Err(FaultCode::BusReadTimeout);
+        }
+        let _ = self.safety.read_slow(&mut self.feedback);
+        let hottest_c = self.feedback.temperatures_c.iter().copied().fold(0.0f32, f32::max);
+        if !self.safety.try_clear_thermal_latch(hottest_c) {
+            return Err(FaultCode::BusWriteError);
+        }
+        if self.safety.set_torque(true).is_err() {
+            return Err(FaultCode::BusWriteError);
+        }
+        self.torque_on = true;
+        self.safety.adopt_pose(self.feedback.joint_pos);
+        self.ramp.start(self.feedback.joint_pos, DEFAULT_POSE_RAD, 50);
+        self.hold_pose = DEFAULT_POSE_RAD;
+        Ok(())
+    }
+
+    pub fn relax(&mut self) -> Result<(), FaultCode> {
+        self.ramp.cancel();
+        self.was_driving = false;
+        self.torque_on = false;
+        self.safety
+            .set_torque(false)
+            .map_err(|_| FaultCode::BusWriteError)
+    }
+
+    /// Captures current servo positions as `zero_ticks` ONLY when `torque_on == false` (Relax),
+    /// validating all 18 ticks lie within `[512..=3584]`.
+    pub fn calib_zeros(&mut self, now_ms: u64) -> Result<[u16; NUM_DOF], FaultCode> {
+        if self.torque_on {
+            return Err(FaultCode::BusWriteError);
+        }
+        if self.safety.read_fast(&mut self.feedback).is_err() {
+            return Err(FaultCode::BusReadTimeout);
+        }
+        let mut ticks = [0u16; NUM_DOF];
+        for (i, j) in JOINT_SPECS.iter().enumerate() {
+            let t = radian_to_sts_tick(self.feedback.joint_pos[i], j.zero_tick, j.direction);
+            if !(512..=3584).contains(&t) {
+                return Err(FaultCode::BusProtocolError);
+            }
+            ticks[i] = t;
+        }
+        self.events.record(now_ms, LogLevel::Info, EventKind::CalibSaved, 18);
+        Ok(ticks)
+    }
+
+    pub fn copy_events(&self, out: &mut [EventRecord]) -> usize {
+        self.events.copy_ordered(out)
+    }
+
+    pub fn copy_blackbox(&self, out: &mut [BlackboxSample]) -> usize {
+        self.blackbox.copy_ordered(out)
+    }
+
+    pub fn last_filtered_tof(&self) -> Option<FilteredToFReading> {
+        self.last_filtered_tof
+    }
+
+    pub fn bus_mut(&mut self) -> &mut B {
+        self.safety.bus_mut()
+    }
+
+    pub fn step(&mut self, sensor: &SensorSample, now_ms: u64, loop_hz: f32) -> (TelemetryFrame, HealthReport) {
+        self.seq = self.seq.wrapping_add(1);
+        self.slow_tick_counter = self.slow_tick_counter.wrapping_add(1);
+
+        let imu_frozen = if sensor.valid {
+            self.imu_tracker
+                .observe(sensor.gyro, sensor.projected_gravity, 20)
+        } else {
+            true
+        };
+        let sensor_stale = !sensor.valid || imu_frozen;
+        let grav = if sensor_stale {
+            [0.0, 0.0, -1.0]
+        } else {
+            sensor.projected_gravity
+        };
+        let gyro = if sensor_stale {
+            [0.0, 0.0, 0.0]
+        } else {
+            sensor.gyro
+        };
+        self.safety.observe_imu(grav, 20);
+
+        let mut read_ok = true;
+        if let Err(_e) = self.safety.read_fast(&mut self.feedback) {
+            self.bus_errors = self.bus_errors.saturating_add(1);
+            self.last_bus_fault = Some(FaultCode::BusReadTimeout);
+            read_ok = false;
+        } else {
+            self.last_bus_fault = None;
+        }
+
+        if self.slow_tick_counter >= 50 {
+            self.slow_tick_counter = 0;
+            let _ = self.safety.read_slow(&mut self.feedback);
+        }
+
+        let (cmd, _deadman_tripped) = self.arbiter.evaluate(now_ms);
+        let driving = read_ok
+            && !sensor_stale
+            && !self.ramp.is_active()
+            && self.policy.is_some()
+            && !matches!(cmd.mode, ControlMode::Stand | ControlMode::Relax);
+
+        if driving && !self.was_driving {
+            if let Some(p) = &mut self.policy {
+                p.reset();
+            }
+            self.safety.adopt_pose(self.feedback.joint_pos);
+            self.last_action = [0.0; NUM_DOF];
+        } else if !driving && self.was_driving {
+            self.hold_pose = self.feedback.joint_pos;
+        }
+        self.was_driving = driving;
+
+        let mut goals = if let Some(ramp_pose) = self.ramp.next_pose() {
+            ramp_pose
+        } else {
+            self.hold_pose
+        };
+
+        self.last_policy_fault = None;
+        if driving {
+            if let Some(p) = &mut self.policy {
+                let obs_in = ObservationInput {
+                    base_ang_vel: gyro,
+                    projected_gravity: grav,
+                    cmd_vel: [cmd.vx, cmd.vy, cmd.wz],
+                    cmd_pose: [0.0; 4],
+                    joint_pos: self.feedback.joint_pos,
+                    joint_vel: self.feedback.joint_vel,
+                    last_action: self.last_action,
+                    time_s: (now_ms as f32) * 0.001,
+                    elevation_grid: sensor.elevation_grid,
+                };
+                let obs_dim = p.obs_dim();
+                let res = match obs_dim {
+                    69 => {
+                        let mut o69 = [0.0f32; 69];
+                        build_obs_walk_69(&obs_in, &mut o69);
+                        p.forward(&o69, &mut self.act_buf)
+                    }
+                    132 => {
+                        build_obs_walk_132(&obs_in, &mut self.obs_buf);
+                        p.forward(&self.obs_buf, &mut self.act_buf)
+                    }
+                    _ => Err(crate::policy::PolicyError::InvalidDimension),
+                };
+                match res {
+                    Ok(()) => {
+                        let scale = p.action_scale() * self.last_derating_scale;
+                        for i in 0..NUM_DOF {
+                            let a = self.act_buf[i];
+                            self.last_action[i] = a;
+                            goals[i] = DEFAULT_POSE_RAD[i] + a * scale;
+                        }
+                    }
+                    Err(e) => {
+                        self.last_policy_fault = Some(match e {
+                            crate::policy::PolicyError::NonFinite => FaultCode::PolicyNonFinite,
+                            _ => FaultCode::PolicyDimensionMismatch,
+                        });
+                    }
+                }
+            }
+        }
+
+        let verdict = match self.safety.apply(&goals, &self.feedback, cmd.mode) {
+            Ok(v) => v,
+            Err(_) => {
+                self.bus_errors = self.bus_errors.saturating_add(1);
+                self.last_bus_fault = Some(FaultCode::BusWriteError);
+                crate::safety::SafetyVerdict {
+                    not_finite: false,
+                    clamped_any: false,
+                    fallen: self.safety.fallen(),
+                    low_voltage: self.feedback.bus_voltage_v < 9.6,
+                    over_temp: false,
+                    thermal_latched: self.safety.thermal_latched(),
+                    derating_scale: 1.0,
+                    targets_written: self.hold_pose,
+                }
+            }
+        };
+        if verdict.thermal_latched {
+            self.torque_on = false;
+        }
+        self.last_derating_scale = verdict.derating_scale;
+
+        if self.last_bus_fault.is_some() {
+            self.events.record(now_ms, LogLevel::Error, EventKind::BusError, 1);
+        }
+        if verdict.thermal_latched {
+            self.events.record(now_ms, LogLevel::Critical, EventKind::ThermalLatch, 75);
+            self.blackbox.freeze();
+        } else if verdict.over_temp {
+            self.events.record(now_ms, LogLevel::Warn, EventKind::ThermalDerate, 60);
+        }
+        if verdict.low_voltage {
+            self.events.record(now_ms, LogLevel::Warn, EventKind::LowVoltage, 96);
+        }
+        if verdict.not_finite {
+            self.events.record(now_ms, LogLevel::Error, EventKind::NotFinite, 1);
+            self.blackbox.freeze();
+        }
+
+        let loop_slow = loop_hz > 0.0 && loop_hz < 35.0;
+        let reason = self
+            .last_bus_fault
+            .or(self.safety.last_fault())
+            .or(self.last_policy_fault)
+            .or(if loop_slow {
+                Some(FaultCode::ControlLoopSlow)
+            } else {
+                None
+            });
+
+        // Microduck Invariant 5: environmental/board states NEVER mark healthy=false.
+        let healthy = reason.is_none();
+        let degraded = sensor_stale || verdict.fallen || verdict.low_voltage || verdict.over_temp;
+
+        let mut hottest_c = 0.0f32;
+        let mut hottest_id = 1u8;
+        for (idx, &t) in self.feedback.temperatures_c.iter().enumerate() {
+            if t > hottest_c {
+                hottest_c = t;
+                hottest_id = crate::config::JOINT_SPECS[idx].servo_id;
+            }
+        }
+
+        let active_policy = self
+            .policy
+            .as_ref()
+            .map(|p| p.name_bytes())
+            .unwrap_or([b'n', b'o', b'n', b'e', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+
+        let health = HealthReport {
+            healthy,
+            degraded,
+            fallen: verdict.fallen,
+            low_voltage: verdict.low_voltage,
+            sensor_stale,
+            thermal_latched: verdict.thermal_latched,
+            derating_scale: verdict.derating_scale,
+            last_reset_reason: self.reset_reason,
+            dropped_logs: self.events.dropped(),
+            bus_errors: self.bus_errors,
+            loop_hz,
+            bus_voltage_v: self.feedback.bus_voltage_v,
+            hottest_servo_c: hottest_c,
+            hottest_servo_id: hottest_id,
+            active_policy,
+            reason,
+        };
+
+        self.blackbox.push(BlackboxSample {
+            seq: self.seq,
+            t_ms: now_ms,
+            bus_voltage_v: self.feedback.bus_voltage_v,
+            hottest_servo_c: hottest_c,
+            mode: cmd.mode,
+            fallen: verdict.fallen,
+            degraded,
+            joint_pos: self.feedback.joint_pos,
+            joint_targets: verdict.targets_written,
+        });
+
+        if let Some(raw_tof) = sensor.raw_tof {
+            self.last_filtered_tof = Some(self.tof_filter.filter(raw_tof, &self.feedback.joint_pos));
+        }
+        let foot_contacts = self.foot_est.update(&self.feedback, &verdict.targets_written);
+
+        let tel = TelemetryFrame {
+            seq: self.seq,
+            t_ms: now_ms,
+            mode: cmd.mode,
+            active_source: if driving {
+                cmd.source
+            } else {
+                AuthoritySource::OperatorCli
+            },
+            healthy,
+            degraded,
+            fallen: verdict.fallen,
+            low_voltage: verdict.low_voltage,
+            sensor_stale,
+            bus_voltage_v: self.feedback.bus_voltage_v,
+            hottest_servo_c: hottest_c,
+            loop_hz,
+            imu_quat: sensor.imu_quat,
+            foot_contacts,
+            joint_pos: self.feedback.joint_pos,
+            joint_targets: verdict.targets_written,
+        };
+
+        (tel, health)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sts3215::MockSimBus;
+
+    #[test]
+    fn calib_zeros_refuses_when_torque_on_or_out_of_range_and_succeeds_in_relax() {
+        let mut ctrl = HexapodController::new(MockSimBus::default(), SafetyConfig::default(), 500);
+        // Initially torque_on=false -> succeeds at default_pose
+        let ticks = ctrl.calib_zeros(100).unwrap();
+        assert_eq!(ticks[0], 2048);
+
+        // Turn torque on -> calib_zeros must fail closed
+        ctrl.init_servos().unwrap();
+        assert!(ctrl.calib_zeros(120).is_err());
+
+        // Relax -> out-of-range joint_pos (-3.1 rad -> ~27 ticks < 512) must fail
+        ctrl.relax().unwrap();
+        ctrl.bus_mut().pos[0] = -3.1;
+        assert!(ctrl.calib_zeros(140).is_err());
+    }
+
+    #[test]
+    fn thermal_derating_scales_down_policy_delta_on_next_tick() {
+        let mut ctrl = HexapodController::new(MockSimBus::default(), SafetyConfig::default(), 500);
+        ctrl.init_servos().unwrap();
+        let sensor = SensorSample {
+            valid: true,
+            ..Default::default()
+        };
+        // Step 50 ticks (1 Hz slow_sensors cadence) at 67.5C -> derating_scale = 0.70
+        ctrl.bus_mut().temperatures_c[0] = 67.5;
+        let mut last_h = HealthReport::default();
+        for t in 1..=50u64 {
+            let (_tel, h) = ctrl.step(&sensor, t * 20, 50.0);
+            last_h = h;
+        }
+        assert!((last_h.derating_scale - 0.70).abs() < 1e-4);
+    }
+}

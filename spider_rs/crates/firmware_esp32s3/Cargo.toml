@@ -1,0 +1,25 @@
+[package]
+name = "firmware_esp32s3"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[[bin]]
+name = "firmware_esp32s3"
+harness = false
+
+[dependencies]
+spider_proto = { path = "../spider_proto", default-features = false }
+spider_core = { path = "../spider_core", default-features = false }
+esp-idf-svc = { version = "0.51", default-features = false, features = ["std", "alloc"] }
+esp-idf-hal = "0.45"
+esp-idf-sys = "0.36"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+
+[build-dependencies]
+embuild = "0.33"
+
+[profile.release]
+opt-level = "s"
