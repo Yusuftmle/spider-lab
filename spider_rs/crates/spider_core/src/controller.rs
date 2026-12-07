@@ -9,8 +9,10 @@ use crate::arbiter::CommandArbiter;
 use crate::blackbox::{BlackboxRing, EventRing};
 use crate::config::{DEFAULT_POSE_RAD, JOINT_SPECS, NUM_DOF};
 use crate::foot_contact::FootContactEstimator;
+use crate::led::{LedState, compute_led_state};
 use crate::obs::{ImuStalenessTracker, ObservationInput, build_obs_walk_69, build_obs_walk_132};
 use crate::policy::PolicyRunner;
+use crate::policy_bank::{PolicyBank, SkillSlot};
 use crate::ramp::PoseRamp;
 use crate::safety::{SafetyConfig, SafetyGuard};
 use crate::sts3215::{ActuatorBus, BusFeedback, radian_to_sts_tick};
@@ -41,7 +43,7 @@ impl Default for SensorSample {
 
 pub struct HexapodController<'a, B: ActuatorBus> {
     safety: SafetyGuard<B>,
-    policy: Option<PolicyRunner<'a>>,
+    policy_bank: PolicyBank<'a>,
     arbiter: CommandArbiter,
     ramp: PoseRamp,
     imu_tracker: ImuStalenessTracker,
@@ -94,7 +96,7 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
 
         Self {
             safety,
-            policy: None,
+            policy_bank: PolicyBank::new(),
             arbiter: CommandArbiter::new(deadman_ms),
             ramp: PoseRamp::default(),
             imu_tracker: ImuStalenessTracker::new(500),
@@ -120,10 +122,17 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
         }
     }
 
-    pub fn set_policy(&mut self, mut runner: PolicyRunner<'a>) {
-        runner.reset();
-        self.policy = Some(runner);
+    pub fn set_policy(&mut self, runner: PolicyRunner<'a>) {
+        self.register_skill(SkillSlot::Walk, runner);
+    }
+
+    pub fn register_skill(&mut self, slot: SkillSlot, runner: PolicyRunner<'a>) {
+        self.policy_bank.register(slot, runner);
         self.last_policy_fault = None;
+    }
+
+    pub fn led_state(&self, health: &HealthReport, mode: ControlMode) -> LedState {
+        compute_led_state(health, mode, self.ramp.is_active())
     }
 
     pub fn submit_command(&mut self, intent: CommandIntent, now_ms: u64) -> bool {
@@ -237,13 +246,11 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
         let driving = read_ok
             && !sensor_stale
             && !self.ramp.is_active()
-            && self.policy.is_some()
+            && self.policy_bank.has_any()
             && !matches!(cmd.mode, ControlMode::Stand | ControlMode::Relax);
 
         if driving && !self.was_driving {
-            if let Some(p) = &mut self.policy {
-                p.reset();
-            }
+            self.policy_bank.reset_all();
             self.safety.adopt_pose(self.feedback.joint_pos);
             self.last_action = [0.0; NUM_DOF];
         } else if !driving && self.was_driving {
@@ -259,7 +266,7 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
 
         self.last_policy_fault = None;
         if driving {
-            if let Some(p) = &mut self.policy {
+            if let Some(p) = self.policy_bank.select_for_mode(cmd.mode) {
                 let obs_in = ObservationInput {
                     base_ang_vel: gyro,
                     projected_gravity: grav,
@@ -366,11 +373,7 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
             }
         }
 
-        let active_policy = self
-            .policy
-            .as_ref()
-            .map(|p| p.name_bytes())
-            .unwrap_or([b'n', b'o', b'n', b'e', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        let active_policy = self.policy_bank.active_name_bytes();
 
         let health = HealthReport {
             healthy,

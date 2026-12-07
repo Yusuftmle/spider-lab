@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use esp_idf_hal::delay::BLOCK;
-use esp_idf_hal::gpio::AnyIOPin;
+use esp_idf_hal::gpio::{AnyIOPin, PinDriver};
 use esp_idf_hal::i2c::{I2cConfig, I2cDriver};
 use esp_idf_hal::peripherals::Peripherals;
 use esp_idf_hal::uart::{UartConfig, UartDriver};
@@ -22,7 +22,8 @@ use esp_idf_svc::wifi::{AccessPointConfiguration, BlockingWifi, Configuration, E
 use spider_core::controller::SensorSample;
 use spider_core::sts3215::{BusError, HalfDuplexUart};
 use spider_core::{
-    HexapodController, ImuFilter, NUM_DOF, PolicyRunner, SafetyConfig, Sts3215Bus, UartBusId,
+    HexapodController, ImuFilter, NUM_DOF, PolicyRunner, SafetyConfig, SkillSlot, Sts3215Bus,
+    UartBusId, compute_led_state, led_output_at_ms,
 };
 use spider_proto::{
     AuthoritySource, BlackboxSample, CommandIntent, ControlMode, EventKind, EventRecord,
@@ -141,6 +142,7 @@ struct SharedBridge {
     blackbox: Mutex<Vec<BlackboxSample>>,
     calib_result: Mutex<Option<Result<[u16; NUM_DOF], String>>>,
     pending_cmd: Mutex<Option<CommandIntent>>,
+    ramping: AtomicBool,
     init_req: AtomicBool,
     relax_req: AtomicBool,
     calib_req: AtomicBool,
@@ -278,6 +280,7 @@ fn main() {
         blackbox: Mutex::new(Vec::new()),
         calib_result: Mutex::new(None),
         pending_cmd: Mutex::new(None),
+        ramping: AtomicBool::new(false),
         init_req: AtomicBool::new(false),
         relax_req: AtomicBool::new(false),
         calib_req: AtomicBool::new(false),
@@ -295,14 +298,29 @@ fn main() {
             .expect("spawn rpc thread");
     }
 
-    // Core 1: USB-CDC 50 Hz telemetry streamer (isolated from Core 0)
+    // Core 1: Status LED (GPIO48) + USB-CDC 50 Hz telemetry streamer
+    let mut status_led = PinDriver::output(peripherals.pins.gpio48).ok();
     {
         let sh = shared.clone();
+        let led_start = Instant::now();
         std::thread::Builder::new()
-            .name("usb-stream".into())
+            .name("usb-led".into())
             .stack_size(6144)
             .spawn(move || loop {
-                if let Some(tel) = *sh.telemetry.lock().unwrap() {
+                let health = *sh.health.lock().unwrap();
+                let tel_opt = *sh.telemetry.lock().unwrap();
+                let mode = tel_opt.map(|t| t.mode).unwrap_or(ControlMode::Stand);
+                if let Some(pin) = status_led.as_mut() {
+                    let st = compute_led_state(&health, mode, sh.ramping.load(Ordering::Relaxed));
+                    let col = led_output_at_ms(st, led_start.elapsed().as_millis() as u64);
+                    let on = col.r > 0 || col.g > 0 || col.b > 0;
+                    if on {
+                        let _ = pin.set_high();
+                    } else {
+                        let _ = pin.set_low();
+                    }
+                }
+                if let Some(tel) = tel_opt {
                     if let Ok(line) = serde_json::to_string(&serde_json::json!({
                         "jsonrpc": "2.0",
                         "method": "robot.telemetry",
@@ -313,13 +331,34 @@ fn main() {
                 }
                 std::thread::sleep(Duration::from_millis(20));
             })
-            .expect("spawn usb streamer");
+            .expect("spawn usb+led thread");
+    }
+
+    // Core 1: Bidirectional USB-CDC command receiver (works without Wi-Fi!)
+    {
+        let sh = shared.clone();
+        std::thread::Builder::new()
+            .name("usb-rx".into())
+            .stack_size(6144)
+            .spawn(move || {
+                let stdin = std::io::stdin();
+                let mut reader = BufReader::new(stdin.lock());
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap_or(0) > 0 {
+                    if let Some(resp) = dispatch_rpc_line(line.trim(), &sh) {
+                        println!("{resp}");
+                    }
+                    line.clear();
+                }
+            })
+            .expect("spawn usb-rx thread");
     }
 
     // Core 0: Deterministic 50 Hz control loop (zero heap alloc / zero USB or Flash I/O on normal ticks)
     let runner = PolicyRunner::from_spol_bytes(POLICY_WALK_SPOL, None).expect("valid embedded .spol");
     let mut ctrl = HexapodController::with_reset_reason(bus, SafetyConfig::default(), 500, reset_reason);
-    ctrl.set_policy(runner);
+    ctrl.register_skill(SkillSlot::Walk, runner);
+    // To add a new RL skill: ctrl.register_skill(SkillSlot::Prowl, PolicyRunner::from_spol_bytes(include_bytes!("..."), None).unwrap());
 
     let period = Duration::from_millis(20);
     let started = Instant::now();
@@ -447,6 +486,64 @@ fn rpc_server_loop(shared: Arc<SharedBridge>) {
     }
 }
 
+fn dispatch_rpc_line(trimmed: &str, shared: &Arc<SharedBridge>) -> Option<String> {
+    if trimmed.is_empty() {
+        return None;
+    }
+    let req = parse_tcp_rpc_req(trimmed)?;
+    let id = req.id;
+    let resp = match req.method.as_str() {
+        "robot.health" => {
+            let h = *shared.health.lock().unwrap();
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "result": h})
+        }
+        "robot.state" => {
+            let st = *shared.telemetry.lock().unwrap();
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "result": st})
+        }
+        "robot.init" => {
+            shared.init_req.store(true, Ordering::SeqCst);
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "message": "init queued"}})
+        }
+        "robot.relax" => {
+            shared.relax_req.store(true, Ordering::SeqCst);
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "message": "relax queued"}})
+        }
+        "robot.logs" => {
+            shared.logs_req.store(true, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(25));
+            let ev = shared.events.lock().unwrap().clone();
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "result": ev})
+        }
+        "robot.blackbox" => {
+            shared.blackbox_req.store(true, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(25));
+            let bb = shared.blackbox.lock().unwrap().clone();
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "result": bb})
+        }
+        "robot.calib_zeros" => {
+            *shared.calib_result.lock().unwrap() = None;
+            shared.calib_req.store(true, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(30));
+            let fallback = [2048u16; NUM_DOF];
+            match shared.calib_result.lock().unwrap().take() {
+                Some(Ok(zero_ticks)) => serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "zero_ticks": zero_ticks, "message": "saved to NVS"}}),
+                Some(Err(e)) => serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": false, "zero_ticks": fallback, "message": e}}),
+                None => serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": false, "zero_ticks": fallback, "message": "calib timeout"}}),
+            }
+        }
+        "robot.set_command" => {
+            if let Some(cmd) = req.params {
+                *shared.pending_cmd.lock().unwrap() = Some(cmd);
+            }
+            id?;
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "message": "ok"}})
+        }
+        _ => serde_json::json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "unknown method"}}),
+    };
+    Some(resp.to_string())
+}
+
 fn handle_tcp_client(mut stream: TcpStream, shared: Arc<SharedBridge>) {
     let reader_stream = match stream.try_clone() {
         Ok(s) => s,
@@ -456,65 +553,9 @@ fn handle_tcp_client(mut stream: TcpStream, shared: Arc<SharedBridge>) {
     let mut line = String::new();
 
     while reader.read_line(&mut line).unwrap_or(0) > 0 {
-        let trimmed = line.trim();
-        if !trimmed.is_empty() {
-            if let Some(req) = parse_tcp_rpc_req(trimmed) {
-                let id = req.id;
-                let resp = match req.method.as_str() {
-                    "robot.health" => {
-                        let h = *shared.health.lock().unwrap();
-                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": h})
-                    }
-                    "robot.state" => {
-                        let st = *shared.telemetry.lock().unwrap();
-                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": st})
-                    }
-                    "robot.init" => {
-                        shared.init_req.store(true, Ordering::SeqCst);
-                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "message": "init queued"}})
-                    }
-                    "robot.relax" => {
-                        shared.relax_req.store(true, Ordering::SeqCst);
-                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "message": "relax queued"}})
-                    }
-                    "robot.logs" => {
-                        shared.logs_req.store(true, Ordering::SeqCst);
-                        std::thread::sleep(Duration::from_millis(25));
-                        let ev = shared.events.lock().unwrap().clone();
-                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": ev})
-                    }
-                    "robot.blackbox" => {
-                        shared.blackbox_req.store(true, Ordering::SeqCst);
-                        std::thread::sleep(Duration::from_millis(25));
-                        let bb = shared.blackbox.lock().unwrap().clone();
-                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": bb})
-                    }
-                    "robot.calib_zeros" => {
-                        *shared.calib_result.lock().unwrap() = None;
-                        shared.calib_req.store(true, Ordering::SeqCst);
-                        std::thread::sleep(Duration::from_millis(30));
-                        let fallback = [2048u16; NUM_DOF];
-                        match shared.calib_result.lock().unwrap().take() {
-                            Some(Ok(zero_ticks)) => serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "zero_ticks": zero_ticks, "message": "saved to NVS"}}),
-                            Some(Err(e)) => serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": false, "zero_ticks": fallback, "message": e}}),
-                            None => serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": false, "zero_ticks": fallback, "message": "calib timeout"}}),
-                        }
-                    }
-                    "robot.set_command" => {
-                        if let Some(cmd) = req.params {
-                            *shared.pending_cmd.lock().unwrap() = Some(cmd);
-                        }
-                        if id.is_none() {
-                            line.clear();
-                            continue;
-                        }
-                        serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {"accepted": true, "message": "ok"}})
-                    }
-                    _ => serde_json::json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "unknown method"}}),
-                };
-                if writeln!(stream, "{}", resp).is_err() {
-                    return;
-                }
+        if let Some(resp) = dispatch_rpc_line(line.trim(), &shared) {
+            if writeln!(stream, "{resp}").is_err() {
+                return;
             }
         }
         line.clear();

@@ -16,7 +16,7 @@ use spider_core::controller::SensorSample;
 use spider_core::sts3215::{ActuatorBus, BusError, BusFeedback};
 use spider_core::{
     DEFAULT_POSE_RAD, HexapodController, MockSimBus, NUM_DOF, POLICY_DT_S, PolicyRunner,
-    SafetyConfig,
+    SafetyConfig, SkillSlot,
 };
 use spider_proto::rpc::{
     ActionResult, CalibZerosResult, Call, Request, Response, RpcError, SafeToRestartResult, code,
@@ -46,6 +46,12 @@ struct Args {
     mujoco_addr: String,
     #[arg(long)]
     policy: Option<PathBuf>,
+    #[arg(long)]
+    prowl: Option<PathBuf>,
+    #[arg(long)]
+    threat: Option<PathBuf>,
+    #[arg(long)]
+    climb: Option<PathBuf>,
 }
 
 #[derive(Deserialize)]
@@ -235,16 +241,24 @@ async fn main() -> ExitCode {
         .init();
 
     let args = Args::parse();
-    let policy_bytes: Option<Vec<u8>> = match &args.policy {
-        Some(p) => match std::fs::read(p) {
-            Ok(b) => Some(b),
-            Err(e) => {
-                eprintln!("Failed reading policy {}: {e}", p.display());
-                return ExitCode::from(2);
-            }
-        },
-        None => None,
+    let read_opt = |p: &Option<PathBuf>| -> Result<Option<Vec<u8>>, String> {
+        match p {
+            Some(path) => std::fs::read(path)
+                .map(Some)
+                .map_err(|e| format!("Failed reading {}: {e}", path.display())),
+            None => Ok(None),
+        }
     };
+    let policy_bytes = match read_opt(&args.policy) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let prowl_bytes = read_opt(&args.prowl).unwrap_or(None);
+    let threat_bytes = read_opt(&args.threat).unwrap_or(None);
+    let climb_bytes = read_opt(&args.climb).unwrap_or(None);
 
     let bus = match args.bus {
         BusKind::Mock => SimBus::Mock(MockSimBus::default()),
@@ -280,12 +294,18 @@ async fn main() -> ExitCode {
         std::thread::Builder::new()
             .name("spider-sim-50hz".to_owned())
             .spawn(move || {
-                let policy_ref = policy_bytes.as_deref().map(|b| {
-                    PolicyRunner::from_spol_bytes(b, None).expect("valid .spol policy")
-                });
                 let mut ctrl = HexapodController::new(bus, SafetyConfig::default(), 500);
-                if let Some(runner) = policy_ref {
-                    ctrl.set_policy(runner);
+                if let Some(b) = policy_bytes.as_deref() {
+                    ctrl.register_skill(SkillSlot::Walk, PolicyRunner::from_spol_bytes(b, None).expect("valid walk .spol"));
+                }
+                if let Some(b) = prowl_bytes.as_deref() {
+                    ctrl.register_skill(SkillSlot::Prowl, PolicyRunner::from_spol_bytes(b, None).expect("valid prowl .spol"));
+                }
+                if let Some(b) = threat_bytes.as_deref() {
+                    ctrl.register_skill(SkillSlot::Threat, PolicyRunner::from_spol_bytes(b, None).expect("valid threat .spol"));
+                }
+                if let Some(b) = climb_bytes.as_deref() {
+                    ctrl.register_skill(SkillSlot::Climb, PolicyRunner::from_spol_bytes(b, None).expect("valid climb .spol"));
                 }
 
                 let period = Duration::from_secs_f32(POLICY_DT_S);
