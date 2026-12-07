@@ -10,7 +10,10 @@ use crate::blackbox::{BlackboxRing, EventRing};
 use crate::config::{DEFAULT_POSE_RAD, JOINT_SPECS, NUM_DOF};
 use crate::foot_contact::FootContactEstimator;
 use crate::led::{LedState, compute_led_state};
-use crate::obs::{ImuStalenessTracker, ObservationInput, build_obs_walk_69, build_obs_walk_132};
+use crate::obs::{
+    ImuStalenessTracker, NavObsInput, ObservationInput, build_obs_nav_90, build_obs_walk_69,
+    build_obs_walk_132,
+};
 use crate::policy::PolicyRunner;
 use crate::policy_bank::{PolicyBank, SkillSlot};
 use crate::ramp::PoseRamp;
@@ -44,6 +47,11 @@ impl Default for SensorSample {
 pub struct HexapodController<'a, B: ActuatorBus> {
     safety: SafetyGuard<B>,
     policy_bank: PolicyBank<'a>,
+    nav_policy: Option<PolicyRunner<'a>>,
+    nav_enabled: bool,
+    nav_tick_counter: u8,
+    nav_subgoal: [f32; 3],
+    prev_nav_cmd: [f32; 3],
     arbiter: CommandArbiter,
     ramp: PoseRamp,
     imu_tracker: ImuStalenessTracker,
@@ -66,6 +74,8 @@ pub struct HexapodController<'a, B: ActuatorBus> {
     slow_tick_counter: u32,
     obs_buf: [f32; 132],
     act_buf: [f32; NUM_DOF],
+    nav_obs_buf: [f32; 90],
+    nav_act_buf: [f32; 6],
 }
 
 impl<'a, B: ActuatorBus> HexapodController<'a, B> {
@@ -97,6 +107,11 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
         Self {
             safety,
             policy_bank: PolicyBank::new(),
+            nav_policy: None,
+            nav_enabled: false,
+            nav_tick_counter: 0,
+            nav_subgoal: [1.0, 0.0, 0.0],
+            prev_nav_cmd: [0.0; 3],
             arbiter: CommandArbiter::new(deadman_ms),
             ramp: PoseRamp::default(),
             imu_tracker: ImuStalenessTracker::new(500),
@@ -119,6 +134,8 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
             slow_tick_counter: 0,
             obs_buf: [0.0; 132],
             act_buf: [0.0; NUM_DOF],
+            nav_obs_buf: [0.0; 90],
+            nav_act_buf: [0.0; 6],
         }
     }
 
@@ -129,6 +146,21 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
     pub fn register_skill(&mut self, slot: SkillSlot, runner: PolicyRunner<'a>) {
         self.policy_bank.register(slot, runner);
         self.last_policy_fault = None;
+    }
+
+    pub fn set_nav_policy(&mut self, mut runner: PolicyRunner<'a>) {
+        runner.reset();
+        self.nav_policy = Some(runner);
+    }
+
+    pub fn set_nav_enabled(&mut self, enabled: bool) {
+        self.nav_enabled = enabled;
+        if enabled {
+            self.nav_tick_counter = 0;
+            if let Some(np) = &mut self.nav_policy {
+                np.reset();
+            }
+        }
     }
 
     pub fn led_state(&self, health: &HealthReport, mode: ControlMode) -> LedState {
@@ -240,6 +272,58 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
         if self.slow_tick_counter >= 50 {
             self.slow_tick_counter = 0;
             let _ = self.safety.read_slow(&mut self.feedback);
+        }
+
+        // 10 Hz Autonomous Upper-Nav GRU (every 5th tick at 50 Hz)
+        if self.nav_enabled && !sensor_stale {
+            self.nav_tick_counter = self.nav_tick_counter.wrapping_add(1);
+            if self.nav_tick_counter >= 5 {
+                self.nav_tick_counter = 0;
+                if let Some(np) = &mut self.nav_policy {
+                    let tof_sc = if let Some(t) = self.last_filtered_tof {
+                        [t.clear_left, t.clear_right, t.clear_ceil]
+                    } else {
+                        [1.0, 1.0, 1.0]
+                    };
+                    let fc = self.foot_est.update(&self.feedback, &self.hold_pose);
+                    let nav_in = NavObsInput {
+                        elevation_grid_nav: sensor.elevation_grid,
+                        tof_side_ceil: tof_sc,
+                        subgoal_polar: self.nav_subgoal,
+                        real_feet_contact: fc,
+                        imu_posture_vel: [grav[0], grav[1], grav[2], gyro[0], gyro[1], gyro[2]],
+                        body_vel_and_prev_cmd: [
+                            self.prev_nav_cmd[0],
+                            self.prev_nav_cmd[1],
+                            self.prev_nav_cmd[2],
+                            self.prev_nav_cmd[0],
+                            self.prev_nav_cmd[1],
+                            self.prev_nav_cmd[2],
+                        ],
+                        odom_progress_stall: [0.0, 0.0, 0.0],
+                    };
+                    build_obs_nav_90(&nav_in, &mut self.nav_obs_buf);
+                    if np.obs_dim() == 90
+                        && np.action_dim() >= 3
+                        && np.forward(&self.nav_obs_buf, &mut self.nav_act_buf[..np.action_dim()]).is_ok()
+                    {
+                        let vx = self.nav_act_buf[0].clamp(-0.5, 0.5);
+                        let vy = self.nav_act_buf[1].clamp(-0.35, 0.35);
+                        let wz = self.nav_act_buf[2].clamp(-0.8, 0.8);
+                        self.prev_nav_cmd = [vx, vy, wz];
+                        let _ = self.arbiter.submit(
+                            CommandIntent {
+                                vx,
+                                vy,
+                                wz,
+                                mode: ControlMode::Walk,
+                                source: AuthoritySource::AutonomousNav,
+                            },
+                            now_ms,
+                        );
+                    }
+                }
+            }
         }
 
         let (cmd, _deadman_tripped) = self.arbiter.evaluate(now_ms);
@@ -476,5 +560,41 @@ mod tests {
             last_h = h;
         }
         assert!((last_h.derating_scale - 0.70).abs() < 1e-4);
+    }
+
+    #[test]
+    fn nav_gru_runs_at_10hz_and_operator_cli_preempts() {
+        let nav_bytes = std::fs::read("../../policies/policy_nav_gru.spol").expect("policy_nav_gru.spol");
+        let nav_runner = PolicyRunner::from_spol_bytes(&nav_bytes, None).unwrap();
+        let mut ctrl = HexapodController::new(MockSimBus::default(), SafetyConfig::default(), 500);
+        ctrl.init_servos().unwrap();
+        ctrl.set_nav_policy(nav_runner);
+        ctrl.set_nav_enabled(true);
+
+        let sensor = SensorSample {
+            valid: true,
+            ..Default::default()
+        };
+        // Step 60 ticks so 1.0s init ramp completes and 10 Hz nav ticks fire
+        let mut last_tel = None;
+        for t in 1..=60u64 {
+            let (tel, _) = ctrl.step(&sensor, t * 20, 50.0);
+            last_tel = Some(tel);
+        }
+        assert_eq!(last_tel.unwrap().mode, ControlMode::Walk);
+
+        // OperatorCli preempts AutonomousNav immediately
+        assert!(ctrl.submit_command(
+            CommandIntent {
+                vx: 0.0,
+                vy: 0.0,
+                wz: 0.0,
+                mode: ControlMode::Stand,
+                source: AuthoritySource::OperatorCli,
+            },
+            1220,
+        ));
+        let (tel_cli, _) = ctrl.step(&sensor, 1220, 50.0);
+        assert_eq!(tel_cli.mode, ControlMode::Stand);
     }
 }

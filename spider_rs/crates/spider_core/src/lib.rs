@@ -30,8 +30,8 @@ pub use foot_contact::FootContactEstimator;
 pub use imu_filter::ImuFilter;
 pub use led::{LedColor, LedPattern, LedState, compute_led_state, led_output_at_ms};
 pub use obs::{
-    ImuStalenessTracker, ObservationInput, build_obs_walk_69, build_obs_walk_132,
-    tof_8x8_to_elevation_63,
+    ImuStalenessTracker, NavObsInput, ObservationInput, build_obs_nav_90, build_obs_walk_69,
+    build_obs_walk_132, tof_8x8_to_elevation_63,
 };
 pub use policy::{PolicyError, PolicyRunner};
 pub use policy_bank::{PolicyBank, SkillSlot};

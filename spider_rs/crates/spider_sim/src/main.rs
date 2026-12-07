@@ -52,6 +52,8 @@ struct Args {
     threat: Option<PathBuf>,
     #[arg(long)]
     climb: Option<PathBuf>,
+    #[arg(long)]
+    nav_policy: Option<PathBuf>,
 }
 
 #[derive(Deserialize)]
@@ -259,6 +261,7 @@ async fn main() -> ExitCode {
     let prowl_bytes = read_opt(&args.prowl).unwrap_or(None);
     let threat_bytes = read_opt(&args.threat).unwrap_or(None);
     let climb_bytes = read_opt(&args.climb).unwrap_or(None);
+    let nav_bytes = read_opt(&args.nav_policy).unwrap_or(None);
 
     let bus = match args.bus {
         BusKind::Mock => SimBus::Mock(MockSimBus::default()),
@@ -306,6 +309,10 @@ async fn main() -> ExitCode {
                 }
                 if let Some(b) = climb_bytes.as_deref() {
                     ctrl.register_skill(SkillSlot::Climb, PolicyRunner::from_spol_bytes(b, None).expect("valid climb .spol"));
+                }
+                if let Some(b) = nav_bytes.as_deref() {
+                    ctrl.set_nav_policy(PolicyRunner::from_spol_bytes(b, None).expect("valid nav .spol"));
+                    ctrl.set_nav_enabled(true);
                 }
 
                 let period = Duration::from_secs_f32(POLICY_DT_S);

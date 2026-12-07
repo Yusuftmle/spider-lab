@@ -4,7 +4,7 @@
 //!   (zero heap allocation on normal ticks; zero USB/Flash blocking on Core 0).
 //! - Core 1: Wi-Fi AP + TCP JSON-RPC (`:9201`), USB-CDC 50 Hz telemetry streamer, NVS `zero_ticks`, A/B OTA gate.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -18,7 +18,9 @@ use esp_idf_hal::uart::{UartConfig, UartDriver};
 use esp_idf_hal::units::Hertz;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::nvs::{EspDefaultNvsPartition, EspNvs, NvsDefault};
+use esp_idf_svc::ota::EspOta;
 use esp_idf_svc::wifi::{AccessPointConfiguration, BlockingWifi, Configuration, EspWifi};
+use sha2::{Digest, Sha256};
 use spider_core::controller::SensorSample;
 use spider_core::sts3215::{BusError, HalfDuplexUart};
 use spider_core::{
@@ -298,6 +300,16 @@ fn main() {
             .expect("spawn rpc thread");
     }
 
+    // Core 1: Fail-closed Wi-Fi TCP OTA server (:9202)
+    {
+        let sh = shared.clone();
+        std::thread::Builder::new()
+            .name("ota-srv".into())
+            .stack_size(8192)
+            .spawn(move || ota_server_loop(sh))
+            .expect("spawn ota thread");
+    }
+
     // Core 1: Status LED (GPIO48) + USB-CDC 50 Hz telemetry streamer
     let mut status_led = PinDriver::output(peripherals.pins.gpio48).ok();
     {
@@ -484,6 +496,103 @@ fn rpc_server_loop(shared: Arc<SharedBridge>) {
         let sh = shared.clone();
         std::thread::spawn(move || handle_tcp_client(stream, sh));
     }
+}
+
+fn ota_server_loop(shared: Arc<SharedBridge>) {
+    let listener = TcpListener::bind("0.0.0.0:9202").expect("bind 9202");
+    for stream in listener.incoming().flatten() {
+        handle_ota_client(stream, &shared);
+    }
+}
+
+fn handle_ota_client(mut stream: TcpStream, shared: &Arc<SharedBridge>) {
+    let mode = shared
+        .telemetry
+        .lock()
+        .unwrap()
+        .map(|t| t.mode)
+        .unwrap_or(ControlMode::Stand);
+    if !matches!(mode, ControlMode::Stand | ControlMode::Relax) {
+        let _ = writeln!(stream, "ERR: robot must be in Stand or Relax before OTA");
+        return;
+    }
+
+    let mut reader = BufReader::new(match stream.try_clone() {
+        Ok(s) => s,
+        Err(_) => return,
+    });
+    let mut header = String::new();
+    if reader.read_line(&mut header).unwrap_or(0) == 0 {
+        return;
+    }
+    let size = extract_json_num_str(header.trim(), "size")
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(0);
+    let expected_sha = match extract_json_str(header.trim(), "sha256") {
+        Some(s) if s.len() == 64 => s.to_ascii_lowercase(),
+        _ => {
+            let _ = writeln!(stream, "ERR: invalid sha256 header");
+            return;
+        }
+    };
+    if size == 0 || size > 0x1E0000 {
+        let _ = writeln!(stream, "ERR: invalid OTA image size {size}");
+        return;
+    }
+
+    let mut ota = match EspOta::new() {
+        Ok(o) => o,
+        Err(e) => {
+            let _ = writeln!(stream, "ERR: EspOta::new failed: {e:?}");
+            return;
+        }
+    };
+    let mut update = match ota.initiate_update() {
+        Ok(u) => u,
+        Err(e) => {
+            let _ = writeln!(stream, "ERR: initiate_update failed: {e:?}");
+            return;
+        }
+    };
+
+    let mut hasher = Sha256::new();
+    let mut remaining = size;
+    let mut buf = [0u8; 4096];
+    while remaining > 0 {
+        let to_read = remaining.min(buf.len());
+        match reader.read(&mut buf[..to_read]) {
+            Ok(0) | Err(_) => {
+                let _ = update.abort();
+                let _ = writeln!(stream, "ERR: truncated OTA stream");
+                return;
+            }
+            Ok(n) => {
+                hasher.update(&buf[..n]);
+                if let Err(e) = update.write(&buf[..n]) {
+                    let _ = update.abort();
+                    let _ = writeln!(stream, "ERR: flash write failed: {e:?}");
+                    return;
+                }
+                remaining -= n;
+            }
+        }
+    }
+
+    let actual_sha = hex::encode(hasher.finalize());
+    if actual_sha != expected_sha {
+        let _ = update.abort();
+        let _ = writeln!(stream, "ERR: sha256 mismatch");
+        return;
+    }
+
+    if let Err(e) = update.complete() {
+        let _ = writeln!(stream, "ERR: ota complete failed: {e:?}");
+        return;
+    }
+    let _ = writeln!(stream, "OK: rebooting");
+    let _ = stream.flush();
+    std::thread::sleep(Duration::from_millis(200));
+    esp_idf_hal::reset::restart();
 }
 
 fn dispatch_rpc_line(trimmed: &str, shared: &Arc<SharedBridge>) -> Option<String> {

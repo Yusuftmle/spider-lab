@@ -5,8 +5,8 @@ One shared `#![no_std]`, zero-heap-allocation control core (`spider_core`) runs 
 
 > [!WARNING]
 > **Compiled for Silicon, Not Yet Physically Flashed:**
-> - **Verified:** `spider_proto`, `spider_core` (`#![no_std]`), `spider_sim`, `spider_link`, `spider_ctl`, and `xtask` pass **26/26** unit tests, `< 1e-6` policy parity, and closed-loop 1:1 MuJoCo simulation (`49.99 Hz`). `firmware_esp32s3` (`xtensa-esp32s3-espidf`, `esp-idf v5.3.2`) compiles cleanly to a **`1,960,928 byte` (~1.87 MB)** release ELF.
-> - **Unverified on Hardware:** The ELF has **not yet been flashed** to a physical ESP32-S3 board or run against live STS3215 / MPU6050 / VL53L8CX / GPIO48 LED hardware. Verify the `.bin` image fits inside the `0x1E0000` (`1,966,080 byte`) OTA slot during first flash; VL53L8CX ST ULD I2C read hook awaits physical sensor bring-up.
+> - **Verified:** `spider_proto`, `spider_core` (`#![no_std]`), `spider_sim`, `spider_link`, `spider_ctl`, and `xtask` pass **28/28** unit tests, `< 1e-6` policy parity, and closed-loop 1:1 MuJoCo simulation (`49.99 Hz`). `firmware_esp32s3` (`xtensa-esp32s3-espidf`, `esp-idf v5.3.2`) compiles cleanly to a **`1,973,984 byte` (~1.88 MB)** release ELF.
+> - **Unverified on Hardware:** The ELF has **not yet been flashed** to a physical ESP32-S3 board or run against live STS3215 / MPU6050 / VL53L8CX / GPIO48 LED hardware. Note that `1,973,984 bytes` is close to a standard `0x1E0000` (`1,966,080 byte`) OTA slot — verify `.bin` size (`espflash save-image` / `ota-upload`) and partition table sizing during first flash; VL53L8CX ST ULD I2C read hook awaits physical sensor bring-up.
 
 ---
 
@@ -73,6 +73,8 @@ flowchart TB
   - `led.rs` drives chassis status patterns (Red fast-blink fault, Amber degraded, Blue slow-blink `Relax`, Green slow-blink ramp, Green solid ready) via `GPIO48` on Core 1.
   - `PolicyBank` (`Walk`, `Prowl`, `Threat`, `Climb`) lets you register new `.spol` RL skills in one line (`register_skill` / `spider_sim --prowl ...`) with automatic `reset()` and safe fallback to `Walk`.
   - Bidirectional USB-CDC (`usb-rx` + `usb-led`) shares the exact same JSON-RPC handler as Wi-Fi `:9201` so full control works over USB without Wi-Fi.
+  - **10 Hz Autonomous Upper-Nav GRU Loop:** `build_obs_nav_90` runs every 5th 50 Hz tick (`10 Hz`) inside `SpiderController` (`AuthoritySource::AutonomousNav`), feeding `(vx, vy, wz)` velocity commands into the lower locomotion policy (`spider_sim --nav-policy <path.spol>`), with instant preemption when operator/gamepad authority takes over.
+  - **Fail-Closed Wi-Fi TCP OTA:** Core 1 `ota-srv` listens on `0.0.0.0:9202`, requires `Stand` or `Relax` mode before flashing, streams chunks into `EspOta` with running `Sha256` verification, aborts on digest mismatch or truncation, and triggers `esp_idf_hal::reset::restart()` via `spider-ctl ota-upload --ota-addr <ip:9202> --bin <path.bin>`.
   - `esp_reset_reason()` reports `PowerOn` / `Brownout` / `Watchdog` / `Panic` on boot.
 
 ---
@@ -82,8 +84,8 @@ flowchart TB
 | Check | Result |
 |---|---|
 | Strict `#![no_std]` (`spider_proto`, `spider_core`) | `cargo check --no-default-features` **PASS** |
-| Workspace unit tests (`cargo test --workspace`) | **26 / 26 PASS** |
-| `firmware_esp32s3` (`xtensa-esp32s3-espidf` release) | **PASS** — `1,960,928 byte` (~1.87 MB) ELF (`esp-idf v5.3.2` + `141.25 KB` `policy_walk.spol`) |
+| Workspace unit tests (`cargo test --workspace`) | **28 / 28 PASS** |
+| `firmware_esp32s3` (`xtensa-esp32s3-espidf` release) | **PASS** — `1,973,984 byte` (~1.88 MB) ELF (`esp-idf v5.3.2` + `141.25 KB` `policy_walk.spol`) |
 | `policy_walk.spol` (141.25 KB, 132D Dense) | Parity `max_abs_diff = 8.345e-7`, **40.70 µs / inference** |
 | `policy_nav_gru.spol` (585.89 KB, 90D GRU) | Parity `max_abs_diff = 7.525e-7`, **171.94 µs / inference** |
 | Closed-loop MuJoCo (`spider_sim --bus mujoco`) | `49.99 Hz`, `0` bus errors, `vx=0.5` walked `+0.90 m` in `3 s` |

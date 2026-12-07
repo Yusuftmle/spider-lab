@@ -651,8 +651,10 @@ name = "spider_ctl"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "hex",
  "serde",
  "serde_json",
+ "sha2",
  "spider_core",
  "spider_proto",
  "tokio",

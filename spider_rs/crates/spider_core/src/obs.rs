@@ -58,6 +58,28 @@ pub fn build_obs_walk_132(input: &ObservationInput, out: &mut [f32; 132]) {
     out[69..132].copy_from_slice(&input.elevation_grid);
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct NavObsInput {
+    pub elevation_grid_nav: [f32; 63],
+    pub tof_side_ceil: [f32; 3],
+    pub subgoal_polar: [f32; 3],
+    pub real_feet_contact: [f32; 6],
+    pub imu_posture_vel: [f32; 6],
+    pub body_vel_and_prev_cmd: [f32; 6],
+    pub odom_progress_stall: [f32; 3],
+}
+
+/// Builds 90D observation vector matching `apps/web_demo/public/assets/hexapod_cad/policy_nav_gru.json`.
+pub fn build_obs_nav_90(input: &NavObsInput, out: &mut [f32; 90]) {
+    out[0..63].copy_from_slice(&input.elevation_grid_nav);
+    out[63..66].copy_from_slice(&input.tof_side_ceil);
+    out[66..69].copy_from_slice(&input.subgoal_polar);
+    out[69..75].copy_from_slice(&input.real_feet_contact);
+    out[75..81].copy_from_slice(&input.imu_posture_vel);
+    out[81..87].copy_from_slice(&input.body_vel_and_prev_cmd);
+    out[87..90].copy_from_slice(&input.odom_progress_stall);
+}
+
 /// Projects VL53L5CX / VL53L8CX 8x8 forward depth readings (mm) into a 9x7 (63D)
 /// local elevation offset map relative to nominal standing height.
 pub fn tof_8x8_to_elevation_63(tof_mm: &[i16; 64], nominal_height_m: f32) -> [f32; 63] {

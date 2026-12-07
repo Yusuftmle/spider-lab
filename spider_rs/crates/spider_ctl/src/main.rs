@@ -1,10 +1,13 @@
 //! `spider_ctl` — Unified operator CLI for `spider_sim` and `firmware_esp32s3` (over Wi-Fi/TCP).
 
+use std::io::{BufRead, BufReader as StdBufReader, Write};
+use std::net::TcpStream as StdTcpStream;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
+use sha2::{Digest, Sha256};
 use spider_core::PolicyRunner;
 use spider_proto::rpc::{ActionResult, CalibZerosResult, Call, Id, Request, Response};
 use spider_proto::{
@@ -65,6 +68,31 @@ enum Cmd {
     },
     /// Capture current Relax pose as 18-servo zero_ticks
     CalibZeros,
+    /// Upload a firmware .bin image over Wi-Fi TCP OTA (:9202) with SHA-256 verification
+    OtaUpload {
+        #[arg(long, default_value = "192.168.71.1:9202")]
+        ota_addr: String,
+        #[arg(long)]
+        bin: PathBuf,
+    },
+}
+
+fn upload_ota_bytes(ota_addr: &str, bytes: &[u8]) -> Result<String, String> {
+    let sha = hex::encode(Sha256::digest(bytes));
+    let mut stream = StdTcpStream::connect(ota_addr).map_err(|e| format!("{ota_addr}: {e}"))?;
+    let header = serde_json::json!({"size": bytes.len(), "sha256": sha});
+    writeln!(stream, "{header}").map_err(|e| e.to_string())?;
+    stream.write_all(bytes).map_err(|e| e.to_string())?;
+    stream.flush().map_err(|e| e.to_string())?;
+    let mut reader = StdBufReader::new(stream);
+    let mut reply = String::new();
+    reader.read_line(&mut reply).map_err(|e| e.to_string())?;
+    let trimmed = reply.trim().to_owned();
+    if trimmed.starts_with("OK:") {
+        Ok(trimmed)
+    } else {
+        Err(trimmed)
+    }
 }
 
 fn parse_mode(raw: &str) -> Result<ControlMode, String> {
@@ -302,5 +330,58 @@ async fn main() -> ExitCode {
                 ExitCode::from(3)
             }
         },
+        Cmd::OtaUpload { ota_addr, bin } => match std::fs::read(&bin) {
+            Ok(bytes) => match upload_ota_bytes(&ota_addr, &bytes) {
+                Ok(msg) => {
+                    println!("[OTA OK] {msg}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("[OTA FAILED] {e}");
+                    ExitCode::from(2)
+                }
+            },
+            Err(e) => {
+                eprintln!("Read {}: {e}", bin.display());
+                ExitCode::from(2)
+            }
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+    use std::net::TcpListener;
+
+    #[test]
+    fn ota_upload_streams_sha256_and_handles_ok_and_error() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap().to_string();
+
+        let srv = std::thread::spawn(move || {
+            for (idx, stream) in listener.incoming().flatten().take(2).enumerate() {
+                let mut s = stream;
+                let mut r = StdBufReader::new(s.try_clone().unwrap());
+                let mut hdr = String::new();
+                r.read_line(&mut hdr).unwrap();
+                let v: serde_json::Value = serde_json::from_str(hdr.trim()).unwrap();
+                let sz = v["size"].as_u64().unwrap() as usize;
+                let mut payload = vec![0u8; sz];
+                r.read_exact(&mut payload).unwrap();
+                if idx == 0 {
+                    writeln!(s, "OK: rebooting").unwrap();
+                } else {
+                    writeln!(s, "ERR: sha256 mismatch").unwrap();
+                }
+            }
+        });
+
+        let ok = upload_ota_bytes(&addr, b"firmware-bin-payload").unwrap();
+        assert_eq!(ok, "OK: rebooting");
+        let err = upload_ota_bytes(&addr, b"tampered-payload").unwrap_err();
+        assert!(err.contains("sha256 mismatch"));
+        srv.join().unwrap();
     }
 }
