@@ -208,7 +208,7 @@ No CAD bundle can be sealed or deployed to hardware unless all five gates pass s
 Pure PPO in high-DOF legged spaces (24-DOF Octopod) frequently collapses into a *"stand still and don't fall"* local minimum under uncoordinated exploration noise. By training a `128×128 ELU` policy with **stratified, balanced Curriculum DAgger** against a kinematic tetrapod expert, Spider Lab recovers full omnidirectional velocity tracking and high-impact disturbance rejection.
 
 ### BAM v3 Electromechanical Actuator & Backlash Engine ([packages/core/actuator_bam.py](packages/core/actuator_bam.py))
-Joint torques in training and simulation pass through a vectorized electromechanical model (`BAMActuatorConfig` default and `for_sts3215_mini()` profiles, calibrated alongside the WiredWhite STS3215 powertrain model):
+Joint torques in training and simulation pass through a vectorized electromechanical model (`BAMActuatorConfig` default and `for_sts3215_mini()` profiles), calibrated 1:1 against the **[WiredWhite 18-DOF Hexapod Servo Torque, BAM Dynamics & Power Distribution Calculator](https://wiredwhite.com/calcs/18-dof-hexapod-servo-torque-bam-dynamics-power-distribution-calculator/)** (verified in [tests/test_actuator_bam.py](tests/test_actuator_bam.py) and documented in [docs/implementation/12-hardware-powertrain-and-cad-constraints.md](docs/implementation/12-hardware-powertrain-and-cad-constraints.md) & [docs/implementation/13-bam-actuator-fall-prevention-and-vision-navigation.md](docs/implementation/13-bam-actuator-fall-prevention-and-vision-navigation.md)):
 - **Battery & Voltage Sag:** `12.0 V` nominal 3S LiPo (`9.0 V` floor), `0.012 V/(N·m)` bus sag gain.
 - **Motor Constants:** `kt = 1.65 N·m/A`, `ke = 0.72 V·s/rad`, `R_wind = 1.05 Ω` in the default profile (`kt = 1.35 N·m/A`, `ke = 0.68 V·s/rad`, `R_wind = 1.10 Ω` in `for_sts3215_mini()`).
 - **Gearbox & Backlash:** Coulomb (`0.035 N·m`) + Stribeck (`0.025 N·m`) friction, `4%` gear mesh loss, and `±0.8°` (`0.014 rad`) mechanical backlash dead-band hysteresis.
@@ -358,6 +358,11 @@ spider-robot/
 
 ## 🙏 Acknowledgements & References
 
+- **[WiredWhite](https://wiredwhite.com/)** — **[18-DOF Hexapod Servo Torque, BAM Dynamics & Power Distribution Calculator](https://wiredwhite.com/calcs/18-dof-hexapod-servo-torque-bam-dynamics-power-distribution-calculator/):** Used as our electromechanical powertrain sizing and Sim-to-Real calibration reference (3S LiPo voltage sag, Back-EMF torque ceiling, Stribeck gearbox friction, and STS3215 thermal/torque margins). Referenced and implemented across:
+  - **Actuator Model & Parity Verification:** [packages/core/actuator_bam.py](packages/core/actuator_bam.py) and [tests/test_actuator_bam.py](tests/test_actuator_bam.py) (`test_bam_actuator_wiredwhite_parity`)
+  - **RL Sim-to-Real Training (BAM v2):** [packages/algos/motion_engine/train_hexapod_parkour_sim2real_bamv2.py](packages/algos/motion_engine/train_hexapod_parkour_sim2real_bamv2.py)
+  - **Browser Sim2Web Physics & Powertrain Telemetry:** [apps/web_demo/src/physics.ts](apps/web_demo/src/physics.ts), [apps/web_demo/src/presentation.ts](apps/web_demo/src/presentation.ts), and [apps/web_demo/webinar.html](apps/web_demo/webinar.html)
+  - **Powertrain & CAD Constraint Calculations:** [docs/implementation/12-hardware-powertrain-and-cad-constraints.md](docs/implementation/12-hardware-powertrain-and-cad-constraints.md) and [docs/implementation/13-bam-actuator-fall-prevention-and-vision-navigation.md](docs/implementation/13-bam-actuator-fall-prevention-and-vision-navigation.md)
 - **[Microduck](https://github.com/apirrone/microduck):** Inspired the isolated 3-process Rust runtime architecture (`robotd` / `sensord` / `linkd`), the shared multi-skill observation contract, and the backlash hysteresis modeling in our Sim-to-Real actuator stack.
 
 ---
