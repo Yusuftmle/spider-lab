@@ -17,9 +17,9 @@
     "stand_belly_height_mm": 35.91
   },
   "stats": {
-    "solid_100_parts_mass_g": 922.9,
-    "realistic_print_35pct_mass_g": 627.6,
-    "total_estimated_mass_g": 1918.6,
+    "solid_100_parts_mass_g": 920.9,
+    "realistic_print_35pct_mass_g": 626.2,
+    "total_estimated_mass_g": 1917.2,
     "overall_bbox_mm": [
       418.7,
       411.7,
@@ -58,7 +58,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 30.1
+      "mass_solid_1pc_g": 28.6
     },
     "03_BRAIN_SLED": {
       "qty": 1,
@@ -91,7 +91,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 94.4
+      "mass_solid_1pc_g": 93.9
     },
     "05_SKID_RAILS": {
       "qty": 1,

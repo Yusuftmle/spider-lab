@@ -7,7 +7,7 @@ use spider_proto::{
 
 use crate::arbiter::CommandArbiter;
 use crate::blackbox::{BlackboxRing, EventRing};
-use crate::config::{DEFAULT_POSE_RAD, JOINT_SPECS, NUM_DOF};
+use crate::config::{DEFAULT_POSE_RAD, FOLD_POSE_RAD, JOINT_SPECS, NUM_DOF};
 use crate::foot_contact::FootContactEstimator;
 use crate::led::{LedState, compute_led_state};
 use crate::obs::{
@@ -72,6 +72,8 @@ pub struct HexapodController<'a, B: ActuatorBus> {
     last_bus_fault: Option<FaultCode>,
     last_policy_fault: Option<FaultCode>,
     slow_tick_counter: u32,
+    over_temp_ticks: u16,
+    thermal_auto_relaxed: bool,
     obs_buf: [f32; 132],
     act_buf: [f32; NUM_DOF],
     nav_obs_buf: [f32; 90],
@@ -132,6 +134,8 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
             last_bus_fault: None,
             last_policy_fault: None,
             slow_tick_counter: 0,
+            over_temp_ticks: 0,
+            thermal_auto_relaxed: false,
             obs_buf: [0.0; 132],
             act_buf: [0.0; NUM_DOF],
             nav_obs_buf: [0.0; 90],
@@ -331,7 +335,10 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
             && !sensor_stale
             && !self.ramp.is_active()
             && self.policy_bank.has_any()
-            && !matches!(cmd.mode, ControlMode::Stand | ControlMode::Relax);
+            && !matches!(
+                cmd.mode,
+                ControlMode::Stand | ControlMode::Relax | ControlMode::Wave | ControlMode::Fold
+            );
 
         if driving && !self.was_driving {
             self.policy_bank.reset_all();
@@ -344,6 +351,40 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
 
         let mut goals = if let Some(ramp_pose) = self.ramp.next_pose() {
             ramp_pose
+        } else if self.torque_on && !driving {
+            let t_s = (now_ms as f32) * 0.001;
+            match cmd.mode {
+                ControlMode::Fold => FOLD_POSE_RAD,
+                ControlMode::Wave => {
+                    let mut p = DEFAULT_POSE_RAD;
+                    // Lift front-right leg (R1: indices 3, 4, 5) and wave playfully
+                    let wave = libm::sinf(t_s * 8.8);
+                    p[3] = (0.25 + 0.35 * wave).clamp(JOINT_SPECS[3].limit_min_rad, JOINT_SPECS[3].limit_max_rad);
+                    p[4] = (-1.15f32).clamp(JOINT_SPECS[4].limit_min_rad, JOINT_SPECS[4].limit_max_rad);
+                    p[5] = (1.15 + 0.25 * wave).clamp(JOINT_SPECS[5].limit_min_rad, JOINT_SPECS[5].limit_max_rad);
+                    p
+                }
+                ControlMode::Stand => {
+                    let mut p = DEFAULT_POSE_RAD;
+                    // Gentle 0.3 Hz idle breathing + ToF curiosity pitch lift on front legs
+                    let breath = 0.025 * libm::sinf(t_s * 1.885);
+                    let curious = self
+                        .last_filtered_tof
+                        .map(|t| t.clear_ceil_ahead < 0.25 || t.clear_left < 0.25 || t.clear_right < 0.25)
+                        .unwrap_or(false);
+                    for leg in 0..6 {
+                        let hip = leg * 3 + 1;
+                        let knee = leg * 3 + 2;
+                        let pitch_curious = if curious && leg < 2 { -0.08 } else { 0.0 };
+                        p[hip] = (p[hip] + breath + pitch_curious)
+                            .clamp(JOINT_SPECS[hip].limit_min_rad, JOINT_SPECS[hip].limit_max_rad);
+                        p[knee] = (p[knee] - breath)
+                            .clamp(JOINT_SPECS[knee].limit_min_rad, JOINT_SPECS[knee].limit_max_rad);
+                    }
+                    p
+                }
+                _ => self.hold_pose,
+            }
         } else {
             self.hold_pose
         };
@@ -415,6 +456,27 @@ impl<'a, B: ActuatorBus> HexapodController<'a, B> {
             self.torque_on = false;
         }
         self.last_derating_scale = verdict.derating_scale;
+
+        if verdict.over_temp {
+            self.over_temp_ticks = self.over_temp_ticks.saturating_add(1);
+            if self.over_temp_ticks >= 250 && driving && !self.thermal_auto_relaxed {
+                self.thermal_auto_relaxed = true;
+                let _ = self.arbiter.submit(
+                    CommandIntent {
+                        vx: 0.0,
+                        vy: 0.0,
+                        wz: 0.0,
+                        mode: ControlMode::Relax,
+                        source: AuthoritySource::OperatorCli,
+                    },
+                    now_ms,
+                );
+                self.events.record(now_ms, LogLevel::Warn, EventKind::ThermalDerate, 65);
+            }
+        } else {
+            self.over_temp_ticks = 0;
+            self.thermal_auto_relaxed = false;
+        }
 
         if self.last_bus_fault.is_some() {
             self.events.record(now_ms, LogLevel::Error, EventKind::BusError, 1);
@@ -596,5 +658,129 @@ mod tests {
         ));
         let (tel_cli, _) = ctrl.step(&sensor, 1220, 50.0);
         assert_eq!(tel_cli.mode, ControlMode::Stand);
+    }
+
+    #[test]
+    fn wave_and_fold_modes_produce_valid_joint_targets() {
+        let mut ctrl = HexapodController::new(MockSimBus::default(), SafetyConfig::default(), 2000);
+        ctrl.init_servos().unwrap();
+        let sensor = SensorSample {
+            valid: true,
+            ..Default::default()
+        };
+        for t in 1..=52u64 {
+            let _ = ctrl.step(&sensor, t * 20, 50.0);
+        }
+
+        assert!(ctrl.submit_command(
+            CommandIntent {
+                vx: 0.0,
+                vy: 0.0,
+                wz: 0.0,
+                mode: ControlMode::Wave,
+                source: AuthoritySource::OperatorCli,
+            },
+            1060,
+        ));
+        let (tel_wave, _) = ctrl.step(&sensor, 1080, 50.0);
+        assert_eq!(tel_wave.mode, ControlMode::Wave);
+        for i in 0..NUM_DOF {
+            assert!(tel_wave.joint_targets[i].is_finite());
+            assert!(tel_wave.joint_targets[i] >= JOINT_SPECS[i].limit_min_rad);
+            assert!(tel_wave.joint_targets[i] <= JOINT_SPECS[i].limit_max_rad);
+        }
+
+        assert!(ctrl.submit_command(
+            CommandIntent {
+                vx: 0.0,
+                vy: 0.0,
+                wz: 0.0,
+                mode: ControlMode::Fold,
+                source: AuthoritySource::OperatorCli,
+            },
+            1100,
+        ));
+        let (tel_fold, _) = ctrl.step(&sensor, 1120, 50.0);
+        assert_eq!(tel_fold.mode, ControlMode::Fold);
+        for i in 0..NUM_DOF {
+            assert!(tel_fold.joint_targets[i].is_finite());
+            assert!(tel_fold.joint_targets[i] >= JOINT_SPECS[i].limit_min_rad);
+            assert!(tel_fold.joint_targets[i] <= JOINT_SPECS[i].limit_max_rad);
+        }
+    }
+
+    #[test]
+    fn stand_idle_breathing_and_tof_curiosity_modulate_pose() {
+        let mut ctrl = HexapodController::new(MockSimBus::default(), SafetyConfig::default(), 2000);
+        ctrl.init_servos().unwrap();
+        let sensor_far = SensorSample {
+            valid: true,
+            ..Default::default()
+        };
+        for t in 1..=52u64 {
+            let _ = ctrl.step(&sensor_far, t * 20, 50.0);
+        }
+        assert!(ctrl.submit_command(
+            CommandIntent {
+                vx: 0.0,
+                vy: 0.0,
+                wz: 0.0,
+                mode: ControlMode::Stand,
+                source: AuthoritySource::OperatorCli,
+            },
+            1060,
+        ));
+        let (tel_a, _) = ctrl.step(&sensor_far, 1080, 50.0);
+        let (tel_b, _) = ctrl.step(&sensor_far, 1500, 50.0);
+        assert!((tel_a.joint_targets[1] - tel_b.joint_targets[1]).abs() > 1e-4);
+
+        let sensor_near = SensorSample {
+            valid: true,
+            raw_tof: Some(crate::tof_filter::RawToFReading {
+                clear_left: 0.15,
+                clear_right: 0.50,
+                clear_ceil: 0.80,
+                clear_ceil_ahead: Some(0.15),
+            }),
+            ..Default::default()
+        };
+        let _ = ctrl.step(&sensor_near, 1520, 50.0);
+        let (tel_near, _) = ctrl.step(&sensor_near, 1540, 50.0);
+        assert!(tel_near.joint_targets[1] < DEFAULT_POSE_RAD[1]);
+    }
+
+    #[test]
+    fn sustained_over_temp_triggers_thermal_auto_relax() {
+        let walk_bytes = std::fs::read("../../policies/policy_walk.spol").expect("policy_walk.spol");
+        let runner = PolicyRunner::from_spol_bytes(&walk_bytes, None).unwrap();
+        let mut ctrl = HexapodController::new(MockSimBus::default(), SafetyConfig::default(), 10000);
+        ctrl.set_policy(runner);
+        ctrl.init_servos().unwrap();
+        let sensor = SensorSample {
+            valid: true,
+            ..Default::default()
+        };
+        for t in 1..=52u64 {
+            let _ = ctrl.step(&sensor, t * 20, 50.0);
+        }
+        assert!(ctrl.submit_command(
+            CommandIntent {
+                vx: 0.2,
+                vy: 0.0,
+                wz: 0.0,
+                mode: ControlMode::Walk,
+                source: AuthoritySource::OperatorCli,
+            },
+            1060,
+        ));
+        ctrl.bus_mut().temperatures_c[0] = 65.0;
+        let mut last_mode = ControlMode::Walk;
+        for t in 54..=400u64 {
+            let mut live_sensor = sensor;
+            live_sensor.gyro[0] = ((t % 2) as f32) * 0.01;
+            let (tel, _) = ctrl.step(&live_sensor, t * 20, 50.0);
+            last_mode = tel.mode;
+        }
+        assert_eq!(last_mode, ControlMode::Relax);
     }
 }

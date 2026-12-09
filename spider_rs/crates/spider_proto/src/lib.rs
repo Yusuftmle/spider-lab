@@ -36,6 +36,8 @@ pub enum ControlMode {
     Climb = 3,
     Stand = 4,
     Relax = 5,
+    Wave = 6,
+    Fold = 7,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

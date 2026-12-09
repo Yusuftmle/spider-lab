@@ -467,6 +467,10 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
             top_holes.append(
                 bd.Cylinder(2.6, 2.0).translate((bx, by, canopy_outer_z - 0.4))
             )
+    # Rear low-profile finger-grip recess for safe lifting without stressing servos
+    top_holes.append(
+        _chamfer_safe(bd.Box(8.0, 26.0, 3.0), 0.8).translate((-45.0, 0.0, canopy_outer_z - 0.8))
+    )
 
     chassis_top = _safe_cut(chassis_top + bd.Compound(side_eaves + bosses_top), bd.Compound(top_holes))
 
@@ -474,14 +478,21 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     chassis_lower = _apply_deboss(chassis_lower, "01-CH-BOT  ▲FWD", (0.0, 0.0, bay_floor_z + 0.35), font_size=4.5, depth=0.6)
     chassis_lower = _apply_deboss(chassis_lower, "CH1-L", (0.0, cfg.bay_width_mm / 2.0 + 4.8, split_z - 0.35), font_size=3.2, depth=0.6)
     chassis_lower = _apply_deboss(chassis_lower, "CH2-R", (0.0, -(cfg.bay_width_mm / 2.0 + 4.8), split_z - 0.35), font_size=3.2, depth=0.6)
-    chassis_top = _apply_deboss(chassis_top, "04-CH-TOP PETG", (-cfg.bay_length_mm * 0.25, 0.0, canopy_outer_z - 0.35), font_size=3.8, depth=0.6)
+    chassis_top = _apply_deboss(chassis_top, "SPIDER-LAB 04-TOP", (-cfg.bay_length_mm * 0.25, 0.0, canopy_outer_z - 0.35), font_size=3.8, depth=0.6)
 
-    # 4. 02_VISOR_POD (4-Yuvasi Ayrilmis Tak-Cikar On Sensor Kartusu: OV2640 + MLX90640 + 2x VL53L8CX ToF)
-    pod_base = _chamfer_safe(bd.Box(16.0, 63.2, 33.2).translate((nose_x - 0.5, 0.0, -1.0)), 1.1)
+    # 4. 02_VISOR_POD (4-Yuvasi Ayrilmis Tak-Cikar On Sensor Kartusu: Tachikoma 3-Pod + OV2640 + MLX90640 + 2x VL53L8CX ToF)
+    pod_base = _chamfer_safe(bd.Box(16.0, 63.2, 33.2).translate((nose_x - 0.5, 0.0, -1.0)), 1.6)
     # Yan gecme kizak raylari + ust kapak kilitleme dudagi (vizor one dusmez!)
     pod_rail_l = _chamfer_safe(bd.Box(4.2, 2.8, 25.0).translate((nose_x - 4.2, +(63.2 / 2.0 + 1.0), +1.5)), 0.4)
     pod_rail_r = _chamfer_safe(bd.Box(4.2, 2.8, 25.0).translate((nose_x - 4.2, -(63.2 / 2.0 + 1.0), +1.5)), 0.4)
     pod_top_lip = _chamfer_safe(bd.Box(4.8, 52.0, 1.8).translate((nose_x - 4.0, 0.0, +15.1)), 0.4)
+    # Tachikoma 3-pod optik cikintilar (alt merkez buyuk + ust yanlar 2 kucuk) + yuvarlatilmis cene tamponu
+    tachikoma_main_boss = bd.Cylinder(6.1, 4.4, rotation=(0, 90, 0)).translate((nose_x + 6.4, 0.0, -7.8))
+    tachikoma_side_bosses: List[bd.Shape] = [
+        bd.Cylinder(2.9, 3.6, rotation=(0, 90, 0)).translate((nose_x + 6.4, side * 8.2, +10.2))
+        for side in (-1.0, 1.0)
+    ]
+    chin_bumper = _chamfer_safe(bd.Box(3.6, 44.0, 2.6), 0.9).translate((nose_x + 6.9, 0.0, -16.1))
     tof_y = 19.8 if not is_pi5 else 23.5
     tof_bosses: List[bd.Shape] = []
     for side in (-1.0, 1.0):
@@ -493,7 +504,16 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
             .translate((nose_x + 6.2, side * tof_y, +1.5))
         )
         tof_bosses.append(t_boss)
-    pod_shell = pod_base + pod_rail_l + pod_rail_r + pod_top_lip + bd.Compound(tof_bosses)
+    pod_shell = (
+        pod_base
+        + pod_rail_l
+        + pod_rail_r
+        + pod_top_lip
+        + tachikoma_main_boss
+        + bd.Compound(tachikoma_side_bosses)
+        + chin_bumper
+        + bd.Compound(tof_bosses)
+    )
 
     # Ust RGB kamera yuvasi (Z=+6.2 -> tavan Z=+15.6'yi ASLA delmez, 02-VISOR yazisi tam korunur!)
     cam_hole = bd.Cylinder(4.6, 20.0, rotation=(0, 90, 0)).translate((nose_x + 3.0, 0.0, +6.2))
@@ -504,6 +524,11 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     # Merkez arka I2C/kamera kablo cikis tuneli
     pod_wire_tunnel = bd.Box(14.0, 14.5, 11.0).translate((nose_x - 5.0, 0.0, +1.5))
     visor_cutters = [cam_hole, cam_pcb_pocket, mlx_hole, mlx_pcb_pocket, pod_wire_tunnel]
+    for side in (-1.0, 1.0):
+        # Tachikoma ust yan optik cepleri + isik kilavuzu (light-pipe) kanali + agirlik dengeleme arka cepleri
+        visor_cutters.append(bd.Cylinder(1.9, 2.0, rotation=(0, 90, 0)).translate((nose_x + 7.5, side * 8.2, +10.2)))
+        visor_cutters.append(bd.Cylinder(1.1, 14.0, rotation=(0, 90, 0)).translate((nose_x + 2.5, side * 8.2, +10.2)))
+        visor_cutters.append(bd.Box(5.5, 12.5, 7.5).translate((nose_x - 4.8, side * 19.0, -10.0)))
 
     front_tof_housings: List[bd.Shape] = []
     front_tof_optics: List[bd.Shape] = []
@@ -606,10 +631,18 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     ).translate((top_tof_x, 0.0, canopy_outer_z + 0.1))
     top_tof_lens = bd.Box(8.8, 11.8, 1.0).translate((top_tof_x, 0.0, canopy_outer_z + 0.25))
 
-    rgb_bezel = (bd.Cylinder(6.2, 3.6, rotation=(0, 90, 0)) - bd.Cylinder(4.3, 5.2, rotation=(0, 90, 0))).translate((nose_x + 6.4, 0.0, +6.2))
+    rgb_bezel = (bd.Cylinder(5.4, 1.8, rotation=(0, 90, 0)) - bd.Cylinder(4.3, 3.0, rotation=(0, 90, 0))).translate((nose_x + 6.9, 0.0, +6.2))
     rgb_lens = bd.Sphere(4.1).translate((nose_x + 6.8, 0.0, +6.2))
-    mlx_bezel = (bd.Cylinder(5.8, 3.6, rotation=(0, 90, 0)) - bd.Cylinder(4.0, 5.2, rotation=(0, 90, 0))).translate((nose_x + 6.4, 0.0, -7.8))
-    mlx_lens = bd.Sphere(3.9).translate((nose_x + 6.8, 0.0, -7.8))
+    mlx_bezel = (bd.Cylinder(6.2, 2.6, rotation=(0, 90, 0)) - bd.Cylinder(4.5, 3.8, rotation=(0, 90, 0))).translate((nose_x + 7.6, 0.0, -7.8))
+    mlx_lens = bd.Sphere(4.4).translate((nose_x + 7.7, 0.0, -7.8))
+    tachikoma_eye_rings = [
+        (bd.Cylinder(3.0, 2.2, rotation=(0, 90, 0)) - bd.Cylinder(1.9, 3.4, rotation=(0, 90, 0))).translate((nose_x + 7.5, side * 8.2, +10.2))
+        for side in (-1.0, 1.0)
+    ]
+    tachikoma_eye_domes = [
+        bd.Sphere(1.9).translate((nose_x + 7.6, side * 8.2, +10.2))
+        for side in (-1.0, 1.0)
+    ]
     rear_tof_bezel = (bd.Box(2.0, 13.4, 10.4) - bd.Box(3.6, 10.0, 7.2)).translate((tail_x - 0.2, 0.0, +8.5))
     rear_tof_opt = bd.Box(1.4, 9.8, 7.0).translate((tail_x - 0.5, 0.0, +8.5))
     heatsink_fins = [bd.Box(3.4, 2.2, 4.4).translate((tail_x - 0.6, f * 5.8, -15.6)) for f in range(-2, 3)]
@@ -632,14 +665,15 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         "tpu_seals": bd.Compound([tpu_usbc_plug, tpu_kcd1_boot, tpu_gasket_strip]),
         "titanium_lower_trim": bd.Compound(front_tof_housings),
         "titanium_lid_trim": bd.Compound([dorsal_spine_plate, top_tof_bezel, *side_tof_bezels]),
-        "chrome_lower_trim": bd.Compound([rgb_bezel, mlx_bezel]),
+        "chrome_lower_trim": rgb_bezel,
         "chrome_lid_fasteners": bd.Compound(lid_fasteners),
         "gold_lower_trim": bd.Compound([rear_tof_bezel, *gold_rings_bot, *heatsink_fins]),
+        "gold_visor_trim": bd.Compound([mlx_bezel, *tachikoma_eye_rings]),
         "gold_lid_trim": bd.Box(8.0, 3.6, 0.6).translate((-cfg.bay_length_mm * 0.28, 0.0, canopy_outer_z + 0.1)),
         "cyan_lower_optics": bd.Compound([*front_tof_optics, rear_tof_opt]),
         "cyan_lid_optics": bd.Compound([top_led_strip, top_tof_lens, *side_tof_lenses]),
         "amber_optics": mlx_lens,
-        "dark_optics": rgb_lens,
+        "dark_optics": bd.Compound([rgb_lens, *tachikoma_eye_domes]),
     }
 
 

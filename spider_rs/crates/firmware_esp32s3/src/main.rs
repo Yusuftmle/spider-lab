@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use esp_idf_hal::delay::BLOCK;
 use esp_idf_hal::gpio::{AnyIOPin, PinDriver};
 use esp_idf_hal::i2c::{I2cConfig, I2cDriver};
+use esp_idf_hal::ledc::{LedcDriver, LedcTimerDriver, config::TimerConfig};
 use esp_idf_hal::peripherals::Peripherals;
 use esp_idf_hal::uart::{UartConfig, UartDriver};
 use esp_idf_hal::units::Hertz;
@@ -73,6 +74,8 @@ fn parse_tcp_rpc_req(trimmed: &str) -> Option<TcpRpcReq> {
             "climb" => ControlMode::Climb,
             "stand" => ControlMode::Stand,
             "relax" => ControlMode::Relax,
+            "wave" => ControlMode::Wave,
+            "fold" => ControlMode::Fold,
             _ => ControlMode::Walk,
         };
         let source = match extract_json_str(trimmed, "source").unwrap_or("operator_cli") {
@@ -310,21 +313,63 @@ fn main() {
             .expect("spawn ota thread");
     }
 
-    // Core 1: Status LED (GPIO48) + USB-CDC 50 Hz telemetry streamer
+    // Core 1: Zero-install Mobile Web Remote (:80)
+    {
+        let sh = shared.clone();
+        std::thread::Builder::new()
+            .name("web-ui".into())
+            .stack_size(8192)
+            .spawn(move || web_ui_server_loop(sh))
+            .expect("spawn web-ui thread");
+    }
+
+    // Core 1: Status LED (GPIO48) + Tachikoma Piezo Chirp (GPIO14) + USB-CDC 50 Hz telemetry streamer
     let mut status_led = PinDriver::output(peripherals.pins.gpio48).ok();
+    let timer_drv = LedcTimerDriver::new(
+        peripherals.ledc.timer0,
+        &TimerConfig::default().frequency(Hertz(1000)),
+    )
+    .ok();
+    let mut buzzer: Option<LedcDriver<'static>> = timer_drv.and_then(|t| {
+        let leaked = Box::leak(Box::new(t));
+        LedcDriver::new(peripherals.ledc.channel0, leaked, peripherals.pins.gpio14).ok()
+    });
+    play_tone(&mut buzzer, 880, 60);
+    play_tone(&mut buzzer, 1175, 60);
+    play_tone(&mut buzzer, 1568, 70);
     {
         let sh = shared.clone();
         let led_start = Instant::now();
+        let mut prev_mode = ControlMode::Stand;
+        let mut last_low_v_beep_ms: u64 = 0;
         std::thread::Builder::new()
             .name("usb-led".into())
             .stack_size(6144)
             .spawn(move || loop {
+                let now_ms = led_start.elapsed().as_millis() as u64;
                 let health = *sh.health.lock().unwrap();
                 let tel_opt = *sh.telemetry.lock().unwrap();
                 let mode = tel_opt.map(|t| t.mode).unwrap_or(ControlMode::Stand);
+                if mode != prev_mode {
+                    prev_mode = mode;
+                    match mode {
+                        ControlMode::Wave => {
+                            play_tone(&mut buzzer, 1319, 50);
+                            play_tone(&mut buzzer, 1760, 70);
+                        }
+                        ControlMode::Fold | ControlMode::Relax => play_tone(&mut buzzer, 784, 50),
+                        _ => play_tone(&mut buzzer, 1047, 40),
+                    }
+                }
+                if health.low_voltage && now_ms.saturating_sub(last_low_v_beep_ms) >= 5000 {
+                    last_low_v_beep_ms = now_ms;
+                    play_tone(&mut buzzer, 660, 45);
+                    std::thread::sleep(Duration::from_millis(40));
+                    play_tone(&mut buzzer, 660, 45);
+                }
                 if let Some(pin) = status_led.as_mut() {
                     let st = compute_led_state(&health, mode, sh.ramping.load(Ordering::Relaxed));
-                    let col = led_output_at_ms(st, led_start.elapsed().as_millis() as u64);
+                    let col = led_output_at_ms(st, now_ms);
                     let on = col.r > 0 || col.g > 0 || col.b > 0;
                     if on {
                         let _ = pin.set_high();
@@ -488,6 +533,102 @@ fn main() {
             next_tick = after + period;
         }
     }
+}
+
+fn play_tone(buzzer: &mut Option<LedcDriver<'static>>, freq_hz: u32, ms: u64) {
+    if let Some(drv) = buzzer.as_mut() {
+        unsafe {
+            esp_idf_svc::sys::ledc_set_freq(
+                esp_idf_svc::sys::ledc_mode_t_LEDC_LOW_SPEED_MODE,
+                esp_idf_svc::sys::ledc_timer_t_LEDC_TIMER_0,
+                freq_hz,
+            );
+        }
+        let max_duty = drv.get_max_duty();
+        let _ = drv.set_duty(max_duty / 4);
+        std::thread::sleep(Duration::from_millis(ms));
+        let _ = drv.set_duty(0);
+    }
+}
+
+const WEB_UI_HTML: &str = r#"<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Spider-Lab Remote</title><style>body{margin:0;background:#11151c;color:#e6edf3;font-family:system-ui,sans-serif;text-align:center;padding:12px}h2{margin:4px 0 8px;color:#58d1eb}.bar{display:flex;justify-content:center;gap:12px;font-size:13px;background:#1b222c;padding:8px;border-radius:10px;margin-bottom:12px}#pad{width:190px;height:190px;margin:0 auto 12px;border-radius:50%;background:#1b222c;border:2px solid #2d3846;position:relative;touch-action:none}#dot{width:46px;height:46px;border-radius:50%;background:#d4a24c;position:absolute;left:72px;top:72px;pointer-events:none}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:360px;margin:0 auto}button{padding:11px 6px;border:0;border-radius:8px;background:#232c38;color:#fff;font-weight:600;font-size:13px}button.warn{background:#9b2c2c}button.ok{background:#1f6f54}</style></head><body><h2>Spider-Lab</h2><div class="bar"><span id="st">...</span><span id="bat">-- V</span><span id="tmp">-- C</span></div><div id="pad"><div id="dot"></div></div><div class="grid"><button class="ok" onclick="p('/api/init')">Init</button><button onclick="m('stand')">Stand</button><button onclick="m('walk')">Walk</button><button onclick="m('prowl')">Prowl</button><button onclick="m('threat')">Threat</button><button onclick="m('wave')">Wave</button><button onclick="m('fold')">Fold</button><button class="warn" onclick="p('/api/relax')">Relax</button></div><script>let md='stand',vx=0,vy=0,wz=0;const pad=document.getElementById('pad'),dot=document.getElementById('dot');function p(u,b){fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):'{}'}).catch(()=>{})}function m(x){md=x;p('/api/cmd',{vx,vy,wz,mode:md})}function mv(e){const r=pad.getBoundingClientRect(),t=e.touches?e.touches[0]:e,dx=(t.clientX-r.left-95)/70,dy=(t.clientY-r.top-95)/70,l=Math.hypot(dx,dy),s=l>1?1/l:1;vx=+(Math.max(-1,Math.min(1,-dy*s))*0.45).toFixed(2);wz=+(Math.max(-1,Math.min(1,-dx*s))*0.7).toFixed(2);dot.style.left=(72+dx*s*65)+'px';dot.style.top=(72+dy*s*65)+'px';if(md=='stand')md='walk';p('/api/cmd',{vx,vy:0,wz,mode:md})}let dn=0;pad.onpointerdown=e=>{dn=1;pad.setPointerCapture(e.pointerId);mv(e)};pad.onpointermove=e=>{if(dn)mv(e)};pad.onpointerup=()=>{dn=0;vx=0;wz=0;dot.style.left='72px';dot.style.top='72px';p('/api/cmd',{vx:0,vy:0,wz:0,mode:md})};setInterval(()=>fetch('/api/status').then(r=>r.json()).then(d=>{st.textContent=(d.mode||'--').toUpperCase()+(d.healthy?' OK':' FAULT');bat.textContent=(d.v||0).toFixed(1)+' V';tmp.textContent=(d.t||0).toFixed(0)+' C'}).catch(()=>{}),400);</script></body></html>"#;
+
+fn web_ui_server_loop(shared: Arc<SharedBridge>) {
+    let listener = match TcpListener::bind("0.0.0.0:80") {
+        Ok(l) => l,
+        Err(_) => return,
+    };
+    for stream in listener.incoming().flatten() {
+        let sh = shared.clone();
+        std::thread::spawn(move || handle_web_client(stream, sh));
+    }
+}
+
+fn handle_web_client(mut stream: TcpStream, shared: Arc<SharedBridge>) {
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+    let mut buf = [0u8; 2048];
+    let n = match stream.read(&mut buf) {
+        Ok(n) if n > 0 => n,
+        _ => return,
+    };
+    let req = String::from_utf8_lossy(&buf[..n]);
+    let first = req.lines().next().unwrap_or("");
+    let body = req.split("\r\n\r\n").nth(1).unwrap_or("");
+
+    let (status, ctype, resp_body) = if first.starts_with("GET / ") || first.starts_with("GET /index") {
+        ("200 OK", "text/html; charset=utf-8", WEB_UI_HTML.to_string())
+    } else if first.starts_with("GET /api/status") {
+        let h = *shared.health.lock().unwrap();
+        let t = *shared.telemetry.lock().unwrap();
+        let mode = t.map(|x| x.mode).unwrap_or(ControlMode::Stand);
+        let j = serde_json::json!({
+            "mode": mode,
+            "healthy": h.healthy,
+            "degraded": h.degraded,
+            "v": h.bus_voltage_v,
+            "t": h.hottest_servo_c,
+        });
+        ("200 OK", "application/json", j.to_string())
+    } else if first.starts_with("POST /api/init") {
+        shared.init_req.store(true, Ordering::SeqCst);
+        ("200 OK", "application/json", "{\"ok\":true}".to_string())
+    } else if first.starts_with("POST /api/relax") {
+        shared.relax_req.store(true, Ordering::SeqCst);
+        ("200 OK", "application/json", "{\"ok\":true}".to_string())
+    } else if first.starts_with("POST /api/cmd") {
+        let vx = extract_json_num_str(body, "vx").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+        let vy = extract_json_num_str(body, "vy").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+        let wz = extract_json_num_str(body, "wz").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+        let mode = match extract_json_str(body, "mode").unwrap_or("stand") {
+            "walk" => ControlMode::Walk,
+            "prowl" => ControlMode::Prowl,
+            "threat" => ControlMode::Threat,
+            "climb" => ControlMode::Climb,
+            "wave" => ControlMode::Wave,
+            "fold" => ControlMode::Fold,
+            "relax" => ControlMode::Relax,
+            _ => ControlMode::Stand,
+        };
+        if vx.is_finite() && vy.is_finite() && wz.is_finite() {
+            *shared.pending_cmd.lock().unwrap() = Some(CommandIntent {
+                vx,
+                vy,
+                wz,
+                mode,
+                source: AuthoritySource::RemoteWs,
+            });
+        }
+        ("200 OK", "application/json", "{\"ok\":true}".to_string())
+    } else {
+        ("404 Not Found", "text/plain", "not found".to_string())
+    };
+
+    let header = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        resp_body.len()
+    );
+    let _ = stream.write_all(header.as_bytes());
+    let _ = stream.write_all(resp_body.as_bytes());
 }
 
 fn rpc_server_loop(shared: Arc<SharedBridge>) {

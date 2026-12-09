@@ -22,6 +22,7 @@ impl LedColor {
     pub const AMBER: Self = Self { r: 255, g: 140, b: 0 };
     pub const GREEN: Self = Self { r: 0, g: 255, b: 0 };
     pub const BLUE: Self = Self { r: 0, g: 100, b: 255 };
+    pub const CYAN: Self = Self { r: 0, g: 220, b: 255 };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +47,16 @@ pub fn compute_led_state(health: &HealthReport, mode: ControlMode, ramping: bool
     } else if health.degraded {
         LedState {
             color: LedColor::AMBER,
+            pattern: LedPattern::Solid,
+        }
+    } else if matches!(mode, ControlMode::Wave) {
+        LedState {
+            color: LedColor::CYAN,
+            pattern: LedPattern::SlowBlink,
+        }
+    } else if matches!(mode, ControlMode::Fold) {
+        LedState {
+            color: LedColor::BLUE,
             pattern: LedPattern::Solid,
         }
     } else if matches!(mode, ControlMode::Relax) {

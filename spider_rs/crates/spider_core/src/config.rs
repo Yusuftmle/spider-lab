@@ -42,6 +42,15 @@ pub const DEFAULT_POSE_RAD: [f32; NUM_DOF] = [
     DEFAULT_YAW, DEFAULT_HIP, DEFAULT_KNEE, // R3
 ];
 
+pub const FOLD_POSE_RAD: [f32; NUM_DOF] = [
+    0.0, -0.85, 1.55, // L1
+    0.0, -0.85, 1.55, // R1
+    0.0, -0.85, 1.55, // L2
+    0.0, -0.85, 1.55, // R2
+    0.0, -0.85, 1.55, // L3
+    0.0, -0.85, 1.55, // R3
+];
+
 const fn j(
     name: &'static str,
     bus: UartBusId,

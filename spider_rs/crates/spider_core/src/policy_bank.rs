@@ -25,7 +25,7 @@ impl SkillSlot {
             ControlMode::Prowl => Some(Self::Prowl),
             ControlMode::Threat => Some(Self::Threat),
             ControlMode::Climb => Some(Self::Climb),
-            ControlMode::Stand | ControlMode::Relax => None,
+            ControlMode::Stand | ControlMode::Relax | ControlMode::Wave | ControlMode::Fold => None,
         }
     }
 }

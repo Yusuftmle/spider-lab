@@ -133,6 +133,8 @@ def assemble_hexapod(
     add_torso("chrome_lower_trim", chassis["chrome_lower_trim"], "chrome", extra_x=pod_lift_x)
     add_torso("chrome_lid_fasteners", chassis["chrome_lid_fasteners"], "chrome", extra_z=bolt_lift)
     add_torso("gold_lower_trim", chassis["gold_lower_trim"], "gold")
+    if "gold_visor_trim" in chassis:
+        add_torso("gold_visor_trim", chassis["gold_visor_trim"], "gold", extra_x=pod_lift_x)
     add_torso("gold_lid_trim", chassis["gold_lid_trim"], "gold", extra_z=explode_top_z)
     add_torso("cyan_lower_optics", chassis["cyan_lower_optics"], "cyan", extra_x=pod_lift_x)
     add_torso("cyan_lid_optics", chassis["cyan_lid_optics"], "cyan", extra_z=explode_top_z)

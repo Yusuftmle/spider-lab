@@ -834,6 +834,8 @@ def build_full_cad_segments(preset: BrainPresetName) -> Dict[str, List[Tuple[bd.
         (chassis["brain_tray"], "titanium"),
         (chassis["bus_bridge"], "titanium"),
     ]
+    if "gold_visor_trim" in chassis:
+        torso_parts.append((chassis["gold_visor_trim"], "gold"))
     vis_layers = electronics.get("_visual_layers")
     if vis_layers:
         for _vname, vsh, vmat, _lgrp in vis_layers:  # type: ignore[misc]

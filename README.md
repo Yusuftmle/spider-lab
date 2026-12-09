@@ -76,8 +76,8 @@ The browser runtime is a full engineering cockpit—not a passive viewer. Every 
 | Live 1:1 CAD MuJoCo WASM + ToF Frustum + 5 cm 2D SLAM & A\* HUD | Two-Brain Parkour Showcase (`28 cm` Slit + `9.5 cm` Wall Mantle) |
 | :---: | :---: |
 | <img src="docs/media/sim_hero_gauntlet.png" alt="Live 1:1 CAD MuJoCo WASM Simulator" width="440" /> | <img src="docs/media/sim_parkour_slit_wall.png" alt="Two-Brain Parkour Showcase" width="440" /> |
-| **Rubble Mountain Slope Descent (`24 cm` Cascade) + BAM v3 Physics** | **Interactive 18-Joint STS3215 Live Angle & Torque Simulator (`[J]`)** |
-| <img src="docs/media/sim_rubble_descent.png" alt="Rubble Mountain Slope Descent" width="440" /> | <img src="docs/media/sim_18joint_lab.png" alt="Interactive 18-Joint STS3215 Lab" width="440" /> |
+| **Rubble Mountain Slope Descent (`24 cm` Cascade) + BAM v3 Physics** | **Tachikoma 3-Pod Visor + 6× ToF Rubble & Step Climb (`BAM v3`)** |
+| <img src="docs/media/sim_rubble_descent.png" alt="Rubble Mountain Slope Descent" width="440" /> | <img src="docs/media/sim_18joint_lab.png" alt="Tachikoma Visor Rubble Step Climb" width="440" /> |
 
 ### Four Bundled Interactive Web Interfaces
 
@@ -170,9 +170,9 @@ flowchart TB
 
 ### CAD Hardware Visual Gallery
 
-| 1:1 CAD Hero | Exploded Internals | Leg Clamshell Mechanism | Compact vs. Pi5 Scale |
+| 1:1 CAD Hero | Tachikoma Front Visor | Exploded Internals | Leg Clamshell Mechanism |
 | :---: | :---: | :---: | :---: |
-| <img src="cad/renders/compact_hero_3_4.png" alt="Compact Hero" width="210" /> | <img src="cad/renders/compact_exploded_internals.png" alt="Exploded Internals" width="210" /> | <img src="cad/renders/compact_leg_detail.png" alt="Leg Detail" width="210" /> | <img src="cad/renders/comparison_compact_vs_pi5.png" alt="Compact vs Pi5 Comparison" width="210" /> |
+| <img src="cad/renders/compact_hero_3_4.png" alt="Compact Hero" width="210" /> | <img src="cad/renders/compact_front_visor.png" alt="Tachikoma Front Visor" width="210" /> | <img src="cad/renders/compact_exploded_internals.png" alt="Exploded Internals" width="210" /> | <img src="cad/renders/compact_leg_detail.png" alt="Leg Detail" width="210" /> |
 
 <details>
 <summary><b>📖 Complete 6-Sheet 1:1 VTK CAD Assembly & Wiring Manual (Click to Expand Print Plates, Wiring Schematic & Servo ID Map)</b></summary>
@@ -227,9 +227,9 @@ Joint torques in training and simulation pass through a vectorized electromechan
 ### Linux-Free ESP32-S3 + Windows Host Stack ([spider_rs/](spider_rs/))
 A standalone, Microduck-inspired Rust workspace with **zero Linux/systemd dependency**, where one shared `#![no_std]`, zero-heap-allocation control core (`spider_core`) drives both **ESP32-S3** and **Windows 1:1 MuJoCo simulation**:
 - **Real Bus & Sensor Stack:** Feetech STS3215 Protocol 1.0 (`PING`, `READ_DATA`, `SYNC_WRITE`, sign-magnitude velocity, 1 Hz voltage/temp/current), `ToFSensorFilter` (Median-3 + `hip < -0.55 rad` / `14 cm` self-hit mask + VL53L8CX `target_status`), `ImuFilter` + staleness tracker, and `FootContactEstimator`.
-- **Hardware Protection, LED, USB-CDC & Blackbox:** `SlewRateLimiter`, `60–75 °C` thermal derating + `<= 65 °C` hysteresis latch, `led.rs` status patterns (`GPIO48`), plug-and-play `PolicyBank` (`Walk`/`Prowl`/`Threat`/`Climb`), 10 Hz autonomous Nav GRU (`build_obs_nav_90`, `--nav-policy`) with operator preemption, bidirectional USB-CDC RPC (works without Wi-Fi), rate-limited `EventRing<64>`, 5 s RAM `BlackboxRing<250>`, `esp_reset_reason()` diagnostics, and rotating JSONL recording (`spider_link --record`).
-- **USB-CDC 1:1 MuJoCo Mirroring & Fail-Closed Wi-Fi TCP OTA:** `spider_link --usb COMx --mirror-mujoco` mirrors physical joint/IMU state into [apps/mujoco_rust_bridge.py](apps/mujoco_rust_bridge.py); `firmware_esp32s3` boots Core 0 at 50 Hz + Core 1 Wi-Fi AP/TCP (`:9201` RPC, `:9202` SHA-256 verified `EspOta` via `spider-ctl ota-upload`) with a 50-tick OTA health gate.
-- **Verified Metrics:** Strict `#![no_std]` check passing; **28/28** workspace unit tests passing; `firmware_esp32s3` (`xtensa-esp32s3-espidf`) release ELF compiled (`1,973,984 bytes` / `~1.88 MB`, `esp-idf v5.3.2` + `141.25 KB` `policy_walk.spol`); `policy_walk.spol` (`141.25 KB`, **40.70 µs/inf**, parity `8.345e-7`) & `policy_nav_gru.spol` (`585.89 KB`, **171.94 µs/inf**, parity `7.525e-7`); closed-loop MuJoCo `vx=0.5` walked `+0.90 m` in `3 s` at `49.99 Hz`.
+- **Hardware Protection, LED, USB-CDC & Personality:** `SlewRateLimiter`, `60–75 °C` thermal derating + `<= 65 °C` hysteresis latch + 5 s thermal auto-relax, `led.rs` status patterns (`GPIO48`), plug-and-play `PolicyBank` (`Walk`/`Prowl`/`Threat`/`Climb`), `Wave` & `Fold` gestures, `0.3 Hz` idle breathing + ToF curiosity, `GPIO14` LEDC piezo chirp, 10 Hz autonomous Nav GRU (`build_obs_nav_90`, `--nav-policy`) with operator preemption, bidirectional USB-CDC RPC, rate-limited `EventRing<64>`, 5 s RAM `BlackboxRing<250>`, `esp_reset_reason()` diagnostics, and rotating JSONL recording (`spider_link --record`).
+- **Mobile Web Remote, USB-CDC Mirroring & Wi-Fi TCP OTA:** Core 1 serves a zero-install mobile web remote on `:80` (`GET /`, `/api/status`, `POST /api/cmd`), alongside `spider_link --usb COMx --mirror-mujoco`, `:9201` JSON-RPC, and `:9202` SHA-256 verified `EspOta` (`spider-ctl ota-upload`) with a 50-tick OTA health gate.
+- **Verified Metrics:** Strict `#![no_std]` check passing; **31/31** workspace unit tests passing; `firmware_esp32s3` (`xtensa-esp32s3-espidf`) release ELF compiled (`2,007,912 bytes` / `~1.91 MB`, `esp-idf v5.3.2` + `141.25 KB` `policy_walk.spol`); `policy_walk.spol` (`141.25 KB`, **40.70 µs/inf**, parity `8.345e-7`) & `policy_nav_gru.spol` (`585.89 KB`, **171.94 µs/inf**, parity `7.525e-7`); closed-loop MuJoCo `vx=0.5` walked `+0.90 m` in `3 s` at `49.99 Hz`.
 - **Hardware Bring-Up Warning:** Firmware is compiled to Xtensa silicon ELF, **not yet physically flashed** to an ESP32-S3 board. See [spider_rs/README.md](spider_rs/README.md) for quick-start commands and mandatory physical power/wiring/sensor best practices (isolated Buck, star ground, fuse + E-stop, silicone service loops, ToF optical baffle, 1-leg bench test).
 
 ### Legacy 3-Process Daemon Workspace ([runtime_rust/](runtime_rust/))
