@@ -17,9 +17,9 @@
     "stand_belly_height_mm": 35.91
   },
   "stats": {
-    "solid_100_parts_mass_g": 943.4,
-    "realistic_print_35pct_mass_g": 641.5,
-    "total_estimated_mass_g": 1932.5,
+    "solid_100_parts_mass_g": 875.2,
+    "realistic_print_35pct_mass_g": 595.1,
+    "total_estimated_mass_g": 1886.1,
     "overall_bbox_mm": [
       418.5,
       411.5,
@@ -42,12 +42,12 @@
       "qty": 1,
       "bbox_mm": [
         180.0,
-        125.4,
+        126.2,
         38.9
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 237.9
+      "mass_solid_1pc_g": 230.1
     },
     "02_VISOR_POD": {
       "qty": 1,
@@ -58,7 +58,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 28.5
+      "mass_solid_1pc_g": 28.4
     },
     "03_BRAIN_SLED": {
       "qty": 1,
@@ -69,7 +69,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 13.9
+      "mass_solid_1pc_g": 13.8
     },
     "03B_BUS_SHELF": {
       "qty": 1,
@@ -80,7 +80,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 6.0
+      "mass_solid_1pc_g": 5.9
     },
     "04_CH_TOP_LID": {
       "qty": 1,
@@ -91,13 +91,13 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 96.5
+      "mass_solid_1pc_g": 96.7
     },
     "05_SKID_RAILS": {
       "qty": 1,
       "bbox_mm": [
         86.0,
-        49.6,
+        52.6,
         3.7
       ],
       "min_z_mm": 0.0,
@@ -113,7 +113,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 13.5
+      "mass_solid_1pc_g": 8.8
     },
     "07_COXA_TOP": {
       "qty": 6,
@@ -124,7 +124,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 14.4
+      "mass_solid_1pc_g": 9.8
     },
     "08_FEMUR_L": {
       "qty": 6,
@@ -135,7 +135,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 13.9
+      "mass_solid_1pc_g": 13.5
     },
     "09_FEMUR_R": {
       "qty": 6,
@@ -146,7 +146,7 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 13.7
+      "mass_solid_1pc_g": 13.2
     },
     "10_FEMUR_SPINE_SNAP": {
       "qty": 6,
@@ -191,6 +191,17 @@
       "min_z_mm": -0.0,
       "watertight": true,
       "mass_solid_1pc_g": 1.7
+    },
+    "14_LIPO_SNAP_DOOR": {
+      "qty": 1,
+      "bbox_mm": [
+        84.3,
+        39.6,
+        2.3
+      ],
+      "min_z_mm": -0.0,
+      "watertight": true,
+      "mass_solid_1pc_g": 7.8
     }
   },
   "plates": {
@@ -209,7 +220,7 @@
     "Plate_01_Govde_AnaTekne": {
       "print_repeats": 1,
       "bbox_mm": [
-        125.4,
+        126.2,
         180.0,
         38.9
       ],
@@ -266,7 +277,7 @@
       "print_repeats": 1,
       "bbox_mm": [
         170.7,
-        70.3,
+        73.3,
         23.4
       ],
       "parts": [

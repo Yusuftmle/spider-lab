@@ -126,6 +126,8 @@ def assemble_hexapod(
     add_torso("visor_pod", chassis["visor_pod"], "carbon", extra_x=pod_lift_x)
     add_torso("chassis_top", chassis["chassis_top"], "carbon", extra_z=explode_top_z)
     add_torso("skid_rails", chassis["skid_rails"], "tpu", extra_z=-explode_top_z * 0.25)
+    if "lipo_door" in chassis:
+        add_torso("lipo_door", chassis["lipo_door"], "titanium", extra_z=-explode_top_z * 0.16)
     if "tpu_seals" in chassis:
         add_torso("tpu_seals", chassis["tpu_seals"], "tpu", extra_x=-pod_lift_x * 0.8)
     add_torso("titanium_lower_trim", chassis["titanium_lower_trim"], "titanium", extra_x=pod_lift_x)

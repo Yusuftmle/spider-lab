@@ -37,6 +37,7 @@ class PrintFitSpec:
     m3_clearance_d_mm: float = 3.35             # Yatay/dusey serbest M3 gecisi
     m25_clearance_d_mm: float = 2.75            # M2.5 gecisi
     m25_pilot_d_mm: float = 2.15                # Kendinden dis acan M2.5 kule
+    m25_insert_bore_d_mm: float = 3.50          # M2.5x4x3.5 pirinc heat-set insert yuvasi
     m3_nut_flat_mm: float = 5.80                # DIN 934 M3 somun (5.50 + 0.30 mm cekme payi)
     m3_nut_depth_mm: float = 2.70               # M3 somun kalinligi (2.4 + 0.3 mm)
     m3_insert_bore_d_mm: float = 4.20           # Opsiyonel M3x5x4 pirinc heat-set insert
@@ -67,7 +68,7 @@ class HexapodCadConfig:
     bay_width_mm: float = 54.0
     wing_body_height_mm: float = 40.8           # 0.4 mm nozul katina yakın (2.4*17) STS3215 eslesmesi
     bay_inner_height_mm: float = 48.0           # 26mm LiPo + Yalitım Kizagi + 12mm ESP32/Bus Adapter
-    canopy_dome_extra_z_mm: float = 19.0        # Yaw ustunde (+20.5 mm) Waveshare Bus Adapter rafi
+    canopy_dome_extra_z_mm: float = 19.0        # Yaw ustunde (+20.5 mm) Waveshare Bus Adapter rafi (90-deg header/lehim)
     wall_mm: float = 2.4                        # Tam 6x 0.4 mm nozul duvari!
     deck_plate_mm: float = 2.4                  # Tam 6x 0.4 mm katman/duvar!
     chamfer_mm: float = 1.6
