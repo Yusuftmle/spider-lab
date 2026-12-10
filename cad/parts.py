@@ -409,9 +409,9 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
             bosses_lower.append(boss)
             lower_holes.append(pilot)
 
-    # 03_BRAIN_SLED taban sabitleme kuleleri (4x M2.5, LiPo disinda (+-44, +-21.5)) + 02_VISOR_POD alt kilit delikleri
+    # 03_BRAIN_SLED taban sabitleme kuleleri (4x M2.5, tum PCB ve LiPo disinda (+-44.5, +-21.5)) + 02_VISOR_POD alt kilit delikleri
     sled_bot_z_pre = bay_floor_z + cfg.lipo_size_mm[2] + 1.5
-    sled_mount_pts = [(-44.0, -21.5), (+44.0, -21.5), (-44.0, +21.5), (+44.0, +21.5)]
+    sled_mount_pts = [(-45.5, -21.5), (+45.5, -21.5), (-45.5, +21.5), (+45.5, +21.5)]
     sled_pillar_h = sled_bot_z_pre - bay_floor_z
     for sx, sy in sled_mount_pts:
         bosses_lower.append(bd.Cylinder(3.6, sled_pillar_h).translate((sx, sy, bay_floor_z + sled_pillar_h / 2.0)))
@@ -609,45 +609,45 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     sled_w = cfg.bay_width_mm - 1.2
     sled_l = cfg.bay_length_mm - 2.0
     brain_tray = _chamfer_safe(bd.Box(sled_l, sled_w, 2.4), 0.5).translate((0.0, 0.0, sled_z_mid))
-    # ESP32-S3 (62.7x25.4 / 58x23 delikler) ve mux/UBEC kuleleri + gercek M2.5 pilot delikler + 4x sasi montaj deligi + 2x BUS_SHELF deligi
-    esp_pts = [(-44.0, -23.0), (+18.0, -23.0), (-44.0, +1.5), (+18.0, +1.5)]
+    # ESP32-S3 (board_x=-9.0 -> -40.0..+22.0, -23..+1.5) kuleleri + M2.5 insert delikleri + 4x kizak + 2x BUS_SHELF (+46,+-10.5)
+    esp_pts = [(-40.0, -23.0), (+22.0, -23.0), (-40.0, +1.5), (+22.0, +1.5)]
     standoff_pillars = bd.Compound([bd.Cylinder(3.2, 2.8).translate((hx, hy, sled_bot_z + 3.6)) for hx, hy in esp_pts])
     esp_holes = [bd.Cylinder(PRINT_FIT.m25_insert_bore_d_mm / 2.0, 6.0).translate((hx, hy, sled_bot_z + 2.6)) for hx, hy in esp_pts]
     sled_chassis_holes = [bd.Cylinder(PRINT_FIT.m25_clearance_d_mm / 2.0, 6.0).translate((sx, sy, sled_z_mid)) for sx, sy in sled_mount_pts]
-    bus_shelf_sled_holes = [bd.Cylinder(PRINT_FIT.m25_insert_bore_d_mm / 2.0, 6.0).translate((27.0, sy, sled_z_mid)) for sy in (-16.0, +16.0)]
-    # Sled on/arka tel gecis yarigi + moduller arasi kablo yataklari (yalniz kenarlarda, orta LiPo ustu 100% kapali yalitim!)
+    bus_shelf_sled_holes = [bd.Cylinder(PRINT_FIT.m25_insert_bore_d_mm / 2.0, 6.0).translate((46.0, sy, sled_z_mid)) for sy in (-10.5, +10.5)]
+    # Sled on/arka tel gecis yarigi + moduller arasi kablo yataklari (vidalardan tamamen ayri!)
     wire_notch = bd.Compound([
-        bd.Box(8.0, 11.0, 6.0).translate((-sled_l / 2.0 + 3.0, +8.5, sled_z_mid)),  # LiPo XT60 arka guc/GND yukselis penceresi (Y=3..14mm, (-44,1.5) standoff disinda)
-        bd.Box(8.0, 14.0, 6.0).translate((+sled_l / 2.0 - 2.5, +sled_w / 2.0 - 9.0, sled_z_mid)),
-        bd.Box(8.0, 14.0, 6.0).translate((+sled_l / 2.0 - 2.5, -sled_w / 2.0 + 9.0, sled_z_mid)),
-        bd.Box(58.0, 4.5, 1.4).translate((-3.0, +4.8, sled_z_mid + 0.9)),  # I2C / UART ana kablo yatagi
-        bd.Box(4.0, 2.2, 4.0).translate((-22.0, +4.8, sled_z_mid)),        # Zip-tie gecis slotu 1
-        bd.Box(4.0, 2.2, 4.0).translate((+12.0, +4.8, sled_z_mid)),        # Zip-tie gecis slotu 2
-        bd.Box(18.0, 14.0, 0.8).translate((-7.0, +15.5, sled_z_mid + 0.9)), # IMU titreşim yalıtım pedi yuvası (1-2mm köpük)
+        bd.Box(8.0, 11.0, 6.0).translate((-sled_l / 2.0 + 3.0, +8.5, sled_z_mid)),
+        bd.Box(8.0, 10.0, 6.0).translate((+sled_l / 2.0 - 2.5, +11.0, sled_z_mid)),
+        bd.Box(8.0, 10.0, 6.0).translate((+sled_l / 2.0 - 2.5, -11.0, sled_z_mid)),
+        bd.Box(58.0, 4.5, 1.4).translate((0.0, +4.8, sled_z_mid + 0.9)),
+        bd.Box(4.0, 2.2, 4.0).translate((-18.0, +4.8, sled_z_mid)),
+        bd.Box(4.0, 2.2, 4.0).translate((+16.0, +4.8, sled_z_mid)),
+        bd.Box(18.0, 14.0, 0.8).translate((0.0, +15.5, sled_z_mid + 0.9)),
         *esp_holes,
         *sled_chassis_holes,
         *bus_shelf_sled_holes,
     ])
     brain_tray = _safe_cut(brain_tray + standoff_pillars, wire_notch)
-    brain_tray = _apply_deboss(brain_tray, "03-SLED ▲FWD ESP32", (-10.0, -10.5, sled_bot_z + 2.1), font_size=3.6, depth=0.55)
+    brain_tray = _apply_deboss(brain_tray, "03-SLED ▲FWD ESP32", (-4.0, -10.5, sled_bot_z + 2.1), font_size=3.6, depth=0.55)
 
-    # 03B_BUS_SHELF (Waveshare Bus Adapter A rafi - Yaw ustunde Z = 20.1..22.5, ayaklari 03_BRAIN_SLED ustune 2x M2.5 ile basar)
+    # 03B_BUS_SHELF (Waveshare Bus Adapter A rafi - X=27.5..62.5, ayaklari (+46, +-10.5) noktasinda tum PCBlerden temiz!)
     if not is_pi5:
         sled_top_z = sled_bot_z + 2.4
         leg_h = 20.3 - sled_top_z
         leg_z_mid = sled_top_z + leg_h / 2.0
-        shelf_plate = _chamfer_safe(bd.Box(38.0, 46.0, 2.4).translate((43.0, 0.0, 21.3)), 0.5)
+        shelf_plate = _chamfer_safe(bd.Box(35.0, 46.0, 2.4).translate((45.0, 0.0, 21.3)), 0.5)
         shelf_legs = bd.Compound([
-            bd.Box(6.0, 4.5, leg_h).translate((+27.0, sy, leg_z_mid)) for sy in (-16.0, +16.0)
+            bd.Box(5.5, 4.5, leg_h).translate((+46.0, sy, leg_z_mid)) for sy in (-10.5, +10.5)
         ] + [
-            bd.Box(9.0, 8.5, 2.2).translate((+27.0, sy, sled_top_z + 1.1)) for sy in (-16.0, +16.0)
+            bd.Box(8.0, 8.0, 2.2).translate((+46.0, sy, sled_top_z + 1.1)) for sy in (-10.5, +10.5)
         ])
         adapter_holes = bd.Compound([
-            bd.Cylinder(PRINT_FIT.m25_insert_bore_d_mm / 2.0, 6.0).translate((43.0 + ax, ay, 21.3))
-            for ax in (-14.0, +14.0) for ay in (-18.5, +18.5)  # Waveshare 28x37mm!
+            bd.Cylinder(PRINT_FIT.m25_insert_bore_d_mm / 2.0, 6.0).translate((45.0 + ax, ay, 21.3))
+            for ax in (-14.0, +14.0) for ay in (-18.5, +18.5)
         ] + [
-            bd.Cylinder(PRINT_FIT.m25_clearance_d_mm / 2.0, 6.0).translate((+27.0, sy, sled_top_z + 1.5))
-            for sy in (-16.0, +16.0)
+            bd.Cylinder(PRINT_FIT.m25_clearance_d_mm / 2.0, 6.0).translate((+46.0, sy, sled_top_z + 1.5))
+            for sy in (-10.5, +10.5)
         ])
         bus_bridge = _safe_cut(shelf_plate + shelf_legs, adapter_holes)
         bus_bridge = _apply_deboss(bus_bridge, "03B-BUS-28x37", (43.0, 0.0, 22.2), font_size=2.8, depth=0.5, rot_xyz=(0.0, 0.0, 90.0))
@@ -666,18 +666,32 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
             bd.extrude(amount=(cfg.bay_length_mm - 18.0) / 2.0, both=True)
         skid_rails.append(rail + p_dt_male.part.translate((0.0, sy, 0.0)))
 
-    # 6B. 14_LIPO_SNAP_DOOR (Vidasiz surgu + RAM citcit mandalli 3S LiPo alt pil kapagi)
-    door_plate = _chamfer_safe(bd.Box(77.0, 35.8, 2.2), 0.35).translate((-0.5, 0.0, -19.3))
-    door_front_tongue = _chamfer_safe(bd.Box(4.0, 20.0, 1.0), 0.2).translate((+39.2, 0.0, -18.6))
+    # 6B. 14_LIPO_SNAP_DOOR (PETG Best-Practice: 12mm radiuslu esnek kol + 30/85 deg kilit disi + 45 deg surgu raylari)
+    door_base = _chamfer_safe(bd.Box(77.0, 35.8, 2.2), 0.35).translate((-0.5, 0.0, -19.3))
+    # Yanlarda 1.2 mm esneme yarigi + kokte O1.6 mm gerilim giderme delikleri (12 mm uzun cantilever kol!)
+    latch_relief_cuts = bd.Compound([
+        bd.Box(12.5, 1.2, 4.0).translate((-33.0, sy_side * 6.0, -19.3))
+        for sy_side in (-1.0, 1.0)
+    ] + [
+        bd.Cylinder(0.85, 4.0).translate((-26.8, sy_side * 6.0, -19.3))
+        for sy_side in (-1.0, 1.0)
+    ])
+    door_plate = _safe_cut(door_base, latch_relief_cuts)
+    door_front_tongue = _chamfer_safe(bd.Box(4.0, 20.0, 0.95), 0.35).translate((+39.2, 0.0, -18.6))
     door_tabs = bd.Compound([
-        _chamfer_safe(bd.Box(12.0, 2.0, 1.0), 0.2).translate((tx, sy_side * 18.8, -18.6))
+        _chamfer_safe(bd.Box(12.0, 1.85, 0.95), 0.35).translate((tx, sy_side * 18.7, -18.6))
         for tx in (-22.0, +22.0) for sy_side in (-1.0, 1.0)
     ])
-    latch_arm = bd.Box(7.0, 10.6, 1.2).translate((-39.5, 0.0, -19.6))
-    latch_tooth = _chamfer_safe(bd.Box(2.0, 10.6, 1.2), 0.25).translate((-39.8, 0.0, -18.9))
-    latch_grip = _chamfer_safe(bd.Box(3.2, 14.0, 1.4), 0.3).translate((-41.5, 0.0, -19.7))
-    lipo_door = door_plate + door_front_tongue + door_tabs + latch_arm + latch_tooth + latch_grip
-    lipo_door = _apply_deboss(lipo_door, "14-BAT-SNAP ▲SLIDE", (0.0, 0.0, -20.15), font_size=3.2, depth=0.45, rot_xyz=(180.0, 0.0, 0.0))
+    # 30 deg giris rampali / 85 deg kilit tirnakli PETG RAM mandali (kol 1.6 mm kalinlikta!)
+    latch_arm = bd.Box(12.5, 10.6, 1.6).translate((-34.5, 0.0, -19.6))
+    with bd.BuildPart() as p_hook:
+        with bd.BuildSketch(bd.Plane.XZ):
+            bd.Polygon((-40.5, -19.0), (-38.2, -19.0), (-38.4, -17.8), (-40.4, -18.4), align=None)
+        bd.extrude(amount=5.3, both=True)
+    latch_tooth = p_hook.part
+    latch_grip = _chamfer_safe(bd.Box(3.4, 14.0, 1.6), 0.4).translate((-41.6, 0.0, -19.6))
+    lipo_door = (door_plate + door_front_tongue + door_tabs + latch_arm + latch_tooth + latch_grip).clean()
+    lipo_door = _apply_deboss(lipo_door, "14-BAT-SNAP ▲SLIDE", (+4.0, 0.0, -20.15), font_size=3.0, depth=0.45, rot_xyz=(180.0, 0.0, 0.0))
 
     # 7. Gorunur Endustriyel Detaylar (Olculu kapak olugu + optikler)
     strip_x = 0.0
@@ -1042,8 +1056,8 @@ def build_tibia_modular(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     tibia_l = cheek_l + half_core_l
     tibia_r = cheek_r + half_core_r
 
-    # 2x M3 birlesim deligi + 5.80mm somun cepleri + 0 deg centik + trapez kilit
-    for bx, bz in [(25.0, +6.5), (armor_end_x - 4.0, 0.0)]:
+    # 2x M3 birlesim deligi (duz yan duvarda: 34.0 ve 48.5 -> egimli yanakta yamuk delik YOK!) + 5.80mm somun cepleri
+    for bx, bz in [(34.0, 0.0), (armor_end_x - 4.0, 0.0)]:
         bore = bd.Cylinder(PRINT_FIT.m3_clearance_d_mm / 2.0, 32.0).rotate(bd.Axis.X, 90.0).translate((bx, 0.0, bz))
         nut_pocket = build_hex_nut_pocket(PRINT_FIT.m3_nut_flat_mm, 3.0).rotate(bd.Axis.X, 90.0).translate((bx, -7.2, bz))
         tibia_l = _safe_cut(tibia_l, bore)

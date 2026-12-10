@@ -10,16 +10,16 @@
     "hip_to_knee_servo_bridge_mm": 21.36,
     "hip_servo_to_yaw_servo_mm": 5.29,
     "lipo_to_brain_tray_mm": 1.5,
-    "electronics_pairwise_min_gap_mm": 3.5,
+    "electronics_pairwise_min_gap_mm": 2.5,
     "bus_adapter_to_yaw_servos_mm": 6.2,
     "brain_to_lid_clearance_mm": 1.7,
     "front_sensor_to_yaw_L1_mm": 9.44,
     "stand_belly_height_mm": 35.91
   },
   "stats": {
-    "solid_100_parts_mass_g": 875.2,
-    "realistic_print_35pct_mass_g": 595.1,
-    "total_estimated_mass_g": 1886.1,
+    "solid_100_parts_mass_g": 875.4,
+    "realistic_print_35pct_mass_g": 595.3,
+    "total_estimated_mass_g": 1886.3,
     "overall_bbox_mm": [
       418.5,
       411.5,
@@ -47,7 +47,7 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 230.1
+      "mass_solid_1pc_g": 229.8
     },
     "02_VISOR_POD": {
       "qty": 1,
@@ -69,18 +69,18 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 13.8
+      "mass_solid_1pc_g": 14.0
     },
     "03B_BUS_SHELF": {
       "qty": 1,
       "bbox_mm": [
-        39.5,
+        35.0,
         46.0,
         11.6
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 5.9
+      "mass_solid_1pc_g": 5.4
     },
     "04_CH_TOP_LID": {
       "qty": 1,
@@ -168,7 +168,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 15.2
+      "mass_solid_1pc_g": 15.3
     },
     "12_TIBIA_R": {
       "qty": 6,
@@ -179,7 +179,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 13.8
+      "mass_solid_1pc_g": 13.9
     },
     "13_FOOT_TPU_CLAW": {
       "qty": 6,
@@ -195,13 +195,13 @@
     "14_LIPO_SNAP_DOOR": {
       "qty": 1,
       "bbox_mm": [
-        84.3,
-        39.6,
-        2.3
+        84.5,
+        39.25,
+        2.6
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 7.8
+      "mass_solid_1pc_g": 7.7
     }
   },
   "plates": {
@@ -245,7 +245,7 @@
     "Plate_02_Kapak_Vizor_Kizak_B": {
       "print_repeats": 1,
       "bbox_mm": [
-        141.0,
+        136.5,
         52.8,
         11.6
       ],

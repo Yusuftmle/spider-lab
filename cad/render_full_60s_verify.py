@@ -177,6 +177,7 @@ def render_full_60s() -> None:
             ((360, -320, 460), (1.0, 0.98, 0.94), 2.1),
             ((-340, 320, 320), (0.72, 0.88, 1.0), 1.4),
             ((0, -350, -180), (0.95, 0.78, 0.56), 0.95),
+            ((-160, -140, -190), (0.92, 0.95, 1.0), 1.55),
             ((0, 0, 560), (0.92, 0.95, 1.0), 0.95),
         ]:
             lt = vtk.vtkLight()
@@ -187,7 +188,7 @@ def render_full_60s() -> None:
             ren.AddLight(lt)
         floor_act = _add_grid_floor(ren)
 
-        m25_screw = _make_screw_shape(2.1, 1.15, 8.0)
+        m25_screw = _make_screw_shape(1.55, 1.15, 6.0)
         m3_lid_screw = _make_screw_shape(2.4, 1.5, 34.0)
         m3_leg_screw = _make_screw_shape(2.4, 1.5, 36.0)
         m3_tibia_screw = _make_screw_shape(2.4, 1.5, 16.0)
@@ -243,10 +244,10 @@ def render_full_60s() -> None:
         for a in [sled_act, esp_act, bus_shelf_act, *wire_acts] + ([bus_pcb_act] if bus_pcb_act else []):
             ren.AddActor(a)
 
-        sled_screws = [(mk(m25_screw, "chrome"), (sx, sy, sled_top_z)) for sx in (-44.0, 44.0) for sy in (-21.5, 21.5)]
-        esp_screws = [(mk(m25_screw, "chrome"), (hx, hy, sled_bot_z + 6.5)) for hx, hy in [(-44.0, -23.0), (18.0, -23.0), (-44.0, 1.5), (18.0, 1.5)]]
-        shelf_screws = [(mk(m25_screw, "chrome"), (27.0, sy, sled_top_z + 2.2)) for sy in (-16.0, 16.0)]
-        wave_screws = [(mk(m25_screw, "chrome"), (43.0 + ax, ay, 22.8)) for ax in (-14.0, 14.0) for ay in (-18.5, 18.5)]
+        sled_screws = [(mk(m25_screw, "chrome"), (sx, sy, sled_top_z)) for sx in (-45.5, 45.5) for sy in (-21.5, 21.5)]
+        esp_screws = [(mk(m25_screw, "chrome"), (hx, hy, sled_bot_z + 6.5)) for hx, hy in [(-40.0, -23.0), (22.0, -23.0), (-40.0, 1.5), (22.0, 1.5)]]
+        shelf_screws = [(mk(m25_screw, "chrome"), (46.0, sy, sled_top_z + 2.2)) for sy in (-10.5, 10.5)]
+        wave_screws = [(mk(m25_screw, "chrome"), (45.0 + ax, ay, 22.8)) for ax in (-14.0, 14.0) for ay in (-18.5, 18.5)]
         for sc, _ in sled_screws + esp_screws + shelf_screws + wave_screws:
             ren.AddActor(sc)
 
@@ -291,7 +292,7 @@ def render_full_60s() -> None:
 
         l2_tibia_nuts: List[Tuple[vtk.vtkActor, Tuple[float, float, float]]] = []
         l2_tibia_bolts: List[Tuple[vtk.vtkActor, Tuple[float, float, float]]] = []
-        for bx, bz in [(25.0, +6.5), (48.5, 0.0)]:
+        for bx, bz in [(34.0, 0.0), (48.5, 0.0)]:
             lx = knee_x_in_yaw + bx * math.cos(ang_k) - bz * math.sin(ang_k)
             lz = knee_z_in_yaw + bx * math.sin(ang_k) + bz * math.cos(ang_k)
             wy = sp_l2.yaw_y + lx

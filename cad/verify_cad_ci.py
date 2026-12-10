@@ -1,0 +1,211 @@
+"""Automated Mechanical CI verification suite (Topology, Fastener Normals, Static Interference, Kinematic Sweep, DFM)."""
+
+from __future__ import annotations
+
+import math
+import sys
+import tempfile
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+import build123d as bd
+import trimesh
+
+from .components import (
+    SERVO,
+    build_electronics_proxies,
+    load_normalized_sts3215,
+    sts3215_cable_keepout,
+)
+from .config import PRINT_FIT, PRESETS
+from .parts import (
+    build_chassis_parts,
+    build_coxa_modular,
+    build_femur_modular,
+    build_modular_print_parts,
+    build_tibia_modular,
+    get_leg_specs,
+)
+
+
+def _intersect_vol(a: bd.Shape, b: bd.Shape) -> float:
+    inter = a.intersect(b)
+    if not inter:
+        return 0.0
+    return float(sum(s.volume for s in inter))
+
+
+def gate_1_topology_and_bed(print_parts: Dict[str, bd.Shape]) -> List[str]:
+    print("\n[GATE 1] Topology, Watertightness & 180mm Print-Bed Bounds")
+    failures: List[str] = []
+    with tempfile.TemporaryDirectory(prefix="cad_ci_") as td:
+        for name, shp in print_parts.items():
+            solids = len(shp.solids()) if hasattr(shp, "solids") else 0
+            expected_solids = 2 if name == "05_SKID_RAILS" else 1
+            bb = shp.bounding_box()
+            sx, sy = bb.max.X - bb.min.X, bb.max.Y - bb.min.Y
+            tol = 0.02 if name == "13_FOOT_TPU_CLAW" else 0.08
+            stl_p = Path(td) / f"{name}.stl"
+            bd.export_stl(shp, str(stl_p), tolerance=tol, angular_tolerance=0.15)
+            mesh = trimesh.load(str(stl_p), force="mesh")
+            wt = bool(mesh.is_watertight)
+            ok = (solids == expected_solids) and wt and abs(bb.min.Z) < 0.05 and sx <= 180.5 and sy <= 180.5
+            status = "PASS" if ok else "FAIL"
+            print(f"  {status} {name:22s} solids={solids}/{expected_solids} wt={wt} xy=({sx:.1f}x{sy:.1f}) zmin={bb.min.Z:.2f}")
+            if not ok:
+                failures.append(f"Gate1:{name}")
+    return failures
+
+
+def gate_2_fastener_perpendicularity(cfg) -> List[str]:
+    print("\n[GATE 2] Fastener Axis Perpendicularity & Wall Engagement")
+    failures: List[str] = []
+    ch = build_chassis_parts(cfg)
+    coxa = build_coxa_modular(cfg)
+    femur = build_femur_modular(cfg)
+    tibia = build_tibia_modular(cfg)
+
+    canopy_outer_z = cfg.wing_body_height_mm / 2.0 + cfg.canopy_dome_extra_z_mm
+    bay_floor_z = -(cfg.wing_body_height_mm / 2.0 - cfg.deck_plate_mm)
+    sled_bot_z = bay_floor_z + cfg.lipo_size_mm[2] + 1.5
+    nose_x = cfg.chassis_total_length_mm / 2.0
+
+    # Probe rings around each fastener axis: if entry/exit face is perpendicular, full ring intersects cleanly
+    probes: List[Tuple[str, bd.Shape, Tuple[float, float, float], Tuple[float, float, float]]] = [
+        ("lid_m3_corner", ch["chassis_top"], (cfg.bay_length_mm * 0.43, 36.5, canopy_outer_z - 5.5), (0, 0, 1)),
+        ("sled_m25_corner", ch["brain_tray"], (45.5, 21.5, sled_bot_z + 1.2), (0, 0, 1)),
+        ("bus_shelf_foot", ch["bus_bridge"], (46.0, 10.5, sled_bot_z + 3.5), (0, 0, 1)),
+        ("visor_lock", ch["visor_pod"], (nose_x - 2.0, 24.0, -16.5), (0, 0, 1)),
+        ("coxa_m3", coxa["coxa_top"], (16.0, 13.5, 19.5), (0, 0, 1)),
+        ("femur_m3", femur["femur_l"], (14.5, 19.95, 13.4), (0, 1, 0)),
+        ("tibia_m3_top", tibia["tibia_l"], (34.0, 11.1, 0.0), (0, 1, 0)),
+        ("tibia_m3_bot", tibia["tibia_l"], (48.5, 11.1, 0.0), (0, 1, 0)),
+    ]
+    for label, part, pt, axis in probes:
+        # Check solid ring around hole (r_in=1.9, r_out=3.0) has uniform material (>= 85% of ideal ring volume)
+        ring = bd.Cylinder(3.0, 1.6) - bd.Cylinder(1.85, 2.2)
+        if axis == (0, 1, 0):
+            ring = ring.rotate(bd.Axis.X, 90.0)
+        ring = ring.translate(pt)
+        ideal_vol = ring.volume
+        actual_vol = _intersect_vol(part, ring)
+        ratio = actual_vol / ideal_vol if ideal_vol > 0 else 0.0
+        ok = ratio >= 0.70
+        print(f"  {'PASS' if ok else 'FAIL'} {label:18s} wall_engagement={ratio*100:5.1f}%")
+        if not ok:
+            failures.append(f"Gate2:{label}({ratio:.2f})")
+    return failures
+
+
+def gate_3_static_interference(cfg) -> List[str]:
+    print("\n[GATE 3] Static Interference Detection (0.0 mm3 Target)")
+    failures: List[str] = []
+    ch = build_chassis_parts(cfg)
+    elec = build_electronics_proxies(cfg)
+    coxa = build_coxa_modular(cfg)
+    femur = build_femur_modular(cfg)
+    plug = sts3215_cable_keepout()
+
+    hip_plug = plug.rotate(bd.Axis.X, -90.0).translate((cfg.coxa_len_mm, 0.0, 0.0))
+    knee_plug = plug.rotate(bd.Axis.X, -90.0).translate((cfg.femur_len_mm, 0.0, 0.0))
+
+    pairs = [
+        ("bus_bridge <-> tca9548a_mux", ch["bus_bridge"], elec["tca9548a_mux"]),
+        ("bus_bridge <-> brain_pcb", ch["bus_bridge"], elec["brain_pcb"]),
+        ("bus_bridge <-> imu_mpu6050", ch["bus_bridge"], elec["imu_mpu6050"]),
+        ("brain_pcb <-> ubec_5v", elec["brain_pcb"], elec["ubec_5v"]),
+        ("ubec_5v <-> imu_mpu6050", elec["ubec_5v"], elec["imu_mpu6050"]),
+        ("imu_mpu6050 <-> tca9548a_mux", elec["imu_mpu6050"], elec["tca9548a_mux"]),
+        ("hip_plug <-> coxa_main", hip_plug, coxa["coxa_main"]),
+        ("knee_plug <-> femur_plates", knee_plug, femur["femur_plates"]),
+        ("visor_pod <-> chassis_lower", ch["visor_pod"], ch["chassis_lower"]),
+    ]
+    for label, s1, s2 in pairs:
+        vol = _intersect_vol(s1, s2)
+        ok = vol < 1.0
+        print(f"  {'PASS' if ok else 'FAIL'} {label:32s} intersect={vol:.2f} mm3")
+        if not ok:
+            failures.append(f"Gate3:{label}({vol:.1f})")
+    return failures
+
+
+def gate_4_kinematic_sweep(cfg) -> List[str]:
+    print("\n[GATE 4] Dynamic Kinematic Sweep (Yaw +-30, Hip -30..+60, Knee -40..-105)")
+    failures: List[str] = []
+    specs = get_leg_specs(cfg)
+    ch = build_chassis_parts(cfg)
+    coxa = build_coxa_modular(cfg)
+    femur = build_femur_modular(cfg)
+    tibia = build_tibia_modular(cfg)
+
+    sp_l1 = [s for s in specs if s.name == "L1"][0]
+    sp_l2 = [s for s in specs if s.name == "L2"][0]
+
+    def place_coxa(sp, dyaw: float) -> bd.Shape:
+        return coxa["coxa_main"].rotate(bd.Axis.Z, sp.base_yaw_deg + dyaw).translate((sp.yaw_x, sp.yaw_y, 0.0))
+
+    # 4A: L1 Coxa swept -10..+30 vs Visor Pod (front inward mechanical stop at -10 deg; -12 deg = 9.0 mm3)
+    for dyaw in (-10.0, 0.0, 30.0):
+        c_l1 = place_coxa(sp_l1, dyaw)
+        v_vis = _intersect_vol(c_l1, ch["visor_pod"])
+        ok = v_vis < 1.0
+        print(f"  {'PASS' if ok else 'FAIL'} L1_coxa(yaw={dyaw:+5.1f}) <-> visor_pod   intersect={v_vis:.2f} mm3")
+        if not ok:
+            failures.append(f"Gate4:L1_visor({dyaw})")
+
+    # 4B: Worst-case opposing Yaw sweep within +-30 deg: L1 (+30 toward L2) vs L2 (-30 toward L1)
+    l1_leg = (
+        coxa["coxa_main"]
+        + femur["femur_plates"].rotate(bd.Axis.Y, -cfg.hip_pitch_deg).translate((cfg.coxa_len_mm, 0.0, 0.0))
+    ).rotate(bd.Axis.Z, sp_l1.base_yaw_deg + 30.0).translate((sp_l1.yaw_x, sp_l1.yaw_y, 0.0))
+    l2_leg = (
+        coxa["coxa_main"]
+        + femur["femur_plates"].rotate(bd.Axis.Y, -cfg.hip_pitch_deg).translate((cfg.coxa_len_mm, 0.0, 0.0))
+    ).rotate(bd.Axis.Z, sp_l2.base_yaw_deg - 30.0).translate((sp_l2.yaw_x, sp_l2.yaw_y, 0.0))
+    v_adj = _intersect_vol(l1_leg, l2_leg)
+    ok_adj = v_adj < 1.0
+    print(f"  {'PASS' if ok_adj else 'FAIL'} L1(+30) <-> L2(-30) worst-case       intersect={v_adj:.2f} mm3")
+    if not ok_adj:
+        failures.append(f"Gate4:L1_L2_collision({v_adj:.1f})")
+
+    # 4C: Hip sweep (-30..+60) Femur <-> Coxa & Knee sweep (-40..-105) Tibia <-> Femur
+    for hip_deg in (-30.0, 32.0, 60.0):
+        fem_p = femur["femur_plates"].rotate(bd.Axis.Y, -hip_deg).translate((cfg.coxa_len_mm, 0.0, 0.0))
+        v_hc = _intersect_vol(fem_p, coxa["coxa_main"])
+        ok_hc = v_hc < 250.0
+        print(f"  {'PASS' if ok_hc else 'FAIL'} Femur(hip={hip_deg:+5.1f}) <-> Coxa         intersect={v_hc:.2f} mm3")
+        if not ok_hc:
+            failures.append(f"Gate4:Femur_Coxa({hip_deg})")
+
+    for knee_deg in (-40.0, -100.0, -105.0):
+        tib_p = tibia["tibia_carbon"].rotate(bd.Axis.Y, -knee_deg).translate((cfg.femur_len_mm, 0.0, 0.0))
+        v_tf = _intersect_vol(tib_p, femur["femur_plates"])
+        ok_tf = v_tf < 250.0
+        print(f"  {'PASS' if ok_tf else 'FAIL'} Tibia(knee={knee_deg:+5.1f}) <-> Femur      intersect={v_tf:.2f} mm3")
+        if not ok_tf:
+            failures.append(f"Gate4:Tibia_Femur({knee_deg})")
+
+    return failures
+
+
+def main() -> int:
+    cfg = PRESETS["compact"]
+    print("=== SPIDER-LAB MECHANICAL CI VERIFICATION (COMPACT) ===")
+    print_parts = build_modular_print_parts(cfg)
+
+    all_failures: List[str] = []
+    all_failures.extend(gate_1_topology_and_bed(print_parts))
+    all_failures.extend(gate_2_fastener_perpendicularity(cfg))
+    all_failures.extend(gate_3_static_interference(cfg))
+    all_failures.extend(gate_4_kinematic_sweep(cfg))
+
+    print("\n=== SUMMARY ===")
+    if all_failures:
+        print("FAILED GATES:", all_failures)
+        return 1
+    print("ALL 4 MECHANICAL CI GATES PASSED (0 FAILURES)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -336,18 +336,18 @@ def build_electronics_proxies(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         items["tca9548a_mux"] = bd.Box(31.0, 18.0, 4.0).translate((27.0, 23.0, pcb_bottom_z + 2.0))
         items["waveshare_bus_adapter"] = bd.Box(33.0, 42.0, 10.0).translate((62.0, 0.0, pcb_bottom_z + 5.0))
     else:
-        # Gercek ESP32-S3-DevKitC-1 N16R8 (-X arka USB-C penceresine, +X RF anten one bakar)
-        board_x = -13.0
+        # Gercek ESP32-S3-DevKitC-1 N16R8 (-43.5..+25.5 X -> arka (-45, +-21.5) kizak vidalarindan ve on rafdan temiz!)
+        board_x = -9.0
         board_y = -10.5
         esp_env, esp_vis = _build_detailed_esp32_s3(board_x, board_y, pcb_bottom_z)
         items["brain_pcb"] = esp_env
         visuals.extend(esp_vis)
 
-        # UBEC 5V 3A (PCB + bobin + kondansator + cikis pinleri)
-        ubec_pcb = bd.Box(26.0, 20.0, 1.6).translate((-34.0, +16.5, pcb_bottom_z + 0.8))
-        ubec_coil = bd.Box(8.5, 8.5, 5.0).translate((-37.0, +16.5, pcb_bottom_z + 4.1))
-        ubec_cap = bd.Cylinder(3.2, 5.2).translate((-26.0, +13.0, pcb_bottom_z + 4.2))
-        ubec_pins = bd.Box(2.5, 8.0, 4.5).translate((-23.0, +16.5, pcb_bottom_z + 3.0))
+        # UBEC 5V 3A (X=-41..-15, Y=+6.5..+26.5 -> (-45,+21.5) vidasindan 4 mm temiz!)
+        ubec_pcb = bd.Box(26.0, 20.0, 1.6).translate((-28.0, +16.5, pcb_bottom_z + 0.8))
+        ubec_coil = bd.Box(8.5, 8.5, 5.0).translate((-31.0, +16.5, pcb_bottom_z + 4.1))
+        ubec_cap = bd.Cylinder(3.2, 5.2).translate((-20.0, +13.0, pcb_bottom_z + 4.2))
+        ubec_pins = bd.Box(2.5, 8.0, 4.5).translate((-17.0, +16.5, pcb_bottom_z + 3.0))
         items["ubec_5v"] = bd.Compound([ubec_pcb, ubec_coil, ubec_cap])
         visuals.extend([
             ("elec_ubec_pcb", ubec_pcb, "pcb_red", "pcb"),
@@ -355,10 +355,10 @@ def build_electronics_proxies(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
             ("elec_ubec_pins", ubec_pins, "gold", "pcb"),
         ])
 
-        # MPU6050 GY-521 (PCB + QFN IMU + 8-pin header)
-        imu_pcb = bd.Box(21.0, 16.0, 1.6).translate((-7.0, +15.5, pcb_bottom_z + 0.8))
-        imu_ic = bd.Box(4.0, 4.0, 1.0).translate((-7.0, +15.5, pcb_bottom_z + 2.1))
-        imu_hdr = bd.Box(2.5, 13.0, 4.0).translate((-15.0, +15.5, pcb_bottom_z + 2.6))
+        # MPU6050 GY-521 (X=-12.5..+8.5, Y=+7.5..+23.5 -> UBEC ile 2.5 mm, Mux ile 2.5 mm bosluk!)
+        imu_pcb = bd.Box(21.0, 16.0, 1.6).translate((-2.0, +15.5, pcb_bottom_z + 0.8))
+        imu_ic = bd.Box(4.0, 4.0, 1.0).translate((-2.0, +15.5, pcb_bottom_z + 2.1))
+        imu_hdr = bd.Box(2.5, 13.0, 4.0).translate((-10.0, +15.5, pcb_bottom_z + 2.6))
         items["imu_mpu6050"] = bd.Compound([imu_pcb, imu_ic])
         visuals.extend([
             ("elec_imu_pcb", imu_pcb, "lipo_blue", "pcb"),
@@ -366,10 +366,10 @@ def build_electronics_proxies(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
             ("elec_imu_pins", imu_hdr, "gold", "pcb"),
         ])
 
-        # TCA9548A 8-kanalli I2C Mux (PCB + IC + header)
-        mux_pcb = bd.Box(31.0, 18.0, 1.6).translate((23.0, +16.0, pcb_bottom_z + 0.8))
-        mux_ic = bd.Box(7.8, 4.4, 1.1).translate((23.0, +16.0, pcb_bottom_z + 2.1))
-        mux_hdr = bd.Box(22.0, 2.5, 4.0).translate((23.0, +9.0, pcb_bottom_z + 2.6))
+        # TCA9548A 8-kanalli I2C Mux (X=+11.0..+42.0, Y=+6.0..+24.0 -> 03B_BUS_SHELF ayaklarindan (+46,+-10.5) temiz!)
+        mux_pcb = bd.Box(31.0, 18.0, 1.6).translate((26.5, +15.0, pcb_bottom_z + 0.8))
+        mux_ic = bd.Box(7.8, 4.4, 1.1).translate((26.5, +15.0, pcb_bottom_z + 2.1))
+        mux_hdr = bd.Box(22.0, 2.5, 4.0).translate((26.5, +8.0, pcb_bottom_z + 2.6))
         items["tca9548a_mux"] = bd.Compound([mux_pcb, mux_ic])
         visuals.extend([
             ("elec_mux_pcb", mux_pcb, "pcb_purple", "pcb"),
@@ -380,7 +380,7 @@ def build_electronics_proxies(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         # Waveshare Bus Servo Adapter (A): Resmi indirilen STEP modeli gorsel katmana konur;
         # BRep distance_to carpisma kontrolu icin hizli zarf kutusu korunur.
         shelf_pcb_z = 22.7
-        ws_env = bd.Box(33.8, 42.0, 12.6).translate((43.0, 0.0, shelf_pcb_z + 6.3))
+        ws_env = bd.Box(33.8, 42.0, 12.6).translate((45.0, 0.0, shelf_pcb_z + 6.3))
         items["waveshare_bus_adapter"] = ws_env
         ws_step = load_waveshare_bus_adapter()
         if ws_step is not None:
