@@ -304,10 +304,10 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     # Sol/Sag CH1-L ve CH2-R kablo kanallari + Yaw Servo Yuvalari + Sogutma Yarigi
     gold_rings_bot: List[bd.Shape] = []
     for sp in specs:
-        # Yaw drop-in cep (alt tabanda pasif destek halkasi + sogutma bosluklari kalir!)
+        # Yaw drop-in cep (alt tabanda Z=-16.2'de omuz rafi kalir; servo asagi dusmez!)
         servo_pocket = (
-            bd.Box(SERVO.body_length_mm + 0.6, SERVO.body_width_mm + 0.6, body_h + 6.0)
-            .translate((-11.25, 0.0, 0.0))
+            bd.Box(SERVO.body_length_mm + 0.6, SERVO.body_width_mm + 0.6, 36.2)
+            .translate((-11.25, 0.0, 1.9))
             .rotate(bd.Axis.Z, sp.servo_orient_deg)
             .translate((sp.yaw_x, sp.yaw_y, 0.0))
         )
@@ -349,8 +349,8 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         (-cfg.bay_length_mm * 0.43, lid_bolt_y),
         (-cfg.bay_length_mm * 0.43, -lid_bolt_y),
     ]
-    # Hizalama trapezleri (2 on + 1 kayik arka -> asla ters kapanmaz, kirilan Z-pim YOK!)
-    trap_pts = [(+28.0, +cfg.bay_width_mm / 2.0 + 4.0), (+28.0, -(cfg.bay_width_mm / 2.0 + 4.0)), (-26.0, +cfg.bay_width_mm / 2.0 + 4.0)]
+    # Hizalama trapezleri (lid_bolt_xy ile ayni Y=+-36.5 saglam duvar hizasinda -> 100% govdeye kaynar!)
+    trap_pts = [(+26.0, +lid_bolt_y), (+26.0, -lid_bolt_y), (-26.0, +lid_bolt_y)]
 
     hollow_hull = _safe_cut(hull_solid, bd.Compound(pocket_cutters))
     lower_splitter = bd.Box(tot_l + 60.0, tot_w + 60.0, 140.0).translate((0.0, 0.0, split_z + 70.0))
@@ -380,6 +380,35 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         top_holes.append(bd.Cylinder(PRINT_FIT.m3_clearance_d_mm / 2.0, pillar_h + 6.0).translate((bx, by, pillar_z_mid + 1.0)))
         top_holes.append(bd.Cylinder(3.15, 4.0).translate((bx, by, canopy_outer_z - 1.4)))
         lid_fasteners.append(build_fastener_head(2.4, 1.1).translate((bx, by, canopy_outer_z - 1.5)))
+
+    # 6x Yaw STS3215 govde sabitleme (her servo cebinin arka/yan duvarinda govdeye kaynayan M2.5 vida bossu + pilot delik)
+    for sp in specs:
+        yaw_boss_pts = [(-35.8, -10.5), (-35.8, +10.5)] if abs(sp.servo_orient_deg) < 1.0 else [(-24.0, sp.side_sign * 15.2), (-35.8, -sp.side_sign * 10.5)]
+        for lx, ly in yaw_boss_pts:
+            boss = (
+                bd.Cylinder(3.2, 11.0)
+                .translate((lx, ly, split_z - 5.5))
+                .rotate(bd.Axis.Z, sp.servo_orient_deg)
+                .translate((sp.yaw_x, sp.yaw_y, 0.0))
+            )
+            pilot = (
+                bd.Cylinder(1.15, 10.5)
+                .translate((lx, ly, split_z - 4.75))
+                .rotate(bd.Axis.Z, sp.servo_orient_deg)
+                .translate((sp.yaw_x, sp.yaw_y, 0.0))
+            )
+            bosses_lower.append(boss)
+            lower_holes.append(pilot)
+
+    # 03_BRAIN_SLED taban sabitleme kuleleri (4x M2.5, LiPo disinda (+-44, +-21.5)) + 02_VISOR_POD alt kilit delikleri
+    sled_bot_z_pre = bay_floor_z + cfg.lipo_size_mm[2] + 1.5
+    sled_mount_pts = [(-44.0, -21.5), (+44.0, -21.5), (-44.0, +21.5), (+44.0, +21.5)]
+    sled_pillar_h = sled_bot_z_pre - bay_floor_z
+    for sx, sy in sled_mount_pts:
+        bosses_lower.append(bd.Cylinder(3.2, sled_pillar_h).translate((sx, sy, bay_floor_z + sled_pillar_h / 2.0)))
+        lower_holes.append(bd.Cylinder(1.15, 10.0).translate((sx, sy, sled_bot_z_pre - 4.5)))
+    for vy in (-24.0, +24.0):
+        lower_holes.append(bd.Cylinder(PRINT_FIT.m25_clearance_d_mm / 2.0, 8.0).translate((nose_x - 2.0, vy, -18.5)))
 
     chassis_lower = _safe_cut(chassis_lower + bd.Compound(bosses_lower), bd.Compound(lower_holes))
 
@@ -413,8 +442,8 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         top_holes.append(bd.Cylinder(1.4, 8.0).translate((-9.0, -6.0, canopy_outer_z - 1.0)))   # RGB durum LED penceresi
 
     for tx, ty in trap_pts:
-        chassis_lower = chassis_lower + build_trapezoid_key(9.0, 4.4, 2.8, clear=0.0).translate((tx, ty, split_z))
-        top_holes.append(build_trapezoid_key(9.0, 4.4, 2.8, clear=PRINT_FIT.dovetail_clear_mm).translate((tx, ty, split_z - 0.1)))
+        chassis_lower = chassis_lower + build_trapezoid_key(9.0, 4.4, 3.0, clear=0.0).translate((tx, ty, split_z - 0.5))
+        top_holes.append(build_trapezoid_key(9.0, 4.4, 3.0, clear=PRINT_FIT.dovetail_clear_mm).translate((tx, ty, split_z - 0.6)))
 
     # Yan ToF Sensor Yuvalari (04_CH_TOP_LID ust kaporta X=+28mm L1-L2 bacak arasi acik koridor!)
     side_eaves: List[bd.Shape] = []
@@ -525,10 +554,11 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     pod_wire_tunnel = bd.Box(14.0, 14.5, 11.0).translate((nose_x - 5.0, 0.0, +1.5))
     visor_cutters = [cam_hole, cam_pcb_pocket, mlx_hole, mlx_pcb_pocket, pod_wire_tunnel]
     for side in (-1.0, 1.0):
-        # Tachikoma ust yan optik cepleri + isik kilavuzu (light-pipe) kanali + agirlik dengeleme arka cepleri
+        # Tachikoma ust yan optik cepleri + isik kilavuzu (light-pipe) kanali + agirlik dengeleme arka cepleri + alt M2.5 kilit deligi
         visor_cutters.append(bd.Cylinder(1.9, 2.0, rotation=(0, 90, 0)).translate((nose_x + 7.5, side * 8.2, +10.2)))
         visor_cutters.append(bd.Cylinder(1.1, 14.0, rotation=(0, 90, 0)).translate((nose_x + 2.5, side * 8.2, +10.2)))
         visor_cutters.append(bd.Box(5.5, 12.5, 7.5).translate((nose_x - 4.8, side * 19.0, -10.0)))
+        visor_cutters.append(bd.Cylinder(1.15, 8.0).translate((nose_x - 2.0, side * 24.0, -15.5)))
 
     front_tof_housings: List[bd.Shape] = []
     front_tof_optics: List[bd.Shape] = []
@@ -575,9 +605,12 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     sled_w = cfg.bay_width_mm - 1.2
     sled_l = cfg.bay_length_mm - 2.0
     brain_tray = _chamfer_safe(bd.Box(sled_l, sled_w, 2.4), 0.5).translate((0.0, 0.0, sled_z_mid))
-    # ESP32-S3 (62.7x25.4 / 58x23 delikler) ve mux/UBEC kuleleri
+    # ESP32-S3 (62.7x25.4 / 58x23 delikler) ve mux/UBEC kuleleri + gercek M2.5 pilot delikler + 4x sasi montaj deligi + 2x BUS_SHELF deligi
     esp_pts = [(-44.0, -23.0), (+18.0, -23.0), (-44.0, +1.5), (+18.0, +1.5)]
     standoff_pillars = bd.Compound([bd.Cylinder(2.6, 2.8).translate((hx, hy, sled_bot_z + 3.6)) for hx, hy in esp_pts])
+    esp_holes = [bd.Cylinder(1.15, 7.0).translate((hx, hy, sled_bot_z + 2.6)) for hx, hy in esp_pts]
+    sled_chassis_holes = [bd.Cylinder(PRINT_FIT.m25_clearance_d_mm / 2.0, 6.0).translate((sx, sy, sled_z_mid)) for sx, sy in sled_mount_pts]
+    bus_shelf_sled_holes = [bd.Cylinder(1.15, 6.0).translate((27.0, sy, sled_z_mid)) for sy in (-16.0, +16.0)]
     # Sled on/arka tel gecis yarigi + moduller arasi kablo yataklari (yalniz kenarlarda, orta LiPo ustu 100% kapali yalitim!)
     wire_notch = bd.Compound([
         bd.Box(8.0, 11.0, 6.0).translate((-sled_l / 2.0 + 3.0, +8.5, sled_z_mid)),  # LiPo XT60 arka guc/GND yukselis penceresi (Y=3..14mm, (-44,1.5) standoff disinda)
@@ -587,19 +620,30 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         bd.Box(4.0, 2.2, 4.0).translate((-22.0, +4.8, sled_z_mid)),        # Zip-tie gecis slotu 1
         bd.Box(4.0, 2.2, 4.0).translate((+12.0, +4.8, sled_z_mid)),        # Zip-tie gecis slotu 2
         bd.Box(18.0, 14.0, 0.8).translate((-7.0, +15.5, sled_z_mid + 0.9)), # IMU titreşim yalıtım pedi yuvası (1-2mm köpük)
+        *esp_holes,
+        *sled_chassis_holes,
+        *bus_shelf_sled_holes,
     ])
     brain_tray = _safe_cut(brain_tray + standoff_pillars, wire_notch)
     brain_tray = _apply_deboss(brain_tray, "03-SLED ▲FWD ESP32", (-10.0, -10.5, sled_bot_z + 2.1), font_size=3.6, depth=0.55)
 
-    # 03B_BUS_SHELF (Waveshare Bus Adapter A rafi - Yaw ustunde Z = 20.3..22.7 mm, 90 deg -> 28x37 delik + I2C gecis)
+    # 03B_BUS_SHELF (Waveshare Bus Adapter A rafi - Yaw ustunde Z = 20.1..22.5, ayaklari 03_BRAIN_SLED ustune 2x M2.5 ile basar)
     if not is_pi5:
+        sled_top_z = sled_bot_z + 2.4
+        leg_h = 20.3 - sled_top_z
+        leg_z_mid = sled_top_z + leg_h / 2.0
         shelf_plate = _chamfer_safe(bd.Box(38.0, 46.0, 2.4).translate((43.0, 0.0, 21.3)), 0.5)
         shelf_legs = bd.Compound([
-            bd.Box(6.0, 4.5, 11.2).translate((+27.0, sy, 15.8)) for sy in (-16.0, +16.0)
+            bd.Box(6.0, 4.5, leg_h).translate((+27.0, sy, leg_z_mid)) for sy in (-16.0, +16.0)
+        ] + [
+            bd.Box(9.0, 8.5, 2.2).translate((+27.0, sy, sled_top_z + 1.1)) for sy in (-16.0, +16.0)
         ])
         adapter_holes = bd.Compound([
             bd.Cylinder(PRINT_FIT.m25_pilot_d_mm / 2.0, 6.0).translate((43.0 + ax, ay, 21.3))
             for ax in (-14.0, +14.0) for ay in (-18.5, +18.5)  # Waveshare 28x37mm!
+        ] + [
+            bd.Cylinder(PRINT_FIT.m25_clearance_d_mm / 2.0, 6.0).translate((+27.0, sy, sled_top_z + 1.5))
+            for sy in (-16.0, +16.0)
         ])
         bus_bridge = _safe_cut(shelf_plate + shelf_legs, adapter_holes)
         bus_bridge = _apply_deboss(bus_bridge, "03B-BUS-28x37", (43.0, 0.0, 22.2), font_size=2.8, depth=0.5, rot_xyz=(0.0, 0.0, 90.0))
@@ -989,23 +1033,23 @@ def build_tibia_modular(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     tibia_l = _apply_deboss(tibia_l, "11-TB-L", (34.0, +in_y1 + t - 0.35, 0.0), font_size=2.8, depth=0.55, rot_xyz=(-90.0, 0.0, 0.0))
     tibia_r = _apply_deboss(tibia_r, "12-TB-R", (34.0, -(in_y1 + t - 0.35), 0.0), font_size=2.8, depth=0.55, rot_xyz=(+90.0, 0.0, 0.0))
 
-    # 13_FOOT_TPU_CLAW: 12.2 mm altigen bayonet yuvali dar konik TPU pence pabucu (TOP AYAK YOK!)
+    # 13_FOOT_TPU_CLAW: 12.2 mm altigen bayonet yuvali dar konik TPU pence pabucu (watertight tek parca)
     dx_tip = max(6.0, (foot_r - 2.8 * 0.4695) / 0.8829)
     main_end_x = dx_tip - 2.4
     boot_start_x = L - 13.0
     boot_cone = bd.Cone(7.6, 4.4, (L + main_end_x) - boot_start_x).rotate(bd.Axis.Y, 90.0).translate(((boot_start_x + L + main_end_x) / 2.0, 0.0, 0.0))
-    boot_tip = bd.Cone(4.4, 2.8, 2.4).rotate(bd.Axis.Y, 90.0).translate((L + (main_end_x + dx_tip) / 2.0, 0.0, 0.0))
-    claws_integrated = bd.Compound([
-        bd.Cone(2.3, 0.65, 11.5).rotate(bd.Axis.Y, 90.0).rotate(bd.Axis.Y, -12.0).translate((L + 0.2, 0.0, +7.2)).rotate(bd.Axis.X, phi)
-        for phi in (-36.0, 36.0, 180.0)
-    ])
+    boot_tip = bd.Cone(4.45, 2.8, 2.6).rotate(bd.Axis.Y, 90.0).translate((L + (main_end_x + dx_tip) / 2.0 - 0.1, 0.0, 0.0))
+    tpu_body = boot_cone + boot_tip
+    for phi in (-36.0, 36.0, 180.0):
+        claw = bd.Cone(2.4, 0.70, 11.5).rotate(bd.Axis.Y, 90.0).rotate(bd.Axis.Y, -12.0).translate((L - 0.2, 0.0, +6.2)).rotate(bd.Axis.X, phi)
+        tpu_body = tpu_body + claw
     with bd.BuildPart() as p_hex_sock:
         with bd.BuildSketch(bd.Plane.YZ):
             bd.RegularPolygon(radius=12.35 / math.sqrt(3.0), side_count=6)
         bd.extrude(amount=6.8, both=True)
     foot_socket_cut = p_hex_sock.part.translate((L - 10.2, 0.0, 0.0))
     foot_lock_hole = bd.Cylinder(PRINT_FIT.m3_clearance_d_mm / 2.0, 16.0, rotation=(0, 90, 0)).translate((L - 5.5, 0.0, 0.0))
-    tpu_foot = _safe_cut(boot_cone + boot_tip + claws_integrated, bd.Compound([foot_socket_cut, foot_lock_hole]))
+    tpu_foot = _safe_cut(tpu_body, bd.Compound([foot_socket_cut, foot_lock_hole])).clean()
 
     # Gercek Donanim Detaylari (Ince anodized halka + 4x M2.5 horn civatasi + M3 merkez vida)
     hood_mid = (19.0 + armor_end_x) / 2.0
