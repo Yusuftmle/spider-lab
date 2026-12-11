@@ -268,11 +268,12 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     lower_cav = _octagonal_prism(cfg.bay_length_mm, cfg.bay_width_mm, lower_cav_h, bevel_xy=5.0).translate(
         (0.0, 0.0, bay_floor_z + lower_cav_h / 2.0)
     )
+    xt60_pocket = bd.Box(14.0, 24.0, 16.0).translate((-cfg.lipo_size_mm[0] / 2.0 - 6.0, 0.0, bay_floor_z + 8.5))
     upper_cav_h = canopy_inner_z - 15.5
     upper_cav = _octagonal_prism(dome_len - 2.0 * cfg.wall_mm - 4.0, dome_w - 2.0 * cfg.wall_mm - 6.0, upper_cav_h, bevel_xy=8.0).translate(
         (0.0, 0.0, 15.5 + upper_cav_h / 2.0)
     )
-    pocket_cutters: List[bd.Shape] = [lower_cav, upper_cav]
+    pocket_cutters: List[bd.Shape] = [lower_cav, xt60_pocket, upper_cav]
 
     # Alttan LiPo cirt-cirt (Velcro) yuvasi + USB-C & Harici KCD1 Guc Salteri (arka kuyruk)
     for vx in (-20.0, +20.0):
@@ -313,17 +314,23 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     # Sol/Sag CH1-L ve CH2-R kablo kanallari + Yaw Servo Yuvalari + Sogutma Yarigi
     gold_rings_bot: List[bd.Shape] = []
     for sp in specs:
-        # Yaw drop-in cep (alt tabanda Z=-16.2'de omuz rafi kalir; servo asagi dusmez!)
+        # Yaw drop-in cep (STS3215 govde Z=-18.2..+18.2 icin Z=-18.3..+20.0 cep + Z=+4.8..+20.0 kulak genisletmesi)
         servo_pocket = (
-            bd.Box(SERVO.body_length_mm + 0.6, SERVO.body_width_mm + 0.6, 36.2)
-            .translate((-11.25, 0.0, 1.9))
+            bd.Box(SERVO.body_length_mm + 0.6, SERVO.body_width_mm + 0.6, 38.3)
+            .translate((-11.25, 0.0, 0.85))
             .rotate(bd.Axis.Z, sp.servo_orient_deg)
             .translate((sp.yaw_x, sp.yaw_y, 0.0))
         )
-        # Servo -X arka fiş koridoru (+9.5 mm) + kasa sogutma hava yarigi
+        servo_flange_pocket = (
+            bd.Box(SERVO.body_length_mm + 2.2, SERVO.body_width_mm + 1.6, 15.2)
+            .translate((-11.25, 0.0, 12.4))
+            .rotate(bd.Axis.Z, sp.servo_orient_deg)
+            .translate((sp.yaw_x, sp.yaw_y, 0.0))
+        )
+        # Servo -X arka fis koridoru (plug Z=-15..+7 icin Z=-16..+12 tam acik!) + kasa sogutma hava yarigi
         rear_plug_cut = (
-            bd.Box(PRINT_FIT.servo_rear_plug_clear_mm + 2.0, 19.0, 26.0)
-            .translate((-33.95 - (PRINT_FIT.servo_rear_plug_clear_mm + 2.0) / 2.0, 0.0, 0.0))
+            bd.Box(PRINT_FIT.servo_rear_plug_clear_mm + 2.0, 19.0, 28.0)
+            .translate((-33.95 - (PRINT_FIT.servo_rear_plug_clear_mm + 2.0) / 2.0, 0.0, -2.0))
             .rotate(bd.Axis.Z, sp.servo_orient_deg)
             .translate((sp.yaw_x, sp.yaw_y, 0.0))
         )
@@ -345,7 +352,7 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         raceway_cut = bd.Box(max(14.0, abs(sp.yaw_x) + 6.0), PRINT_FIT.cable_groove_w_mm, 14.0).translate(
             (sp.yaw_x * 0.42, side_y, 9.0)
         )
-        pocket_cutters.extend([servo_pocket, rear_plug_cut, cool_vent, yaw_c_clearance, wing_slot, raceway_cut])
+        pocket_cutters.extend([servo_pocket, servo_flange_pocket, rear_plug_cut, cool_vent, yaw_c_clearance, wing_slot, raceway_cut])
         gold_rings_bot.append(
             (bd.Cylinder(12.2, 1.4) - bd.Cylinder(9.5, 2.5)).translate((sp.yaw_x, sp.yaw_y, -body_h / 2.0 - 0.1))
         )
@@ -392,10 +399,10 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
 
     # 6x Yaw STS3215 govde sabitleme (her servo cebinin arka/yan duvarinda govdeye kaynayan M2.5 vida bossu + pilot delik)
     for sp in specs:
-        yaw_boss_pts = [(-35.8, -10.5), (-35.8, +10.5)] if abs(sp.servo_orient_deg) < 1.0 else [(-24.0, sp.side_sign * 15.2), (-35.8, -sp.side_sign * 10.5)]
+        yaw_boss_pts = [(-37.6, -12.8), (-37.6, +12.8)] if abs(sp.servo_orient_deg) < 1.0 else [(-24.0, sp.side_sign * 15.8), (-37.6, -sp.side_sign * 12.8)]
         for lx, ly in yaw_boss_pts:
             boss = (
-                bd.Cylinder(3.6, 11.0)
+                bd.Cylinder(3.0, 11.0)
                 .translate((lx, ly, split_z - 5.5))
                 .rotate(bd.Axis.Z, sp.servo_orient_deg)
                 .translate((sp.yaw_x, sp.yaw_y, 0.0))
@@ -408,10 +415,17 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
             )
             bosses_lower.append(boss)
             lower_holes.append(pilot)
+        # Servo arka fis koridoru icindeki M3 boss etegini temizle (M3 insert Y=36.5'e dokunmaz)
+        lower_holes.append(
+            bd.Box(PRINT_FIT.servo_rear_plug_clear_mm + 2.0, 19.0, 28.0)
+            .translate((-33.95 - (PRINT_FIT.servo_rear_plug_clear_mm + 2.0) / 2.0, 0.0, -2.0))
+            .rotate(bd.Axis.Z, sp.servo_orient_deg)
+            .translate((sp.yaw_x, sp.yaw_y, 0.0))
+        )
 
     # 03_BRAIN_SLED taban sabitleme kuleleri (4x M2.5, tum PCB ve LiPo disinda (+-44.5, +-21.5)) + 02_VISOR_POD alt kilit delikleri
     sled_bot_z_pre = bay_floor_z + cfg.lipo_size_mm[2] + 1.5
-    sled_mount_pts = [(-45.5, -21.5), (+45.5, -21.5), (-45.5, +21.5), (+45.5, +21.5)]
+    sled_mount_pts = [(-44.5, -18.5), (+44.5, -18.5), (-44.5, +18.5), (+44.5, +18.5)]
     sled_pillar_h = sled_bot_z_pre - bay_floor_z
     for sx, sy in sled_mount_pts:
         bosses_lower.append(bd.Cylinder(3.6, sled_pillar_h).translate((sx, sy, bay_floor_z + sled_pillar_h / 2.0)))
@@ -606,20 +620,22 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     lz = cfg.lipo_size_mm[2]
     sled_bot_z = bay_floor_z + lz + 1.5
     sled_z_mid = sled_bot_z + 1.2
-    sled_w = cfg.bay_width_mm - 1.2
-    sled_l = cfg.bay_length_mm - 2.0
-    brain_tray = _chamfer_safe(bd.Box(sled_l, sled_w, 2.4), 0.5).translate((0.0, 0.0, sled_z_mid))
+    sled_w = cfg.bay_width_mm - 2.6
+    sled_l = cfg.bay_length_mm - 4.0
+    brain_tray = _chamfer_safe(_octagonal_prism(sled_l, sled_w, 2.4, bevel_xy=6.2), 0.4).translate((0.0, 0.0, sled_z_mid))
     # ESP32-S3 (board_x=-9.0 -> -40.0..+22.0, -23..+1.5) kuleleri + M2.5 insert delikleri + 4x kizak + 2x BUS_SHELF (+46,+-10.5)
     esp_pts = [(-40.0, -23.0), (+22.0, -23.0), (-40.0, +1.5), (+22.0, +1.5)]
-    standoff_pillars = bd.Compound([bd.Cylinder(3.2, 2.8).translate((hx, hy, sled_bot_z + 3.6)) for hx, hy in esp_pts])
+    standoff_pillars = bd.Compound([bd.Cylinder(3.2, 2.7).translate((hx, hy, sled_bot_z + 3.55)) for hx, hy in esp_pts])
     esp_holes = [bd.Cylinder(PRINT_FIT.m25_insert_bore_d_mm / 2.0, 6.0).translate((hx, hy, sled_bot_z + 2.6)) for hx, hy in esp_pts]
     sled_chassis_holes = [bd.Cylinder(PRINT_FIT.m25_clearance_d_mm / 2.0, 6.0).translate((sx, sy, sled_z_mid)) for sx, sy in sled_mount_pts]
-    bus_shelf_sled_holes = [bd.Cylinder(PRINT_FIT.m25_insert_bore_d_mm / 2.0, 6.0).translate((46.0, sy, sled_z_mid)) for sy in (-10.5, +10.5)]
-    # Sled on/arka tel gecis yarigi + moduller arasi kablo yataklari (vidalardan tamamen ayri!)
+    bus_shelf_sled_holes = [
+        bd.Cylinder(PRINT_FIT.m25_insert_bore_d_mm / 2.0, 6.0).translate((bx, by, sled_z_mid))
+        for bx, by in [(45.1, -10.5), (45.1, +10.5), (29.5, -14.0)]
+    ]
+    # Sled on/arka tel gecis yarigi + moduller arasi kablo yataklari (03B_BUS_SHELF ayaklarindan tamamen ayri!)
     wire_notch = bd.Compound([
         bd.Box(8.0, 11.0, 6.0).translate((-sled_l / 2.0 + 3.0, +8.5, sled_z_mid)),
-        bd.Box(8.0, 10.0, 6.0).translate((+sled_l / 2.0 - 2.5, +11.0, sled_z_mid)),
-        bd.Box(8.0, 10.0, 6.0).translate((+sled_l / 2.0 - 2.5, -11.0, sled_z_mid)),
+        bd.Box(8.0, 10.0, 6.0).translate((+sled_l / 2.0 - 2.5, 0.0, sled_z_mid)),
         bd.Box(58.0, 4.5, 1.4).translate((0.0, +4.8, sled_z_mid + 0.9)),
         bd.Box(4.0, 2.2, 4.0).translate((-18.0, +4.8, sled_z_mid)),
         bd.Box(4.0, 2.2, 4.0).translate((+16.0, +4.8, sled_z_mid)),
@@ -631,23 +647,24 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     brain_tray = _safe_cut(brain_tray + standoff_pillars, wire_notch)
     brain_tray = _apply_deboss(brain_tray, "03-SLED ▲FWD ESP32", (-4.0, -10.5, sled_bot_z + 2.1), font_size=3.6, depth=0.55)
 
-    # 03B_BUS_SHELF (Waveshare Bus Adapter A rafi - X=27.5..62.5, ayaklari (+46, +-10.5) noktasinda tum PCBlerden temiz!)
+    # 03B_BUS_SHELF (Waveshare Bus Adapter A rafi - X=27.5..62.5, 3-noktali tripod ayaklari (+45.5,+-10.5) ve (+29.5,-14.0) 100% dolu sled ustunde!)
     if not is_pi5:
         sled_top_z = sled_bot_z + 2.4
         leg_h = 20.3 - sled_top_z
         leg_z_mid = sled_top_z + leg_h / 2.0
+        shelf_tripod_pts = [(+45.1, -10.5), (+45.1, +10.5), (+29.5, -14.0)]
         shelf_plate = _chamfer_safe(bd.Box(35.0, 46.0, 2.4).translate((45.0, 0.0, 21.3)), 0.5)
         shelf_legs = bd.Compound([
-            bd.Box(5.5, 4.5, leg_h).translate((+46.0, sy, leg_z_mid)) for sy in (-10.5, +10.5)
+            bd.Cylinder(3.05, leg_h).translate((lx, ly, leg_z_mid)) for lx, ly in shelf_tripod_pts
         ] + [
-            bd.Box(8.0, 8.0, 2.2).translate((+46.0, sy, sled_top_z + 1.1)) for sy in (-10.5, +10.5)
+            bd.Cylinder(3.05, 2.2).translate((lx, ly, sled_top_z + 1.1)) for lx, ly in shelf_tripod_pts
         ])
         adapter_holes = bd.Compound([
             bd.Cylinder(PRINT_FIT.m25_insert_bore_d_mm / 2.0, 6.0).translate((45.0 + ax, ay, 21.3))
             for ax in (-14.0, +14.0) for ay in (-18.5, +18.5)
         ] + [
-            bd.Cylinder(PRINT_FIT.m25_clearance_d_mm / 2.0, 6.0).translate((+46.0, sy, sled_top_z + 1.5))
-            for sy in (-10.5, +10.5)
+            bd.Cylinder(PRINT_FIT.m25_clearance_d_mm / 2.0, leg_h + 6.0).translate((lx, ly, leg_z_mid + 1.5))
+            for lx, ly in shelf_tripod_pts
         ])
         bus_bridge = _safe_cut(shelf_plate + shelf_legs, adapter_holes)
         bus_bridge = _apply_deboss(bus_bridge, "03B-BUS-28x37", (43.0, 0.0, 22.2), font_size=2.8, depth=0.5, rot_xyz=(0.0, 0.0, 90.0))
@@ -689,7 +706,7 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
             bd.Polygon((-40.5, -19.0), (-38.2, -19.0), (-38.4, -17.8), (-40.4, -18.4), align=None)
         bd.extrude(amount=5.3, both=True)
     latch_tooth = p_hook.part
-    latch_grip = _chamfer_safe(bd.Box(3.4, 14.0, 1.6), 0.4).translate((-41.6, 0.0, -19.6))
+    latch_grip = _chamfer_safe(bd.Box(3.4, 14.0, 1.6), 0.4).translate((-39.2, 0.0, -19.6))
     lipo_door = (door_plate + door_front_tongue + door_tabs + latch_arm + latch_tooth + latch_grip).clean()
     lipo_door = _apply_deboss(lipo_door, "14-BAT-SNAP ▲SLIDE", (+4.0, 0.0, -20.15), font_size=3.0, depth=0.45, rot_xyz=(180.0, 0.0, 0.0))
 
@@ -862,7 +879,7 @@ def build_femur_modular(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     L = cfg.femur_len_mm                         # 70.0 mm
     t = cfg.femur_plate_t_mm                     # 3.2 mm
     gap_half = SERVO.horn_bracket_gap_mm / 2.0   # 18.35 mm
-    plate_end_x = L - 28.5                       # 41.5 mm
+    plate_end_x = L - 32.0                       # 38.0 mm (Tibia -115 deg bukulumunde tam bosluk!)
     sx_end = L - 36.5                            # 33.5 mm
 
     hip_plate_pts = [
@@ -887,8 +904,10 @@ def build_femur_modular(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     # Her yari plaka icinde Knee besik rayi + yarim kopru omuzu (Y=0 duzleminde birlesir!)
     cradle_start, cradle_end = min(44.0, L - 34.5), L - 7.5
     cradle_mid, cradle_len = (cradle_start + cradle_end) / 2.0, cradle_end - cradle_start
+    cradle_end_b = L - 14.5
+    cradle_mid_b, cradle_len_b = (cradle_start + cradle_end_b) / 2.0, cradle_end_b - cradle_start
     knee_rail_t = _chamfer_safe(bd.Box(cradle_len, 16.4, 2.8).translate((cradle_mid, +8.2, +14.2)), 0.4)
-    knee_rail_b = _chamfer_safe(bd.Box(cradle_len, 16.4, 2.8).translate((cradle_mid, +8.2, -14.2)), 0.4)
+    knee_rail_b = _chamfer_safe(bd.Box(cradle_len_b, 16.4, 2.8).translate((cradle_mid_b, +8.2, -14.2)), 0.4)
     cradle_cheek = _chamfer_safe(bd.Box(9.0, 2.3, 28.4).translate((plate_end_x - 1.5, +17.2, 0.0)), 0.4)
 
     boss_pts = [(14.5, +13.4), (sx_end, +13.0), (14.5, -13.4)]
@@ -969,9 +988,9 @@ def build_femur_modular(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         "femur_r": side_r,
         "femur_plates": side_l + side_r,
         "femur_spine": femur_spine,
-        "femur_standoffs": hip_gold_bezels + femur_gold_rails,
+        "femur_standoffs": hip_gold_bezels,
         "femur_chrome": pushrod + bolts + hip_chrome_discs,
-        "femur_cyan": cyan_bar,
+        "femur_cyan": cyan_bar + femur_gold_rails,
     }
 
 

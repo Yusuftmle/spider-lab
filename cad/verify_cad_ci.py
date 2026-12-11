@@ -73,8 +73,10 @@ def gate_2_fastener_perpendicularity(cfg) -> List[str]:
     # Probe rings around each fastener axis: if entry/exit face is perpendicular, full ring intersects cleanly
     probes: List[Tuple[str, bd.Shape, Tuple[float, float, float], Tuple[float, float, float]]] = [
         ("lid_m3_corner", ch["chassis_top"], (cfg.bay_length_mm * 0.43, 36.5, canopy_outer_z - 5.5), (0, 0, 1)),
-        ("sled_m25_corner", ch["brain_tray"], (45.5, 21.5, sled_bot_z + 1.2), (0, 0, 1)),
-        ("bus_shelf_foot", ch["bus_bridge"], (46.0, 10.5, sled_bot_z + 3.5), (0, 0, 1)),
+        ("sled_m25_corner", ch["brain_tray"], (44.5, 18.5, sled_bot_z + 1.2), (0, 0, 1)),
+        ("bus_shelf_foot", ch["bus_bridge"], (45.1, 10.5, sled_bot_z + 3.5), (0, 0, 1)),
+        ("bus_shelf_rear", ch["bus_bridge"], (29.5, -14.0, sled_bot_z + 3.5), (0, 0, 1)),
+        ("sled_bus_mount", ch["brain_tray"], (45.1, 10.5, sled_bot_z + 1.2), (0, 0, 1)),
         ("visor_lock", ch["visor_pod"], (nose_x - 2.0, 24.0, -16.5), (0, 0, 1)),
         ("coxa_m3", coxa["coxa_top"], (16.0, 13.5, 19.5), (0, 0, 1)),
         ("femur_m3", femur["femur_l"], (14.5, 19.95, 13.4), (0, 1, 0)),
@@ -98,13 +100,15 @@ def gate_2_fastener_perpendicularity(cfg) -> List[str]:
 
 
 def gate_3_static_interference(cfg) -> List[str]:
-    print("\n[GATE 3] Static Interference Detection (0.0 mm3 Target)")
+    print("\n[GATE 3] Full Internal X-Ray Static Interference (0.0 mm3 Target)")
     failures: List[str] = []
     ch = build_chassis_parts(cfg)
     elec = build_electronics_proxies(cfg)
     coxa = build_coxa_modular(cfg)
     femur = build_femur_modular(cfg)
+    sts = load_normalized_sts3215()
     plug = sts3215_cable_keepout()
+    specs = get_leg_specs(cfg)
 
     hip_plug = plug.rotate(bd.Axis.X, -90.0).translate((cfg.coxa_len_mm, 0.0, 0.0))
     knee_plug = plug.rotate(bd.Axis.X, -90.0).translate((cfg.femur_len_mm, 0.0, 0.0))
@@ -113,13 +117,35 @@ def gate_3_static_interference(cfg) -> List[str]:
         ("bus_bridge <-> tca9548a_mux", ch["bus_bridge"], elec["tca9548a_mux"]),
         ("bus_bridge <-> brain_pcb", ch["bus_bridge"], elec["brain_pcb"]),
         ("bus_bridge <-> imu_mpu6050", ch["bus_bridge"], elec["imu_mpu6050"]),
+        ("bus_bridge <-> waveshare_bus", ch["bus_bridge"], elec["waveshare_bus_adapter"]),
         ("brain_pcb <-> ubec_5v", elec["brain_pcb"], elec["ubec_5v"]),
         ("ubec_5v <-> imu_mpu6050", elec["ubec_5v"], elec["imu_mpu6050"]),
         ("imu_mpu6050 <-> tca9548a_mux", elec["imu_mpu6050"], elec["tca9548a_mux"]),
+        ("lipo_3s <-> chassis_lower", elec["lipo_3s"], ch["chassis_lower"]),
+        ("lipo_3s <-> lipo_door", elec["lipo_3s"], ch["lipo_door"]),
+        ("lipo_3s <-> brain_tray", elec["lipo_3s"], ch["brain_tray"]),
+        ("lipo_door <-> chassis_lower", ch["lipo_door"], ch["chassis_lower"]),
+        ("brain_tray <-> chassis_lower", ch["brain_tray"], ch["chassis_lower"]),
+        ("brain_tray <-> brain_pcb", ch["brain_tray"], elec["brain_pcb"]),
+        ("chassis_top <-> chassis_lower", ch["chassis_top"], ch["chassis_lower"]),
+        ("chassis_top <-> brain_tray", ch["chassis_top"], ch["brain_tray"]),
+        ("chassis_top <-> bus_bridge", ch["chassis_top"], ch["bus_bridge"]),
+        ("chassis_top <-> brain_pcb", ch["chassis_top"], elec["brain_pcb"]),
+        ("chassis_top <-> ubec_5v", ch["chassis_top"], elec["ubec_5v"]),
+        ("chassis_top <-> imu_mpu6050", ch["chassis_top"], elec["imu_mpu6050"]),
+        ("chassis_top <-> tca9548a_mux", ch["chassis_top"], elec["tca9548a_mux"]),
+        ("chassis_top <-> waveshare_bus", ch["chassis_top"], elec["waveshare_bus_adapter"]),
         ("hip_plug <-> coxa_main", hip_plug, coxa["coxa_main"]),
         ("knee_plug <-> femur_plates", knee_plug, femur["femur_plates"]),
         ("visor_pod <-> chassis_lower", ch["visor_pod"], ch["chassis_lower"]),
     ]
+    for sp in specs:
+        y_srv = sts.rotate(bd.Axis.Z, sp.servo_orient_deg).translate((sp.yaw_x, sp.yaw_y, 0.0))
+        y_plg = plug.rotate(bd.Axis.Z, sp.servo_orient_deg).translate((sp.yaw_x, sp.yaw_y, 0.0))
+        pairs.append((f"yaw_{sp.name} <-> chassis_lower", y_srv, ch["chassis_lower"]))
+        pairs.append((f"yaw_plug_{sp.name} <-> chassis_lower", y_plg, ch["chassis_lower"]))
+        pairs.append((f"yaw_plug_{sp.name} <-> lipo_3s", y_plg, elec["lipo_3s"]))
+        pairs.append((f"yaw_plug_{sp.name} <-> bus_bridge", y_plg, ch["bus_bridge"]))
     for label, s1, s2 in pairs:
         vol = _intersect_vol(s1, s2)
         ok = vol < 1.0

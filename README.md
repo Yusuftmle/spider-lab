@@ -36,7 +36,7 @@
 
 **Spider Lab** is a contract-first hexapod simulation and CAD-to-RL workflow built around four connected modules:
 
-1. **3D Interactive Browser Infrastructure ([apps/web_demo/](apps/web_demo/))** — A zero-server **MuJoCo 3.17 WASM + Three.js** physics simulator running 1:1 CAD geometries directly in the browser, complete with an **18-Joint Servo Lab**, live **VL53L8CX ToF & 2D SLAM + A\*** HUD, **8 USAR/parkour arenas**, an interactive **Presentation Deck**, an **Executive BOM** viewer, and an **Interactive Engineering Guide**.
+1. **3D Interactive Browser Infrastructure ([apps/web_demo/](apps/web_demo/))** — A zero-server **MuJoCo 3.17 WASM + Three.js** physics simulator running 1:1 CAD geometries directly in the browser, complete with an **18-Joint Servo Lab**, live **VL53L8CX ToF & 2D SLAM + A\*** HUD, **8 USAR/parkour arenas**, an interactive **Presentation Deck**, an **Executive BOM** viewer, an **Interactive Engineering Guide**, and a **Car-Mechanic-Style 3D CAD Teardown & Assembly Inspector** (`cad_mechanic.html`).
 2. **Single-Blueprint CAD-to-Sim Pipeline ([cad/](cad/), [robots/bundles/](robots/bundles/))** — A single `blueprint.yaml` drives watertight STLs, `180×180 mm` / `220×220 mm` print-bed layouts, 1:1 MuJoCo XMLs, BOM CSVs, and LEGO-style illustrated assembly manuals, all enforced by **ADR 0004's 5 fail-closed contract gates**.
 3. **Hierarchical Multi-Skill RL, BAM v3 & Reactive Reflexes ([packages/](packages/))** — A 10 Hz high-level ToF/vision navigator paired with 50 Hz specialist skills (`walk`, `wallclimb`, `squeeze`, `descent`, `righting`, `prowl`, `threat`), realistic **BAM v3** actuator/backlash/voltage-sag physics, a live **Weight-Space Surgery Lab**, and a 5-stage reactive fall-prevention & climbing reflex stack.
 4. **Fail-Closed Rust Runtimes ([spider_rs/](spider_rs/) & [runtime_rust/](runtime_rust/))** — A standalone, Linux-free **`#![no_std]` ESP32-S3 + Windows Host stack ([spider_rs/](spider_rs/))** featuring real STS3215 Protocol 1.0 I/O, Dense + GRU `.spol` inference, ToF/IMU/foot filters, slew-rate & thermal hysteresis protection, rate-limited blackbox logging, USB-CDC 1:1 MuJoCo mirroring, and ESP32-S3 Wi-Fi + A/B OTA, alongside the original `runtime_rust/` daemon workspace.
@@ -293,6 +293,7 @@ npm run web:dev
 ```
 Once Vite starts, open:
 - `http://localhost:5173/` — 3D MuJoCo WASM + Three.js Simulator
+- `http://localhost:5173/cad_mechanic.html` — Interactive 3D CAD Teardown, Dependency Check & Live Joint Motion Inspector
 - `http://localhost:5173/presentation.html` — Interactive Engineering Presentation Deck
 - `http://localhost:5173/summary.html` — Executive Summary & Hardware BOM
 - `http://localhost:5173/webinar.html` — Interactive Engineering Guide
