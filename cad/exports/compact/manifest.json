@@ -17,9 +17,9 @@
     "stand_belly_height_mm": 35.91
   },
   "stats": {
-    "solid_100_parts_mass_g": 848.7,
-    "realistic_print_35pct_mass_g": 577.1,
-    "total_estimated_mass_g": 1868.1,
+    "solid_100_parts_mass_g": 845.1,
+    "realistic_print_35pct_mass_g": 574.7,
+    "total_estimated_mass_g": 1865.7,
     "overall_bbox_mm": [
       418.5,
       411.5,
@@ -54,11 +54,11 @@
       "bbox_mm": [
         33.6,
         68.0,
-        19.67
+        20.72
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 28.4
+      "mass_solid_1pc_g": 29.1
     },
     "03_BRAIN_SLED": {
       "qty": 1,
@@ -135,7 +135,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 12.6
+      "mass_solid_1pc_g": 12.3
     },
     "09_FEMUR_R": {
       "qty": 6,
@@ -146,7 +146,7 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 12.4
+      "mass_solid_1pc_g": 12.1
     },
     "10_FEMUR_SPINE_SNAP": {
       "qty": 6,

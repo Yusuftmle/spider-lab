@@ -57,11 +57,22 @@ const valKnee = document.getElementById('val-knee')!;
 const btnSweep = document.getElementById('btn-sweep')!;
 const btnPoseReset = document.getElementById('btn-pose-reset')!;
 
+const modalEl = document.getElementById('inspect-modal')!;
+const modalTitleEl = document.getElementById('modal-title')!;
+const modalSubEl = document.getElementById('modal-sub')!;
+const modalViewport = document.getElementById('modal-viewport')!;
+const tabSolo = document.getElementById('tab-solo')!;
+const tabFit = document.getElementById('tab-fit')!;
+const modalClose = document.getElementById('modal-close')!;
+const btnReplayFit = document.getElementById('btn-replay-fit')!;
+
 let mode: 'remove' | 'install' = 'remove';
 let xrayOn = false;
 let autoSweep = false;
 let sweepT = 0;
 let deltaYawDeg = 0;
+let absHipDeg = 32;
+let absKneeDeg = -100;
 let deltaHipDeg = 0;
 let deltaKneeDeg = 0;
 const kinematics = new Map<string, LegKin>();
@@ -274,7 +285,12 @@ function refreshSidebar(): void {
       const isNext = st.key === nextReadyKey;
       div.className = st.removed ? (isNext ? 'bench-item next-ready' : 'bench-item') : 'bench-item installed';
       const tag = st.meta.fixed ? 'ŞASE' : st.removed ? (isNext ? 'SIRADAKİ' : 'TAK') : 'TAKILI';
-      div.innerHTML = `<span>${st.meta.label}</span><span class="tag">${tag}</span>`;
+      div.innerHTML = `<span>${st.meta.label}</span><span class="bench-actions"><button class="inspect-btn" title="360° İncele &amp; Giriş Animasyonu">İncele</button><span class="tag">${tag}</span></span>`;
+      const inspBtn = div.querySelector('.inspect-btn') as HTMLButtonElement;
+      inspBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        openInspector(st.key, 'fit');
+      });
       div.addEventListener('click', () => {
         if (st.removed) {
           setPartRemoved(st.key, false);
@@ -511,8 +527,8 @@ function makePivotRot(pivot: [number, number, number], axis: [number, number, nu
 }
 
 slYaw.addEventListener('input', () => { autoSweep = false; btnSweep.className = 'btn'; deltaYawDeg = Number(slYaw.value); valYaw.textContent = `${deltaYawDeg}°`; });
-slHip.addEventListener('input', () => { autoSweep = false; btnSweep.className = 'btn'; deltaHipDeg = Number(slHip.value); valHip.textContent = `${deltaHipDeg}°`; });
-slKnee.addEventListener('input', () => { autoSweep = false; btnSweep.className = 'btn'; deltaKneeDeg = Number(slKnee.value); valKnee.textContent = `${deltaKneeDeg}°`; });
+slHip.addEventListener('input', () => { autoSweep = false; btnSweep.className = 'btn'; absHipDeg = Number(slHip.value); deltaHipDeg = 32 - absHipDeg; valHip.textContent = `${absHipDeg}°`; });
+slKnee.addEventListener('input', () => { autoSweep = false; btnSweep.className = 'btn'; absKneeDeg = Number(slKnee.value); deltaKneeDeg = -100 - absKneeDeg; valKnee.textContent = `${absKneeDeg}°`; });
 
 btnSweep.addEventListener('click', () => {
   autoSweep = !autoSweep;
@@ -522,23 +538,163 @@ btnSweep.addEventListener('click', () => {
 btnPoseReset.addEventListener('click', () => {
   autoSweep = false;
   btnSweep.className = 'btn';
-  deltaYawDeg = 0; deltaHipDeg = 0; deltaKneeDeg = 0;
-  slYaw.value = '0'; slHip.value = '0'; slKnee.value = '0';
-  valYaw.textContent = '0°'; valHip.textContent = '0°'; valKnee.textContent = '0°';
+  deltaYawDeg = 0; absHipDeg = 32; absKneeDeg = -100; deltaHipDeg = 0; deltaKneeDeg = 0;
+  slYaw.value = '0'; slHip.value = '32'; slKnee.value = '-100';
+  valYaw.textContent = '0°'; valHip.textContent = '32°'; valKnee.textContent = '-100°';
 });
+
+const modalScene = new THREE.Scene();
+modalScene.background = new THREE.Color(0x0b0f16);
+const modalCam = new THREE.PerspectiveCamera(42, 1.4, 0.02, 50);
+const modalRenderer = new THREE.WebGLRenderer({ antialias: true });
+modalRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+modalRenderer.toneMappingExposure = 1.2;
+modalViewport.appendChild(modalRenderer.domElement);
+const modalControls = new OrbitControls(modalCam, modalRenderer.domElement);
+modalControls.enableDamping = true;
+modalScene.add(new THREE.AmbientLight(0xdce6f2, 1.0));
+const mKey = new THREE.DirectionalLight(0xfff8ed, 2.0);
+mKey.position.set(3, 5, 4);
+modalScene.add(mKey);
+const mFill = new THREE.DirectionalLight(0x9bc4ff, 1.1);
+mFill.position.set(-3, 2, -3);
+modalScene.add(mFill);
+const modalContent = new THREE.Group();
+modalScene.add(modalContent);
+
+let inspectKey: string | null = null;
+let inspectTab: 'solo' | 'fit' = 'fit';
+let inspectAnimT = 0;
+let inspectMovingObj: THREE.Object3D | null = null;
+let inspectMovingBase = new THREE.Vector3();
+let inspectVec = new THREE.Vector3();
+
+function getHostKey(key: string): string {
+  if (key === 'elec_waveshare_bus') return 'bus_bridge';
+  if (key.startsWith('elec_') || key === 'bus_bridge') return 'brain_tray';
+  if (key.endsWith('_femur_spine')) return `${key.slice(0, 2)}_femur_l`;
+  if (key.endsWith('_tpu_foot')) return `${key.slice(0, 2)}_tibia_l`;
+  if (key.endsWith('_tibia_l') || key.endsWith('_tibia_r')) return `${key.slice(0, 2)}_knee_servo`;
+  if (key.endsWith('_femur_l') || key.endsWith('_femur_r')) return `${key.slice(0, 2)}_hip_servo`;
+  return 'chassis_lower';
+}
+
+function buildInspectorScene(): void {
+  while (modalContent.children.length > 0) modalContent.remove(modalContent.children[0]);
+  inspectMovingObj = null;
+  if (!inspectKey) return;
+  const st = parts.get(inspectKey);
+  if (!st) return;
+
+  const clone = st.obj.clone(true);
+  clone.position.copy(st.origPos);
+  clone.quaternion.copy(st.origQuat);
+  clone.visible = true;
+  clone.traverse((c) => {
+    if ((c as THREE.Mesh).isMesh) {
+      const m = c as THREE.Mesh;
+      const orig = st.origMaterials.get(m);
+      m.material = ((Array.isArray(orig) ? orig[0] : orig) ?? m.material).clone();
+      (m.material as THREE.MeshStandardMaterial).transparent = false;
+      (m.material as THREE.MeshStandardMaterial).opacity = 1.0;
+    }
+  });
+  modalContent.add(clone);
+  inspectMovingObj = clone;
+  inspectMovingBase.copy(clone.position);
+
+  const [vx, vy, vz] = st.meta.vec;
+  inspectVec.set(vx, vy, vz);
+  if (inspectVec.lengthSq() < 1e-4) inspectVec.set(0, 0.5, 0);
+
+  if (inspectTab === 'fit') {
+    const hostKey = getHostKey(inspectKey);
+    const hostSt = parts.get(hostKey);
+    if (hostSt && hostKey !== inspectKey) {
+      const hostClone = hostSt.obj.clone(true);
+      hostClone.position.copy(hostSt.origPos);
+      hostClone.quaternion.copy(hostSt.origQuat);
+      hostClone.visible = true;
+      hostClone.traverse((c) => {
+        if ((c as THREE.Mesh).isMesh) {
+          const m = c as THREE.Mesh;
+          const mat = (m.material as THREE.MeshStandardMaterial).clone();
+          mat.transparent = true;
+          mat.opacity = 0.28;
+          mat.depthWrite = false;
+          m.material = mat;
+        }
+      });
+      modalContent.add(hostClone);
+    }
+  }
+
+  const box = new THREE.Box3().setFromObject(clone);
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3()).length();
+  const dist = Math.max(0.45, size * (inspectTab === 'fit' ? 1.9 : 1.4));
+  modalControls.target.copy(center);
+  modalCam.position.copy(center).add(new THREE.Vector3(dist * 0.75, dist * 0.55, dist * 0.75));
+  modalControls.update();
+  inspectAnimT = 0;
+
+  const w = modalViewport.clientWidth || 800;
+  const h = modalViewport.clientHeight || 480;
+  modalCam.aspect = w / h;
+  modalCam.updateProjectionMatrix();
+  modalRenderer.setSize(w, h);
+}
+
+function openInspector(key: string, tab: 'solo' | 'fit'): void {
+  const st = parts.get(key);
+  if (!st) return;
+  inspectKey = key;
+  inspectTab = tab;
+  tabSolo.className = tab === 'solo' ? 'btn active-xray' : 'btn';
+  tabFit.className = tab === 'fit' ? 'btn active-xray' : 'btn';
+  modalTitleEl.textContent = st.meta.label;
+  const blockers = st.meta.blockedBy.length > 0
+    ? `Kilitleyenler: ${st.meta.blockedBy.map((b) => parts.get(b)?.meta.label ?? b).join(', ')}`
+    : 'Doğrudan takılıp sökülebilir parça';
+  modalSubEl.textContent = `${st.meta.cat} · ${blockers}`;
+  modalEl.className = 'open';
+  buildInspectorScene();
+}
+
+tabSolo.addEventListener('click', () => { if (inspectKey) openInspector(inspectKey, 'solo'); });
+tabFit.addEventListener('click', () => { if (inspectKey) openInspector(inspectKey, 'fit'); });
+btnReplayFit.addEventListener('click', () => { inspectAnimT = 0; });
+modalClose.addEventListener('click', () => { modalEl.className = ''; inspectKey = null; });
+modalEl.addEventListener('click', (e) => { if (e.target === modalEl) { modalEl.className = ''; inspectKey = null; } });
 
 function animate(): void {
   requestAnimationFrame(animate);
   updateKeyboardNav();
+  if (inspectKey && modalEl.className === 'open') {
+    if (inspectMovingObj) {
+      if (inspectTab === 'fit') {
+        inspectAnimT = (inspectAnimT + 0.012) % 1.35;
+        const p = Math.max(0, 1 - Math.min(1, inspectAnimT));
+        const ease = p * p * (3 - 2 * p);
+        inspectMovingObj.position.copy(inspectMovingBase).addScaledVector(inspectVec, ease);
+      } else {
+        inspectMovingObj.position.copy(inspectMovingBase);
+      }
+    }
+    modalControls.update();
+    modalRenderer.render(modalScene, modalCam);
+  }
 
   if (autoSweep) {
     sweepT += 0.025;
-    deltaYawDeg = Math.round(10 + 20 * Math.sin(sweepT));        // -10..+30 deg (verified visor clearance!)
-    deltaHipDeg = Math.round(1 + 30 * Math.sin(sweepT * 1.3));   // -29..+31 deg
-    deltaKneeDeg = Math.round(30 * Math.sin(sweepT * 1.7));      // -30..+30 deg (-100..-40 deg: 0.00 mm3!)
+    deltaYawDeg = Math.round(10 + 20 * Math.sin(sweepT));        // -10..+30 deg
+    absHipDeg = Math.round(1 + 31 * Math.sin(sweepT * 1.3));     // -30..+32 deg
+    absKneeDeg = Math.round(-74 + 34 * Math.sin(sweepT * 1.7));  // -108..-40 deg (0.00 mm3!)
+    deltaHipDeg = 32 - absHipDeg;
+    deltaKneeDeg = -100 - absKneeDeg;
     slYaw.value = String(deltaYawDeg); valYaw.textContent = `${deltaYawDeg}°`;
-    slHip.value = String(deltaHipDeg); valHip.textContent = `${deltaHipDeg}°`;
-    slKnee.value = String(deltaKneeDeg); valKnee.textContent = `${deltaKneeDeg}°`;
+    slHip.value = String(absHipDeg); valHip.textContent = `${absHipDeg}°`;
+    slKnee.value = String(absKneeDeg); valKnee.textContent = `${absKneeDeg}°`;
   }
 
   for (const st of parts.values()) {

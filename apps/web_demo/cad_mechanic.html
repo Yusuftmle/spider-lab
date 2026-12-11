@@ -95,6 +95,43 @@
     .bench-item.installed .tag { color: #3fb950; }
     .bench-item.next-ready { border-color: #3fb950; background: rgba(35, 134, 54, 0.22); }
     .bench-item.next-ready .tag { color: #56d364; }
+    .bench-actions { display: flex; align-items: center; gap: 6px; margin-left: 8px; }
+    .inspect-btn {
+      border: 1px solid rgba(139, 148, 158, 0.35);
+      background: rgba(22, 27, 34, 0.9);
+      color: #c9d1d9; border-radius: 5px;
+      padding: 2px 6px; font-size: 11px; cursor: pointer;
+    }
+    .inspect-btn:hover { border-color: #58a6ff; color: #fff; background: #1f6feb; }
+
+    #inspect-modal {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(5, 8, 13, 0.78);
+      backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center;
+    }
+    #inspect-modal.open { display: flex; }
+    .modal-card {
+      width: min(860px, 92vw); height: min(620px, 88vh);
+      background: #11161f;
+      border: 1px solid rgba(139, 148, 158, 0.35);
+      border-radius: 14px; overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.65);
+    }
+    .modal-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(139, 148, 158, 0.2);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .modal-head h3 { margin: 0; font-size: 15px; }
+    .modal-body { flex: 1; position: relative; background: #0b0f16; }
+    .modal-foot {
+      padding: 10px 16px;
+      border-top: 1px solid rgba(139, 148, 158, 0.2);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      font-size: 12px; color: #8b949e;
+    }
     .bench-group-head {
       margin-top: 8px; padding: 6px 8px; border-radius: 6px;
       background: rgba(56, 139, 253, 0.12);
@@ -148,13 +185,13 @@
         </div>
         <div class="motion-row">
           <span>Hip</span>
-          <input id="sl-hip" type="range" min="-30" max="32" step="1" value="0" />
-          <span id="val-hip" class="motion-val">0°</span>
+          <input id="sl-hip" type="range" min="-30" max="32" step="1" value="32" />
+          <span id="val-hip" class="motion-val">32°</span>
         </div>
         <div class="motion-row">
           <span>Knee</span>
-          <input id="sl-knee" type="range" min="-30" max="30" step="1" value="0" />
-          <span id="val-knee" class="motion-val">0°</span>
+          <input id="sl-knee" type="range" min="-110" max="-40" step="1" value="-100" />
+          <span id="val-knee" class="motion-val">-100°</span>
         </div>
       </div>
       <div id="tooltip">Parça üzerine gel veya tıkla (Sol tık: Sök/Tak · Sağ tık: Kaydır · Tekerlek: Yakınlaş)</div>
@@ -166,6 +203,26 @@
       </div>
       <div id="bench-list"></div>
     </aside>
+  </div>
+  <div id="inspect-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="modal-title">Parça İnceleme</h3>
+          <div id="modal-sub" style="font-size:12px;color:#8b949e;margin-top:2px;"></div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="tab-solo" class="btn active-xray">360° Tek Parça</button>
+          <button id="tab-fit" class="btn">Gövdeye Giriş Animasyonu</button>
+          <button id="modal-close" class="btn">Kapat ✕</button>
+        </div>
+      </div>
+      <div id="modal-viewport" class="modal-body"></div>
+      <div class="modal-foot">
+        <span id="modal-hint">Sol tık: 360° Döndür · Sağ tık: Kaydır · Tekerlek: Yakınlaş</span>
+        <button id="btn-replay-fit" class="btn" style="padding:4px 10px;font-size:12px;">Tekrar Oynat ↻</button>
+      </div>
+    </div>
   </div>
   <script type="module" src="/src/cad_mechanic.ts"></script>
 </body>

@@ -539,16 +539,17 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         bd.Cylinder(2.9, 3.6, rotation=(0, 90, 0)).translate((nose_x + 6.4, side * 8.2, +10.2))
         for side in (-1.0, 1.0)
     ]
-    chin_bumper = _chamfer_safe(bd.Box(3.6, 44.0, 2.6), 0.9).translate((nose_x + 6.9, 0.0, -16.1))
+    chin_bumper = _chamfer_safe(bd.Box(4.2, 52.0, 2.8), 1.0).translate((nose_x + 7.2, 0.0, -15.8))
+    brow_hood = _chamfer_safe(bd.Box(4.4, 54.0, 2.2), 0.7).translate((nose_x + 7.2, 0.0, +13.8))
     tof_y = 19.8 if not is_pi5 else 23.5
     tof_bosses: List[bd.Shape] = []
     for side in (-1.0, 1.0):
-        # On yuzde simetrik, -15 deg asagi egik ve +6/-6 deg disari koridor acili ToF yuva cikintisi
+        # On yuzde simetrik, -15 deg asagi egik ve +6/-6 deg disari koridor acili tam cikintili ToF yuva cercevesi (alt kose gomulmez!)
         t_boss = (
-            _chamfer_safe(bd.Box(4.4, 15.2, 18.0), 0.7)
+            _chamfer_safe(bd.Box(7.8, 15.6, 18.4), 0.85)
             .rotate(bd.Axis.Y, 15.0)
             .rotate(bd.Axis.Z, side * 6.0)
-            .translate((nose_x + 6.2, side * tof_y, +1.5))
+            .translate((nose_x + 5.6, side * tof_y, +1.5))
         )
         tof_bosses.append(t_boss)
     pod_shell = (
@@ -558,6 +559,7 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         + pod_top_lip
         + tachikoma_main_boss
         + bd.Compound(tachikoma_side_bosses)
+        + brow_hood
         + chin_bumper
         + bd.Compound(tof_bosses)
     )
@@ -589,10 +591,10 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
             .translate((nose_x + 2.4, side * tof_y, +1.5))
         )
         tof_win_cut = (
-            bd.Box(6.0, 10.2, 12.8)
+            bd.Box(7.5, 10.2, 12.8)
             .rotate(bd.Axis.Y, 15.0)
             .rotate(bd.Axis.Z, side * 6.0)
-            .translate((nose_x + 6.8, side * tof_y, +1.5))
+            .translate((nose_x + 7.2, side * tof_y, +1.5))
         )
         tof_duct_cut = bd.Box(8.5, 14.0, 7.5).translate((nose_x - 4.2, side * (tof_y * 0.55), +1.5))
         visor_cutters.extend([tof_pcb_cut, tof_win_cut, tof_duct_cut])
@@ -602,13 +604,13 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
             (bd.Box(2.0, 13.4, 16.2) - bd.Box(3.6, 10.0, 12.6))
             .rotate(bd.Axis.Y, 15.0)
             .rotate(bd.Axis.Z, side * 6.0)
-            .translate((nose_x + 7.5, side * tof_y, +1.5))
+            .translate((nose_x + 8.3, side * tof_y, +1.5))
         )
         f_optic = (
             bd.Box(1.4, 9.8, 12.4)
             .rotate(bd.Axis.Y, 15.0)
             .rotate(bd.Axis.Z, side * 6.0)
-            .translate((nose_x + 7.7, side * tof_y, +1.5))
+            .translate((nose_x + 8.5, side * tof_y, +1.5))
         )
         front_tof_housings.append(f_bezel)
         front_tof_optics.append(f_optic)
@@ -904,7 +906,7 @@ def build_femur_modular(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     # Her yari plaka icinde Knee besik rayi + yarim kopru omuzu (Y=0 duzleminde birlesir!)
     cradle_start, cradle_end = min(44.0, L - 34.5), L - 7.5
     cradle_mid, cradle_len = (cradle_start + cradle_end) / 2.0, cradle_end - cradle_start
-    cradle_end_b = L - 14.5
+    cradle_end_b = L - 21.0
     cradle_mid_b, cradle_len_b = (cradle_start + cradle_end_b) / 2.0, cradle_end_b - cradle_start
     knee_rail_t = _chamfer_safe(bd.Box(cradle_len, 16.4, 2.8).translate((cradle_mid, +8.2, +14.2)), 0.4)
     knee_rail_b = _chamfer_safe(bd.Box(cradle_len_b, 16.4, 2.8).translate((cradle_mid_b, +8.2, -14.2)), 0.4)
