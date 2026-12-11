@@ -17,9 +17,9 @@
     "stand_belly_height_mm": 35.91
   },
   "stats": {
-    "solid_100_parts_mass_g": 845.1,
-    "realistic_print_35pct_mass_g": 574.7,
-    "total_estimated_mass_g": 1865.7,
+    "solid_100_parts_mass_g": 845.7,
+    "realistic_print_35pct_mass_g": 575.1,
+    "total_estimated_mass_g": 1866.1,
     "overall_bbox_mm": [
       418.5,
       411.5,
@@ -47,7 +47,7 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 214.4
+      "mass_solid_1pc_g": 215.0
     },
     "02_VISOR_POD": {
       "qty": 1,

@@ -397,9 +397,9 @@ def build_chassis_parts(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         top_holes.append(bd.Cylinder(3.15, 4.0).translate((bx, by, canopy_outer_z - 1.4)))
         lid_fasteners.append(build_fastener_head(2.4, 1.1).translate((bx, by, canopy_outer_z - 1.5)))
 
-    # 6x Yaw STS3215 govde sabitleme (her servo cebinin arka/yan duvarinda govdeye kaynayan M2.5 vida bossu + pilot delik)
+    # 6x Yaw STS3215 govde sabitleme (her servo cebinin ic arka duvarinda govdeye gomulu M2.5 vida bossu - disari tasan cikinti YOK!)
     for sp in specs:
-        yaw_boss_pts = [(-37.6, -12.8), (-37.6, +12.8)] if abs(sp.servo_orient_deg) < 1.0 else [(-24.0, sp.side_sign * 15.8), (-37.6, -sp.side_sign * 12.8)]
+        yaw_boss_pts = [(-37.6, -12.8), (-37.6, +12.8)]
         for lx, ly in yaw_boss_pts:
             boss = (
                 bd.Cylinder(3.0, 11.0)
