@@ -47,6 +47,28 @@ def load_passive_horn() -> bd.Shape:
     return raw.translate((-cx, -cy, -bb.min.Z))
 
 
+@lru_cache(maxsize=1)
+def load_esp32_s3_step() -> bd.Shape | None:
+    """YD-ESP32-S3 / ESP32-S3-DevKitC-1 resmi STEP modelini XY duzlemine yatirip merkezler (Z_min = 0)."""
+    step_path = ASSETS_DIR / "electronics" / "ESP32_S3_DevKit.step"
+    if not step_path.exists():
+        return None
+    raw = bd.import_step(str(step_path)).rotate(bd.Axis.X, -90.0)
+    bb = raw.bounding_box()
+    return raw.translate((-(bb.min.X + bb.max.X) / 2.0, -(bb.min.Y + bb.max.Y) / 2.0, -bb.min.Z))
+
+
+@lru_cache(maxsize=1)
+def load_mlx90640_step() -> bd.Shape | None:
+    """Adafruit 4469 MLX90640 Stemma QT resmi STEP modelini +X bakacak sekilde merkezler."""
+    step_path = ASSETS_DIR / "electronics" / "MLX90640_Adafruit.step"
+    if not step_path.exists():
+        return None
+    raw = bd.import_step(str(step_path)).rotate(bd.Axis.Y, 90.0)
+    bb = raw.bounding_box()
+    return raw.translate((-(bb.min.X + bb.max.X) / 2.0, -(bb.min.Y + bb.max.Y) / 2.0, -(bb.min.Z + bb.max.Z) / 2.0))
+
+
 def sts3215_cable_keepout(clear_len: float = PRINT_FIT.servo_rear_plug_clear_mm) -> bd.Shape:
     """
     Servo -X arka yuzeyindeki (X = -33.95 mm) cift 3-pin Molex 5264 soket + kablo kivrima hacmi.
@@ -277,9 +299,13 @@ def _build_detailed_vl53l8cx(
     pos: Tuple[float, float, float],
     rot_xyz: Tuple[float, float, float],
     lift_group: str,
+    pre_rot_z: float = 0.0,
+    optic_mat: str = "cyan",
 ) -> Tuple[bd.Shape, List[Tuple[str, bd.Shape, str, str]]]:
-    """ST VL53L8CX 8x8 ToF PCB (12.4x15.2mm) + optik paket + 4-pin header."""
+    """ST VL53L8CX 8x8 ToF PCB (12.4x15.2mm) + cift VCSEL/SPAD optik pencere + SMD + 4-pin 2.54mm header."""
     def xf(sh: bd.Shape) -> bd.Shape:
+        if abs(pre_rot_z) > 1e-6:
+            sh = sh.rotate(bd.Axis.Z, pre_rot_z)
         return (
             sh.rotate(bd.Axis.X, rot_xyz[0])
             .rotate(bd.Axis.Y, rot_xyz[1])
@@ -287,16 +313,32 @@ def _build_detailed_vl53l8cx(
             .translate(pos)
         )
 
-    pcb = xf(bd.Box(12.4, 15.2, 1.6))
+    pcb_raw = bd.Box(12.4, 15.2, 1.6)
+    mnt_holes = bd.Compound([
+        bd.Cylinder(1.05, 3.0).translate((+3.8, sy * 5.4, 0.0)) for sy in (-1.0, 1.0)
+    ])
+    pcb = xf((pcb_raw - mnt_holes).clean())
     ic_pkg = xf(bd.Box(6.4, 3.0, 1.56).translate((0.0, 0.0, 1.58)))
-    optic_lens = xf(bd.Box(5.2, 2.1, 0.4).translate((0.0, 0.0, 2.45)))
-    hdr = xf(bd.Box(2.5, 10.2, 2.8).translate((-4.2, 0.0, -1.8)))
-    vis = [
-        (f"elec_{name_prefix}_pcb", pcb, "pcb_purple", lift_group),
-        (f"elec_{name_prefix}_ic", bd.Compound([ic_pkg, hdr]), "tpu", lift_group),
-        (f"elec_{name_prefix}_optic", optic_lens, "cyan", lift_group),
+    # Gercek VL53L8CX cift optik pencere (VCSEL + SPAD) + 2x 0603 SMD kapasitor
+    optic_lens = xf(bd.Compound([
+        bd.Box(1.8, 1.6, 0.35).translate((+1.5, 0.0, 2.42)),
+        bd.Box(2.4, 1.8, 0.35).translate((-1.3, 0.0, 2.42)),
+    ]))
+    smd_caps = [
+        xf(bd.Box(1.6, 0.8, 0.6).translate((+4.2, sy * 2.2, 1.1))) for sy in (-1.0, 1.0)
     ]
-    return pcb, vis
+    hdr_shroud = xf(bd.Box(2.5, 10.2, 1.6).translate((-4.2, 0.0, -1.6)))
+    hdr_pins = xf(bd.Compound([
+        bd.Box(0.64, 0.64, 3.2).translate((-4.2, (i - 1.5) * 2.54, -2.0)) for i in range(4)
+    ]))
+    hdr = bd.Compound([hdr_shroud, hdr_pins])
+    vis = [
+        (f"elec_{name_prefix}_pcb", pcb, "pcb_green", lift_group),
+        (f"elec_{name_prefix}_ic", bd.Compound([ic_pkg, hdr_shroud, *smd_caps]), "tpu", lift_group),
+        (f"elec_{name_prefix}_pins", hdr_pins, "gold", lift_group),
+        (f"elec_{name_prefix}_optic", optic_lens, optic_mat, lift_group),
+    ]
+    return bd.Compound([pcb, ic_pkg, optic_lens, hdr]), vis
 
 
 def build_electronics_proxies(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
@@ -341,40 +383,108 @@ def build_electronics_proxies(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         board_y = -10.5
         esp_env, esp_vis = _build_detailed_esp32_s3(board_x, board_y, pcb_bottom_z)
         items["brain_pcb"] = esp_env
-        visuals.extend(esp_vis)
+        esp_step = load_esp32_s3_step()
+        if esp_step is not None:
+            visuals.append(("elec_brain_step", esp_step.translate((board_x, board_y, pcb_bottom_z - 2.0)), "pcb_black", "pcb"))
+        else:
+            visuals.extend(esp_vis)
 
-        # UBEC 5V 3A (X=-41..-15, Y=+6.5..+26.5 -> (-45,+21.5) vidasindan 4 mm temiz!)
-        ubec_pcb = bd.Box(26.0, 20.0, 1.6).translate((-28.0, +16.5, pcb_bottom_z + 0.8))
-        ubec_coil = bd.Box(8.5, 8.5, 5.0).translate((-31.0, +16.5, pcb_bottom_z + 4.1))
-        ubec_cap = bd.Cylinder(3.2, 5.2).translate((-20.0, +13.0, pcb_bottom_z + 4.2))
-        ubec_pins = bd.Box(2.5, 8.0, 4.5).translate((-17.0, +16.5, pcb_bottom_z + 3.0))
+        # Arka panel USB-C soketinden (Y=0.0 ortali) ESP32-S3 USB-UART portuna giden dahili USB-C uzatma kablosu ve fis basligi
+        tail_x = -cfg.chassis_total_length_mm / 2.0
+        usbc_rear_housing = bd.Box(5.5, 10.6, 5.2).translate((tail_x + 9.2, 0.0, -6.5))
+        usbc_esp_plug = bd.Box(5.2, 9.6, 4.2).translate((board_x - 36.8, board_y - 6.0, pcb_bottom_z + 3.2))
+        usbc_cable_pts = [
+            (tail_x + 11.8, 0.0, -6.5),
+            (-54.0, -4.0, -6.5),
+            (-46.5, -8.5, +4.0),
+            (-46.5, -11.5, +13.5),
+            (-46.5, -15.5, +16.6),
+            (board_x - 38.5, board_y - 6.0, pcb_bottom_z + 3.2),
+        ]
+        usbc_cable = build_wire_tube(usbc_cable_pts, radius=1.35)
+        visuals.append(("elec_usbc_extension", bd.Compound([usbc_rear_housing, usbc_esp_plug, usbc_cable]), "tpu", "pcb"))
+
+        # UBEC 5V 3A (26.0x20.0mm: ferrit bobin + aliminyum kondansator + SOIC-8 buck IC + Schottky diyot + 3-pin header)
+        ux, uy = -28.0, +16.5
+        ubec_raw = bd.Box(26.0, 20.0, 1.6).translate((ux, uy, pcb_bottom_z + 0.8))
+        ubec_holes = bd.Compound([bd.Cylinder(1.05, 3.0).translate((ux + sx * 10.8, uy + sy * 7.8, pcb_bottom_z + 0.8)) for sx in (-1.0, 1.0) for sy in (-1.0, 1.0)])
+        ubec_pcb = (ubec_raw - ubec_holes).clean()
+        ubec_coil = bd.Box(8.5, 8.5, 4.8).translate((ux - 3.0, uy, pcb_bottom_z + 4.0))
+        ubec_cap = bd.Cylinder(3.2, 5.2).translate((ux + 8.0, uy - 3.5, pcb_bottom_z + 4.2))
+        ubec_ic = bd.Box(4.9, 3.9, 1.4).translate((ux + 2.8, uy + 4.2, pcb_bottom_z + 2.3))
+        ubec_diode = bd.Box(4.2, 2.6, 2.0).translate((ux - 3.0, uy - 6.2, pcb_bottom_z + 2.6))
+        ubec_smds = [bd.Box(1.8, 1.0, 0.8).translate((ux + ox, uy + oy, pcb_bottom_z + 2.0)) for ox, oy in [(+3.0, -4.0), (+5.5, -4.0), (+3.0, +0.5)]]
+        ubec_hdr_shroud = bd.Box(2.5, 8.0, 1.8).translate((ux + 11.0, uy, pcb_bottom_z + 2.4))
+        ubec_pins = bd.Compound([
+            bd.Box(0.64, 0.64, 4.4).translate((ux + 11.0, uy + (i - 1) * 2.54, pcb_bottom_z + 2.6)) for i in range(3)
+        ] + [
+            (bd.Cylinder(1.7, 0.2) - bd.Cylinder(1.05, 0.6)).translate((ux + sx * 10.8, uy + sy * 7.8, pcb_bottom_z + 1.65)) for sx in (-1.0, 1.0) for sy in (-1.0, 1.0)
+        ])
         items["ubec_5v"] = bd.Compound([ubec_pcb, ubec_coil, ubec_cap])
         visuals.extend([
             ("elec_ubec_pcb", ubec_pcb, "pcb_red", "pcb"),
-            ("elec_ubec_parts", bd.Compound([ubec_coil, ubec_cap]), "tpu", "pcb"),
+            ("elec_ubec_parts", bd.Compound([ubec_coil, ubec_ic, ubec_diode, ubec_hdr_shroud, *ubec_smds]), "tpu", "pcb"),
+            ("elec_ubec_cap", ubec_cap, "chrome", "pcb"),
             ("elec_ubec_pins", ubec_pins, "gold", "pcb"),
         ])
 
-        # MPU6050 GY-521 (X=-12.5..+8.5, Y=+7.5..+23.5 -> UBEC ile 2.5 mm, Mux ile 2.5 mm bosluk!)
-        imu_pcb = bd.Box(21.0, 16.0, 1.6).translate((-2.0, +15.5, pcb_bottom_z + 0.8))
-        imu_ic = bd.Box(4.0, 4.0, 1.0).translate((-2.0, +15.5, pcb_bottom_z + 2.1))
-        imu_hdr = bd.Box(2.5, 13.0, 4.0).translate((-10.0, +15.5, pcb_bottom_z + 2.6))
+        # MPU6050 GY-521 (20.8x15.6mm mavi PCB: 2x M3 montaj deligi + QFN-24 IC + LDO + SMD + 8-pin 2.54mm header)
+        ix, iy = -2.0, +15.5
+        imu_raw = bd.Box(20.8, 15.6, 1.6).translate((ix, iy, pcb_bottom_z + 0.8))
+        imu_holes = bd.Compound([bd.Cylinder(1.55, 3.0).translate((ix + 7.4, iy + sy * 5.0, pcb_bottom_z + 0.8)) for sy in (-1.0, 1.0)])
+        imu_pcb = (imu_raw - imu_holes).clean()
+        imu_ic = bd.Box(4.0, 4.0, 0.9).translate((ix + 0.5, iy, pcb_bottom_z + 2.05))
+        imu_ldo = bd.Box(2.9, 1.6, 1.0).translate((ix - 3.6, iy + 3.8, pcb_bottom_z + 2.1))
+        imu_smds = [bd.Box(1.6, 0.8, 0.6).translate((ix + ox, iy + oy, pcb_bottom_z + 1.9)) for ox, oy in [(-3.6, -2.5), (-3.6, -4.2), (+4.2, 0.0)]]
+        imu_hdr_shroud = bd.Box(2.5, 14.0, 1.8).translate((ix - 8.2, iy, pcb_bottom_z + 2.4))
+        imu_pins = bd.Compound([
+            bd.Box(0.64, 0.64, 4.2).translate((ix - 8.2, iy + (i - 3.5) * 1.8, pcb_bottom_z + 2.6)) for i in range(8)
+        ] + [
+            (bd.Cylinder(2.3, 0.2) - bd.Cylinder(1.55, 0.6)).translate((ix + 7.4, iy + sy * 5.0, pcb_bottom_z + 1.65)) for sy in (-1.0, 1.0)
+        ])
         items["imu_mpu6050"] = bd.Compound([imu_pcb, imu_ic])
         visuals.extend([
             ("elec_imu_pcb", imu_pcb, "lipo_blue", "pcb"),
-            ("elec_imu_ic", imu_ic, "tpu", "pcb"),
-            ("elec_imu_pins", imu_hdr, "gold", "pcb"),
+            ("elec_imu_ic", bd.Compound([imu_ic, imu_ldo, imu_hdr_shroud, *imu_smds]), "tpu", "pcb"),
+            ("elec_imu_pins", imu_pins, "gold", "pcb"),
         ])
 
-        # TCA9548A 8-kanalli I2C Mux (X=+11.0..+42.0, Y=+6.0..+24.0 -> 03B_BUS_SHELF ayaklarindan (+46,+-10.5) temiz!)
-        mux_pcb = bd.Box(31.0, 18.0, 1.6).translate((26.5, +15.0, pcb_bottom_z + 0.8))
-        mux_ic = bd.Box(7.8, 4.4, 1.1).translate((26.5, +15.0, pcb_bottom_z + 2.1))
-        mux_hdr = bd.Box(22.0, 2.5, 4.0).translate((26.5, +8.0, pcb_bottom_z + 2.6))
+        # TCA9548A 8-kanalli I2C Mux (30.6x17.6x1.6mm gercek breakout + TSSOP-24 + 24 bacak + 2x12 pin header)
+        mux_cx, mux_cy = 26.5, +15.0
+        mux_board = bd.Box(30.6, 17.6, 1.6).translate((mux_cx, mux_cy, pcb_bottom_z + 0.8))
+        mux_holes = bd.Compound([
+            bd.Cylinder(1.35, 3.0).translate((mux_cx + sx * 12.8, mux_cy, pcb_bottom_z + 0.8))
+            for sx in (-1.0, 1.0)
+        ])
+        mux_pcb = (mux_board - mux_holes).clean()
+        mux_ic = bd.Box(7.8, 4.4, 1.1).translate((mux_cx, mux_cy, pcb_bottom_z + 2.15))
+        mux_ic_leads = [
+            bd.Box(0.32, 0.9, 0.35).translate((mux_cx + (i - 5.5) * 0.65, mux_cy + sy * 2.55, pcb_bottom_z + 1.75))
+            for sy in (-1.0, 1.0)
+            for i in range(12)
+        ]
+        mux_smds = [
+            bd.Box(1.6, 0.8, 0.6).translate((mux_cx + ox, mux_cy + oy, pcb_bottom_z + 1.9))
+            for ox, oy in [(-6.2, -1.2), (-6.2, +1.2), (+6.2, 0.0)]
+        ]
+        mux_hdr_shrouds = bd.Compound([
+            bd.Box(26.0, 2.5, 1.8).translate((mux_cx, mux_cy + sy * 7.2, pcb_bottom_z + 2.4))
+            for sy in (-1.0, 1.0)
+        ])
+        mux_hdr_pins = [
+            bd.Box(0.64, 0.64, 4.2).translate((mux_cx + (i - 4.5) * 2.54, mux_cy + sy * 7.2, pcb_bottom_z + 2.6))
+            for sy in (-1.0, 1.0)
+            for i in range(10)
+        ]
+        mux_ring_pads = [
+            (bd.Cylinder(2.1, 0.2) - bd.Cylinder(1.35, 0.6)).translate((mux_cx + sx * 12.8, mux_cy, pcb_bottom_z + 1.65))
+            for sx in (-1.0, 1.0)
+        ]
         items["tca9548a_mux"] = bd.Compound([mux_pcb, mux_ic])
         visuals.extend([
             ("elec_mux_pcb", mux_pcb, "pcb_purple", "pcb"),
-            ("elec_mux_ic", mux_ic, "tpu", "pcb"),
-            ("elec_mux_pins", mux_hdr, "gold", "pcb"),
+            ("elec_mux_ic", bd.Compound([mux_ic, *mux_smds, mux_hdr_shrouds]), "tpu", "pcb"),
+            ("elec_mux_pins", bd.Compound([*mux_ic_leads, *mux_hdr_pins, *mux_ring_pads]), "gold", "pcb"),
         ])
 
         # Waveshare Bus Servo Adapter (A): Resmi indirilen STEP modeli gorsel katmana konur;
@@ -402,21 +512,47 @@ def build_electronics_proxies(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     canopy_outer_z = cfg.wing_body_height_mm / 2.0 + cfg.canopy_dome_extra_z_mm
     tot_w = (cfg.yaw_mid_y_mm + cfg.wing_outer_y_margin_mm) * 2.0
     spine_outer_w = cfg.bay_width_mm + 2.0 * cfg.wall_mm
-    dome_w = max(spine_outer_w + 22.0, min(88.0, tot_w - 22.0)) if not is_pi5 else max(spine_outer_w + 22.0, tot_w - 22.0)
+    dome_w = max(spine_outer_w + 22.0, min(86.0, tot_w - 22.0)) if not is_pi5 else max(spine_outer_w + 22.0, tot_w - 22.0)
 
-    # Ust merkez RGB kamera (OV2640) + Alt merkez MLX90640 Termal Kamera
-    cam_pcb = bd.Box(5.5, 14.8, 13.6).translate((nose_x - 3.2, 0.0, +6.2))
-    cam_lens = bd.Cylinder(4.2, 5.5, rotation=(0, 90, 0)).translate((nose_x + 3.2, 0.0, +6.2))
-    items["cam_ov2640" if not is_pi5 else "cam_rgb_wide"] = bd.Compound([cam_pcb, cam_lens])
-    mlx_pcb = bd.Box(5.5, 16.8, 12.8).translate((nose_x - 3.2, 0.0, -7.8))
-    mlx_lens = bd.Cylinder(4.0, 5.2, rotation=(0, 90, 0)).translate((nose_x + 3.0, 0.0, -7.8))
+    # F1 Merkez RGB kamera (OV2640 Z=+1.0) + Ust Kapak On Alninda MLX90640 Termal Kamera (X=+66.3, Z=+28.5)
+    cam_pcb = bd.Box(1.6, 14.8, 13.6).translate((nose_x - 3.6, 0.0, +1.0))
+    cam_fpc = bd.Box(0.4, 8.2, 12.0).translate((nose_x - 4.5, 0.0, -3.5))
+    cam_housing = bd.Box(4.2, 8.6, 8.6).translate((nose_x - 0.8, 0.0, +1.0))
+    cam_barrel = bd.Cylinder(4.0, 5.2, rotation=(0, 90, 0)).translate((nose_x + 2.6, 0.0, +1.0))
+    cam_glass = bd.Cylinder(3.1, 0.6, rotation=(0, 90, 0)).translate((nose_x + 5.2, 0.0, +1.0))
+    items["cam_ov2640" if not is_pi5 else "cam_rgb_wide"] = bd.Compound([cam_pcb, cam_housing, cam_barrel])
+    visuals.extend([
+        ("elec_cam_ov2640_pcb", cam_pcb, "pcb_green", "visor"),
+        ("elec_cam_ov2640_fpc", cam_fpc, "gold", "visor"),
+        ("elec_cam_ov2640_body", bd.Compound([cam_housing, cam_barrel]), "tpu", "visor"),
+        ("elec_cam_ov2640_lens", cam_glass, "smoked_glass", "visor"),
+    ])
+    dome_len_c = min(cfg.chassis_total_length_mm - 18.0, cfg.bay_length_mm + 44.0)
+    mlx_bx = dome_len_c / 2.0 - 1.5
+    mlx_pcb = bd.Box(5.0, 16.8, 12.8).translate((mlx_bx - 3.2, 0.0, +28.5))
+    mlx_lens = bd.Cylinder(3.8, 5.0, rotation=(0, 90, 0)).translate((mlx_bx + 1.5, 0.0, +28.5))
     items["cam_mlx90640"] = bd.Compound([mlx_pcb, mlx_lens])
+    mlx_step = load_mlx90640_step()
+    if mlx_step is not None:
+        visuals.append(("elec_cam_mlx90640_step", mlx_step.translate((mlx_bx - 1.5, 0.0, +28.5)), "pcb_black", "lid"))
+    else:
+        visuals.extend([
+            ("elec_cam_mlx90640_pcb", mlx_pcb, "pcb_purple", "lid"),
+            ("elec_cam_mlx90640_lens", mlx_lens, "chrome", "lid"),
+        ])
 
-    # 2x On VL53L8CX ToF (-15 deg asagi bakis -> 105 deg Y pitch + +-6 deg disari toe)
-    tof_y = 19.8 if not is_pi5 else 23.5
+    # 2x On VL53L8CX ToF (-15 deg asagi bakis -> 105 deg Y pitch + +-10 deg disari toe, arka cepten montaj)
+    tof_y = 19.2 if not is_pi5 else 23.2
     for side in (-1.0, 1.0):
         name = f"tof_front_{'l' if side > 0 else 'r'}"
-        env, vis = _build_detailed_vl53l8cx(name, (nose_x + 3.2, side * tof_y, +1.5), (0.0, 105.0, side * 6.0), "visor")
+        env, vis = _build_detailed_vl53l8cx(
+            name,
+            (nose_x - 1.0, side * tof_y, +0.5),
+            (0.0, 105.0, side * 10.0),
+            "visor",
+            pre_rot_z=90.0,
+            optic_mat="tpu",
+        )
         items[name] = env
         visuals.extend(vis)
 
@@ -424,16 +560,17 @@ def build_electronics_proxies(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     if not is_pi5:
         for side in (-1.0, 1.0):
             sname = f"tof_side_{'l' if side > 0 else 'r'}"
-            _, svis = _build_detailed_vl53l8cx(
+            senv, svis = _build_detailed_vl53l8cx(
                 sname,
-                (28.0, side * (dome_w / 2.0 + 1.0), 16.0 + 10.5),
+                (28.0, side * (dome_w / 2.0 - 0.2), 16.0 + 7.2),
                 (-side * 90.0, 0.0, 0.0),
                 "lid",
+                pre_rot_z=90.0,
+                optic_mat="tpu",
             )
+            items[sname] = senv
             visuals.extend(svis)
-        _, rvis = _build_detailed_vl53l8cx("tof_rear", (tail_x + 3.5, 0.0, +8.5), (0.0, -90.0, 0.0), "lower")
-        visuals.extend(rvis)
-        _, tvis = _build_detailed_vl53l8cx("tof_top_ceil", (36.0, 0.0, canopy_outer_z - 2.6), (0.0, 0.0, 0.0), "lid")
+        _, tvis = _build_detailed_vl53l8cx("tof_top_ceil", (36.0, 0.0, canopy_outer_z - 2.6), (0.0, 0.0, 0.0), "lid", optic_mat="tpu")
         visuals.extend(tvis)
 
     items["_visual_layers"] = visuals  # type: ignore[assignment]
@@ -472,17 +609,17 @@ def build_wiring_harness_tubes(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     blue_tubes: List[bd.Shape] = []
     gold_tubes: List[bd.Shape] = []
 
-    # 1. CH1-L (Sol) ve CH2-R (Sag) Servo Bus Hatlari (Z=18.0mm split_z=16mm ustunde, Y=+-26.8 ile vida bossu/trap disinda!)
+    # 1. CH1-L (Sol) ve CH2-R (Sag) Servo Bus Hatlari (ic koridordan Y=+-18..+-20.5 -> kapak altindan ASLA tasmaz!)
     for side in (+1.0, -1.0):
         target = blue_tubes if side > 0 else gold_tubes
-        ry_inner = side * 26.8
+        ry_inner = side * 20.5
         trunk_pts = [
-            (43.0, side * 22.8, 24.4),
-            (36.0, ry_inner, 22.8),
-            (26.0, ry_inner, 18.0),
-            (-26.0, ry_inner, 18.0),
-            (-42.0, side * 28.5, 18.0),
-            (-50.0, side * 32.0, 17.8),
+            (43.0, side * 18.0, 22.0),
+            (34.0, side * 19.0, 18.5),
+            (22.0, ry_inner, 16.8),
+            (-26.0, ry_inner, 16.8),
+            (-42.0, side * 25.0, 17.0),
+            (-50.0, side * 29.0, 17.0),
         ]
         target.append(build_wire_tube(trunk_pts, radius=1.10))
         mid_branch = [(-12.0, ry_inner, 18.0), (-22.0, side * (mid_y - 7.0), 18.0)]
@@ -534,16 +671,16 @@ def build_wiring_harness_tubes(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         (+21.0, +6.5, pcb_bottom_z + 4.5),
         (+24.5, +9.0, pcb_bottom_z + 3.2),
     ]
-    # On vizor I2C cifti: 03B_BUS_SHELF (Z=20.1mm) ve bacaklar (Y=+-16mm) ICINDEN Z=14.2mm koridorundan temiz gecer
+    # On vizor I2C cifti: 03B_BUS_SHELF (Z=20.1mm) ve bacaklar ICINDEN Z=14.2mm koridorundan temiz gecer
     i2c_visor_l = [
-        (nose_x - 16.0, +4.0, +6.5),
-        (nose_x - 32.0, +4.5, +11.5),
+        (nose_x - 14.0, +4.0, +1.0),
+        (nose_x - 30.0, +4.5, +11.5),
         (+42.0, +5.5, +14.5),
         (+23.0, +12.5, pcb_bottom_z + 2.4),
     ]
     i2c_visor_r = [
-        (nose_x - 16.0, -4.0, +6.5),
-        (nose_x - 32.0, -4.5, +11.5),
+        (nose_x - 14.0, -4.0, +1.0),
+        (nose_x - 30.0, -4.5, +11.5),
         (+42.0, -4.5, +14.5),
         (+23.0, +10.5, pcb_bottom_z + 2.4),
     ]
@@ -558,15 +695,15 @@ def build_wiring_harness_tubes(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
     ]
     # Kalan 5 kablo demeti: 2x Yan ToF + Arka ToF + MLX90640 Termal + OV2640 RGB
     i2c_side_tof_l = [
-        (+24.0, +21.5, pcb_bottom_z + 3.4),
-        (+28.0, +32.0, +22.5),
+        (+24.0, +19.5, pcb_bottom_z + 3.4),
+        (+28.0, +21.5, +26.0),
         (+28.0, +(dome_w_c / 2.0 - 2.0), +26.5),
     ]
     i2c_side_tof_r = [
         (+19.5, +19.0, pcb_bottom_z + 3.4),
         (+19.5, +12.0, +26.8),
-        (+19.5, -32.0, +26.8),
-        (+28.0, -32.0, +26.5),
+        (+19.5, -21.0, +26.8),
+        (+28.0, -21.5, +26.5),
         (+28.0, -(dome_w_c / 2.0 - 2.0), +26.5),
     ]
     i2c_rear_tof = [
@@ -579,10 +716,10 @@ def build_wiring_harness_tubes(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         (-76.5, 0.0, +8.5),
     ]
     i2c_thermal_mlx = [
-        (+34.0, +14.0, pcb_bottom_z + 3.2),
-        (+52.0, +4.0, +14.8),
-        (nose_x - 30.0, 0.0, -2.5),
-        (nose_x - 14.0, 0.0, -4.5),
+        (+28.0, +14.0, pcb_bottom_z + 3.2),
+        (+38.0, +16.0, +24.5),
+        (+61.0, +4.0, +28.0),
+        (+65.5, 0.0, +28.5),
     ]
     data_rgb_ov2640 = [
         (+18.0, -5.5, +23.8),
@@ -590,7 +727,7 @@ def build_wiring_harness_tubes(cfg: HexapodCadConfig) -> Dict[str, bd.Shape]:
         (+22.6, -5.5, +15.0),
         (+52.0, -3.5, +14.8),
         (nose_x - 28.0, 0.0, +8.5),
-        (nose_x - 15.0, 0.0, +6.2),
+        (nose_x - 15.0, 0.0, +1.0),
     ]
 
     # 4. Mor/Turkuaz UART1 (ESP32-S3 GPIO17/18 -> 03B raf arkasindan asip Waveshare UART pinine)

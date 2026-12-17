@@ -28,7 +28,11 @@ pub use config::{
 pub use controller::HexapodController;
 pub use foot_contact::FootContactEstimator;
 pub use imu_filter::ImuFilter;
-pub use led::{LedColor, LedPattern, LedState, compute_led_state, led_output_at_ms};
+pub use led::{
+    LedColor, LedPattern, LedState, VISOR_EYE_LEDS, VISOR_TOTAL_LEDS, VisorEyePattern,
+    compute_led_state, compute_visor_pattern, encode_visor_ws2812_grb, led_output_at_ms,
+    render_visor_eyes_at_ms,
+};
 pub use obs::{
     ImuStalenessTracker, NavObsInput, ObservationInput, build_obs_nav_90, build_obs_walk_69,
     build_obs_walk_132, tof_8x8_to_elevation_63,

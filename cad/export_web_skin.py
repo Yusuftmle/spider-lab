@@ -151,20 +151,33 @@ _WEB_SRGB_OVERRIDES = {
     "wire_green": ((0.16, 0.86, 0.42), 0.05, 0.35, (0.0, 0.0, 0.0)),
     "wire_uart":  ((0.72, 0.35, 0.96), 0.05, 0.35, (0.0, 0.0, 0.0)),
     "amber":      ((0.92, 0.56, 0.08), 0.22, 0.18, (0.28, 0.14, 0.02)),
-    "dark_glass": ((0.06, 0.08, 0.11), 0.50, 0.08, (0.0, 0.0, 0.0)),
+    "dark_glass": ((0.015, 0.02, 0.03), 0.08, 0.05, (0.0, 0.0, 0.0)),
+    "smoked_glass": ((0.065, 0.085, 0.115), 0.38, 0.06, (0.0, 0.0, 0.0)),
 }
 
 
 def _pbr(mat_key: str) -> PBRMaterial:
+    if mat_key.startswith("visor_led_") or mat_key.startswith("diag_led_"):
+        is_warn = mat_key == "diag_led_warn"
+        return PBRMaterial(
+            name=mat_key,
+            baseColorFactor=[0.95, 0.65, 0.05, 1.0] if is_warn else [0.04, 0.85, 0.55, 1.0],
+            metallicFactor=0.05,
+            roughnessFactor=0.12,
+            emissiveFactor=[0.95, 0.60, 0.04] if is_warn else [0.06, 0.88, 0.55],
+            doubleSided=False,
+        )
     if mat_key in _WEB_SRGB_OVERRIDES:
         srgb, metal, rough, emissive = _WEB_SRGB_OVERRIDES[mat_key]
         lin_rgb = [round(max(0.0, min(1.0, c)) ** 2.2, 5) for c in srgb]
+        alpha = 0.86 if mat_key == "dark_glass" else 1.0
         return PBRMaterial(
             name=mat_key,
-            baseColorFactor=lin_rgb + [1.0],
+            baseColorFactor=lin_rgb + [alpha],
             metallicFactor=float(metal),
             roughnessFactor=float(rough),
             emissiveFactor=list(emissive),
+            alphaMode="BLEND" if mat_key == "dark_glass" else "OPAQUE",
             doubleSided=False,
         )
     rgb, metal, rough = PALETTE[mat_key]
@@ -351,12 +364,6 @@ def _build_web_torso(preset: BrainPresetName) -> List[Tuple[bd.Shape, str]]:
             .translate((28.0, side * (dome_w / 2.0 + 2.8), body_h / 2.0 + 5.5))
         )
 
-    rear_tof_opt = bd.Box(1.6, 9.6, 7.0).translate((tail_x - 0.4, 0.0, 5.0))
-    heatsink_fins = [
-        bd.Box(4.2, 1.8, 8.8).translate((tail_x - 1.0, f * 4.4, -4.2))
-        for f in range(-2, 3)
-    ]
-
     skid_rails = [
         _chamfer_safe(bd.Box(96.0, 5.2, 2.2), 0.65).translate((0.0, sy, -body_h / 2.0 - 0.8))
         for sy in (-16.0, 16.0)
@@ -374,8 +381,8 @@ def _build_web_torso(preset: BrainPresetName) -> List[Tuple[bd.Shape, str]]:
         (body_carbon, "carbon"),
         (bd.Compound([*yaw_hubs, dorsal_spine, *front_tof_housings, *side_eaves]), "titanium"),
         (bd.Compound([rgb_bezel, *fasteners]), "chrome"),
-        (bd.Compound([mlx_bezel, rf_patch, *yaw_gold_rings, *heatsink_fins]), "gold"),
-        (bd.Compound([top_led_strip, *front_tof_optics, *side_tof_lenses, rear_tof_opt]), "cyan"),
+        (bd.Compound([mlx_bezel, rf_patch, *yaw_gold_rings]), "gold"),
+        (bd.Compound([top_led_strip, *front_tof_optics, *side_tof_lenses]), "cyan"),
         (mlx_lens, "amber"),
         (rgb_lens, "dark_glass"),
         (bd.Compound(skid_rails), "tpu"),
@@ -821,6 +828,7 @@ def build_full_cad_segments(preset: BrainPresetName) -> Dict[str, List[Tuple[bd.
         (chassis["chassis_top"], "carbon"),
         (chassis["skid_rails"], "tpu"),
         (chassis["tpu_seals"], "tpu"),
+        (chassis["rear_usbc_door"], "tpu"),
         (chassis["titanium_lower_trim"], "titanium"),
         (chassis["titanium_lid_trim"], "titanium"),
         (chassis["chrome_lower_trim"], "chrome"),
@@ -831,11 +839,16 @@ def build_full_cad_segments(preset: BrainPresetName) -> Dict[str, List[Tuple[bd.
         (chassis["cyan_lid_optics"], "cyan"),
         (chassis["amber_optics"], "amber"),
         (chassis["dark_optics"], "dark_glass"),
+        (chassis["smoked_lid_optics"], "smoked_glass"),
+        (chassis["smoked_lower_optics"], "smoked_glass"),
         (chassis["brain_tray"], "titanium"),
         (chassis["bus_bridge"], "titanium"),
     ]
     if "gold_visor_trim" in chassis:
         torso_parts.append((chassis["gold_visor_trim"], "gold"))
+    for k, sh in chassis.items():
+        if k.startswith("visor_led_") or k.startswith("diag_led_"):
+            torso_parts.append((sh, k))
     vis_layers = electronics.get("_visual_layers")
     if vis_layers:
         for _vname, vsh, vmat, _lgrp in vis_layers:  # type: ignore[misc]

@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { UsarEnvironmentLibrary } from './environment_library';
 import type { TerrainOBB, UsarTerrainCourse } from './terrain';
+import { configureDarkGlassMaterial, createDiagLedMaterial, createVisorLedMaterial, updateDiagLedMaterials, updateVisorLedMaterials } from './visor_leds';
 
 export interface GeomMeshInfo {
   mesh: THREE.Object3D;
@@ -76,6 +77,11 @@ export class SimulationRenderer {
     len: { coxa: number; femur: number; tibia: number };
   }> = new Map();
   private cadSkinLoading: Promise<void> | null = null;
+  private visorLedMats: Map<string, THREE.MeshStandardMaterial> = new Map();
+  private diagLedMats: Map<string, THREE.MeshStandardMaterial> = new Map();
+  private visorSpeedNorm: number = 0;
+  private visorMode: string = 'walk';
+  private visorStartMs: number = performance.now();
   private readonly cadTmp = {
     m: new THREE.Matrix4(),
     tx: new THREE.Vector3(), ty: new THREE.Vector3(), tz: new THREE.Vector3(),
@@ -2576,28 +2582,44 @@ export class SimulationRenderer {
       geo.computeBoundingSphere();
 
       const srcMat = src.material as THREE.MeshStandardMaterial;
+      const isVisorLed = matKey.startsWith('visor_led_');
+      const isDiagLed = matKey.startsWith('diag_led_');
       const pSpec = cadPalette[matKey];
-      const cacheKey = pSpec ? matKey : `${matKey}:${srcMat?.color ? srcMat.color.getHexString() : '5c6674'}`;
+      const cacheKey = isVisorLed || isDiagLed
+        ? matKey
+        : (pSpec ? matKey : `${matKey}:${srcMat?.color ? srcMat.color.getHexString() : '5c6674'}`);
       let mat = matCache.get(cacheKey);
       if (!mat) {
-        mat = new THREE.MeshStandardMaterial({
-          color: pSpec ? new THREE.Color(pSpec.hex) : (srcMat?.color ? srcMat.color.clone() : new THREE.Color(0x5c6674)),
-          metalness: pSpec ? pSpec.metal : (srcMat?.metalness ?? 0.30),
-          roughness: pSpec ? pSpec.rough : (srcMat?.roughness ?? 0.45),
-          envMapIntensity: pSpec ? pSpec.env : 0.65,
-        });
-        if (matKey === 'cyan' || matKey === 'amber') {
-          mat.emissive = mat.color.clone();
-          mat.emissiveIntensity = matKey === 'cyan' ? 1.35 : 1.05;
-          mat.toneMapped = false;
+        if (isVisorLed) {
+          mat = createVisorLedMaterial();
+          this.visorLedMats.set(matKey, mat);
+        } else if (isDiagLed) {
+          mat = createDiagLedMaterial(matKey === 'diag_led_warn');
+          this.diagLedMats.set(matKey, mat);
+        } else {
+          mat = new THREE.MeshStandardMaterial({
+            color: pSpec ? new THREE.Color(pSpec.hex) : (srcMat?.color ? srcMat.color.clone() : new THREE.Color(0x5c6674)),
+            metalness: pSpec ? pSpec.metal : (srcMat?.metalness ?? 0.30),
+            roughness: pSpec ? pSpec.rough : (srcMat?.roughness ?? 0.45),
+            envMapIntensity: pSpec ? pSpec.env : 0.65,
+          });
+          if (matKey === 'dark_glass') {
+            configureDarkGlassMaterial(mat);
+          } else if (matKey === 'cyan' || matKey === 'amber') {
+            mat.emissive = mat.color.clone();
+            mat.emissiveIntensity = matKey === 'cyan' ? 1.35 : 1.05;
+            mat.toneMapped = false;
+          }
         }
         matCache.set(cacheKey, mat);
       }
 
       const mesh = new THREE.Mesh(geo, mat);
       mesh.name = tag;
-      const isEmissive = matKey === 'cyan' || matKey === 'amber';
-      mesh.castShadow = !isEmissive;
+      const isEmissive = isVisorLed || matKey === 'cyan' || matKey === 'amber';
+      if (isVisorLed) mesh.renderOrder = 3;
+      else if (matKey === 'dark_glass') mesh.renderOrder = 2;
+      mesh.castShadow = !isEmissive && matKey !== 'dark_glass';
       mesh.receiveShadow = !isEmissive;
 
       let grp = templates.get(seg);
@@ -2756,7 +2778,18 @@ export class SimulationRenderer {
     }
   }
 
+  public setVisorMotionState(speedNorm: number, mode: string): void {
+    this.visorSpeedNorm = Math.max(0, Math.min(1, speedNorm));
+    this.visorMode = mode;
+  }
+
+  private updateVisorLeds(nowMs: number): void {
+    updateVisorLedMaterials(this.visorLedMats, nowMs, this.visorStartMs, this.visorSpeedNorm, this.visorMode);
+    updateDiagLedMaterials(this.diagLedMats, nowMs, this.visorStartMs, this.visorMode);
+  }
+
   public render(simPos?: [number, number, number] | Float64Array | number[], simYaw: number = 0): void {
+    this.updateVisorLeds(performance.now());
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
 

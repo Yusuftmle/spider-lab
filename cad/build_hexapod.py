@@ -26,6 +26,7 @@ from .components import (
     PRINT_FIT,
     SERVO,
     build_electronics_proxies,
+    build_wire_tube,
     build_wiring_harness_tubes,
     load_normalized_sts3215,
     load_passive_horn,
@@ -55,7 +56,8 @@ PALETTE: Dict[str, Tuple[Tuple[float, float, float], float, float]] = {
     "tpu": ((0.06, 0.065, 0.075), 0.02, 0.88),
     "cyan": ((0.06, 0.70, 0.84), 0.12, 0.18),
     "amber": ((0.98, 0.56, 0.06), 0.25, 0.15),
-    "dark_glass": ((0.03, 0.04, 0.06), 0.45, 0.08),
+    "dark_glass": ((0.015, 0.02, 0.03), 0.08, 0.05),
+    "smoked_glass": ((0.065, 0.085, 0.115), 0.38, 0.06),
     "lipo_blue": ((0.14, 0.32, 0.62), 0.14, 0.42),
     "pcb_green": ((0.09, 0.44, 0.24), 0.20, 0.38),
     "pcb_black": ((0.08, 0.10, 0.11), 0.16, 0.42),
@@ -130,6 +132,8 @@ def assemble_hexapod(
         add_torso("lipo_door", chassis["lipo_door"], "titanium", extra_z=-explode_top_z * 0.16)
     if "tpu_seals" in chassis:
         add_torso("tpu_seals", chassis["tpu_seals"], "tpu", extra_x=-pod_lift_x * 0.8)
+    if "rear_usbc_door" in chassis:
+        add_torso("rear_usbc_door", chassis["rear_usbc_door"], "tpu", extra_x=-pod_lift_x * 0.9)
     add_torso("titanium_lower_trim", chassis["titanium_lower_trim"], "titanium", extra_x=pod_lift_x)
     add_torso("titanium_lid_trim", chassis["titanium_lid_trim"], "titanium", extra_z=explode_top_z)
     add_torso("chrome_lower_trim", chassis["chrome_lower_trim"], "chrome", extra_x=pod_lift_x)
@@ -140,8 +144,19 @@ def assemble_hexapod(
     add_torso("gold_lid_trim", chassis["gold_lid_trim"], "gold", extra_z=explode_top_z)
     add_torso("cyan_lower_optics", chassis["cyan_lower_optics"], "cyan", extra_x=pod_lift_x)
     add_torso("cyan_lid_optics", chassis["cyan_lid_optics"], "cyan", extra_z=explode_top_z)
+    if "diag_led_sys" in chassis:
+        add_torso("diag_led_sys", chassis["diag_led_sys"], "cyan", extra_z=explode_top_z)
+    if "diag_led_warn" in chassis:
+        add_torso("diag_led_warn", chassis["diag_led_warn"], "amber", extra_z=explode_top_z)
     add_torso("amber_optics", chassis["amber_optics"], "amber", extra_x=pod_lift_x)
     add_torso("dark_optics", chassis["dark_optics"], "dark_glass", extra_x=pod_lift_x)
+    if "smoked_lid_optics" in chassis:
+        add_torso("smoked_lid_optics", chassis["smoked_lid_optics"], "smoked_glass", extra_z=explode_top_z)
+    if "smoked_lower_optics" in chassis:
+        add_torso("smoked_lower_optics", chassis["smoked_lower_optics"], "smoked_glass", extra_x=pod_lift_x * 0.2)
+    visor_leds = [sh for k, sh in chassis.items() if k.startswith("visor_led_")]
+    if visor_leds:
+        add_torso("visor_leds", bd.Compound(visor_leds), "cyan", extra_x=pod_lift_x)
     add_torso("brain_tray", chassis["brain_tray"], "titanium", extra_z=tray_lift)
     add_torso("bus_bridge", chassis["bus_bridge"], "titanium", extra_z=shelf_lift)
 
@@ -240,9 +255,8 @@ def assemble_hexapod(
         knee_srv_placed = place_yaw_frame(knee_srv_in_femur, cfg.coxa_len_mm, 0.0, hip_world_rot_y)
         knee_servos.append(knee_srv_placed)
 
-        # Knee Passive_Horn_01 (-Y tarafinda)
+        # Knee Passive_Horn_01 (-Y tarafinda, tibia ile birlikte doner)
         ph_knee_local = passive_horn.rotate(bd.Axis.X, 90.0).translate((0.0, -SERVO.horn_face_half_span_mm, 0.0))
-        passive_horns.append(place_yaw_frame(ph_knee_local, knee_x_in_yaw, knee_z_in_yaw, knee_world_rot_y))
 
         if sp.name == "L2":
             l2_servos.extend([y_srv, hip_srv_placed, knee_srv_placed])
@@ -252,7 +266,7 @@ def assemble_hexapod(
         groups.append((f"{sp.name}_tibia_r", place_yaw_frame(tibia_parts["tibia_r"], knee_x_in_yaw, knee_z_in_yaw, knee_world_rot_y), "carbon"))
         groups.append((f"{sp.name}_tibia_ti", place_yaw_frame(tibia_parts["tibia_titanium"], knee_x_in_yaw, knee_z_in_yaw, knee_world_rot_y), "titanium"))
         groups.append((f"{sp.name}_tibia_gold", place_yaw_frame(tibia_parts["tibia_gold"], knee_x_in_yaw, knee_z_in_yaw, knee_world_rot_y), "gold"))
-        groups.append((f"{sp.name}_tibia_chrome", place_yaw_frame(tibia_parts["tibia_chrome"], knee_x_in_yaw, knee_z_in_yaw, knee_world_rot_y), "chrome"))
+        groups.append((f"{sp.name}_tibia_chrome", place_yaw_frame(tibia_parts["tibia_chrome"] + ph_knee_local, knee_x_in_yaw, knee_z_in_yaw, knee_world_rot_y), "chrome"))
         groups.append((f"{sp.name}_tibia_cyan", place_yaw_frame(tibia_parts["tibia_cyan"], knee_x_in_yaw, knee_z_in_yaw, knee_world_rot_y), "titanium"))
         groups.append((f"{sp.name}_tpu_foot", place_yaw_frame(tibia_parts["tpu_foot"], knee_x_in_yaw, knee_z_in_yaw, knee_world_rot_y), "tpu"))
 
@@ -579,7 +593,7 @@ def _render_vtk_scene(
         ren.AddActor(pa)
 
     tmp_stl = out_png.parent / "_tmp_vtk.stl"
-    for _, sh, mat_key in groups:
+    for gname, sh, mat_key in groups:
         bd.export_stl(sh, str(tmp_stl))
         rd = vtk.vtkSTLReader()
         rd.SetFileName(str(tmp_stl))
@@ -602,6 +616,8 @@ def _render_vtk_scene(
         prop.SetRoughness(rough)
         if mat_key in ("cyan", "amber"):
             prop.SetEmissiveFactor(*rgb)
+        if gname.startswith("ghost_"):
+            prop.SetOpacity(0.24)
         ren.AddActor(ac)
 
     if tmp_stl.exists():
@@ -622,6 +638,79 @@ def _render_vtk_scene(
     pw.SetFileName(str(out_png))
     pw.SetInputConnection(w2i.GetOutputPort())
     pw.Write()
+
+
+def render_leg_wiring_xray(preset: BrainPresetName, bundle: Optional[AssemblyBundle] = None) -> Path:
+    """Tek bacakta (Yaw -> Hip -> Knee) kablo kanallarini ve 3 renkli ara kabloyu X-Ray olarak render eder."""
+    if bundle is None:
+        bundle = assemble_hexapod(preset, explode_top_z=0.0)
+    leg_l2_groups = [item for item in bundle.groups if item[0].startswith("L2_")] + [
+        (f"L2_srv_{i}", s, "servo_dark") for i, s in enumerate(bundle.l2_servos)
+    ]
+    cfg = PRESETS[preset]
+    l2_spec = next(sp for sp in get_leg_specs(cfg) if sp.name == "L2")
+    hip_rot_y = -cfg.hip_pitch_deg
+    yaw_bb = bundle.l2_servos[0].bounding_box()
+    l2_stand_z = (yaw_bb.min.Z + yaw_bb.max.Z) / 2.0 + 0.5
+    hip_bb = bundle.l2_servos[1].bounding_box()
+    l2_hip_z = (hip_bb.min.Z + hip_bb.max.Z) / 2.0
+
+    def _l2_femur_pt(fx: float, fy: float, fz: float) -> Tuple[float, float, float]:
+        pt = bd.Vertex(fx, fy, fz).rotate(bd.Axis.Y, hip_rot_y).translate((cfg.coxa_len_mm, 0.0, 0.0)).rotate(bd.Axis.Z, l2_spec.base_yaw_deg).translate((l2_spec.yaw_x, l2_spec.yaw_y, l2_hip_z))
+        return (pt.X, pt.Y, pt.Z)
+
+    # Kablo 1 (Mavi): Govdeden Yaw arka soketine
+    w1_pts = [
+        (-24.0, l2_spec.yaw_y - 16.0, l2_stand_z + 18.0),
+        (-36.0, l2_spec.yaw_y - 8.0, l2_stand_z + 6.0),
+        (-37.0, l2_spec.yaw_y - 3.5, l2_stand_z - 4.0),
+        (-34.0, l2_spec.yaw_y - 3.5, l2_stand_z - 4.0),
+    ]
+    # Kablo 2 (Altin): Yaw arka 2. soketten -> Coxa icinden -> Hip arka soketine
+    w2_pts = [
+        (-34.0, l2_spec.yaw_y + 3.5, l2_stand_z - 4.0),
+        (-37.5, l2_spec.yaw_y + 5.5, l2_stand_z - 4.0),
+        (-22.0, l2_spec.yaw_y + 12.0, l2_hip_z + 4.0),
+        (-5.0, l2_spec.yaw_y + 16.0, l2_hip_z + 3.0),
+        (+4.0, l2_spec.yaw_y + 18.5, l2_hip_z - 1.5),
+    ]
+    # Kablo 3 (Yesil): Hip arka 2. soketten -> Femur ust olugu (10_FEMUR_SPINE_SNAP) -> Knee arka soketine
+    w3_pts = [
+        _l2_femur_pt(-35.5, +4.0, 0.0),
+        _l2_femur_pt(-28.0, +4.0, +10.0),
+        _l2_femur_pt(+14.0, 0.0, +14.8),
+        _l2_femur_pt(+34.5, 0.0, +14.8),
+        _l2_femur_pt(+46.0, 0.0, +13.5),
+        _l2_femur_pt(+36.5, -4.0, +6.0),
+        _l2_femur_pt(+34.5, -4.0, 0.0),
+    ]
+    xray_groups: List[Tuple[str, bd.Shape, str]] = []
+    for gname, gsh, gmat in leg_l2_groups:
+        if gname in ("L2_coxa_top", "L2_femur_l"):
+            xray_groups.append((f"ghost_{gname}", gsh, gmat))
+        elif gname == "L2_femur_spine":
+            xray_groups.append((f"ghost_{gname}", gsh.translate((0.0, 0.0, 12.0)), gmat))
+        else:
+            xray_groups.append((gname, gsh, gmat))
+    xray_groups.extend([
+        ("xray_wire_1_body_to_yaw", build_wire_tube(w1_pts, radius=1.55), "wire_blue"),
+        ("xray_wire_2_yaw_to_hip", build_wire_tube(w2_pts, radius=1.55), "wire_gold"),
+        ("xray_wire_3_hip_to_knee", build_wire_tube(w3_pts, radius=1.55), "wire_green"),
+    ])
+    out_path = RENDERS_DIR / f"{preset}_leg_wiring_xray.png"
+    _render_vtk_scene(
+        xray_groups, out_path,
+        cam_pos=(-175.0, 215.0, 185.0), focal=(-5.0, 110.0, 48.0),
+    )
+    _render_vtk_scene(
+        xray_groups, RENDERS_DIR / f"{preset}_leg_wiring_xray_top.png",
+        cam_pos=(15.0, 165.0, 310.0), focal=(-5.0, 115.0, 48.0),
+    )
+    _render_vtk_scene(
+        xray_groups, RENDERS_DIR / f"{preset}_leg_wiring_xray_front.png",
+        cam_pos=(215.0, 145.0, 145.0), focal=(-5.0, 115.0, 48.0),
+    )
+    return out_path
 
 
 def render_showcase(preset: BrainPresetName, bundle: Optional[AssemblyBundle] = None) -> None:
@@ -648,6 +737,7 @@ def render_showcase(preset: BrainPresetName, bundle: Optional[AssemblyBundle] = 
         leg_l2_groups, RENDERS_DIR / f"{preset}_leg_detail.png",
         cam_pos=(205.0, 285.0, 120.0), focal=(0.0, 145.0, 48.0),
     )
+    render_leg_wiring_xray(preset, bundle)
 
 
 def render_comparison(compact_bundle: AssemblyBundle, pi5_bundle: AssemblyBundle) -> None:

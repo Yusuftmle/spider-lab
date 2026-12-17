@@ -9,11 +9,13 @@ from packages.core.contract_errors import BlueprintSchemaError
 from .base import RobotArchetype
 from .hexapod import HexapodArchetype
 from .quadruped import QuadrupedArchetype
+from .walle import WalleArchetype
 
 
 _ARCHETYPES: Dict[str, RobotArchetype] = {
     "hexapod": HexapodArchetype(),
     "quadruped": QuadrupedArchetype(),
+    "walle": WalleArchetype(),
 }
 
 

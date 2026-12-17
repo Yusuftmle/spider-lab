@@ -12,18 +12,18 @@
     "lipo_to_brain_tray_mm": 1.5,
     "electronics_pairwise_min_gap_mm": 2.5,
     "bus_adapter_to_yaw_servos_mm": 6.2,
-    "brain_to_lid_clearance_mm": 1.7,
-    "front_sensor_to_yaw_L1_mm": 9.44,
+    "brain_to_lid_clearance_mm": 1.6,
+    "front_sensor_to_yaw_L1_mm": 7.41,
     "stand_belly_height_mm": 35.91
   },
   "stats": {
-    "solid_100_parts_mass_g": 845.7,
-    "realistic_print_35pct_mass_g": 575.1,
-    "total_estimated_mass_g": 1866.1,
+    "solid_100_parts_mass_g": 798.7,
+    "realistic_print_35pct_mass_g": 543.1,
+    "total_estimated_mass_g": 1834.1,
     "overall_bbox_mm": [
-      418.5,
-      411.5,
-      112.6
+      411.1,
+      407.1,
+      112.2
     ]
   },
   "parts": {
@@ -47,18 +47,18 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 215.0
+      "mass_solid_1pc_g": 224.2
     },
     "02_VISOR_POD": {
       "qty": 1,
       "bbox_mm": [
         33.6,
-        68.0,
-        20.72
+        64.8,
+        17.0
       ],
-      "min_z_mm": 0.0,
+      "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 29.1
+      "mass_solid_1pc_g": 28.6
     },
     "03_BRAIN_SLED": {
       "qty": 1,
@@ -69,7 +69,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 13.2
+      "mass_solid_1pc_g": 12.9
     },
     "03B_BUS_SHELF": {
       "qty": 1,
@@ -86,18 +86,18 @@
       "qty": 1,
       "bbox_mm": [
         180.0,
-        122.83,
+        120.9,
         23.4
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 96.1
+      "mass_solid_1pc_g": 95.3
     },
     "05_SKID_RAILS": {
       "qty": 1,
       "bbox_mm": [
         86.0,
-        52.6,
+        56.2,
         3.7
       ],
       "min_z_mm": 0.0,
@@ -113,7 +113,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 8.8
+      "mass_solid_1pc_g": 8.3
     },
     "07_COXA_TOP": {
       "qty": 6,
@@ -124,7 +124,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 9.8
+      "mass_solid_1pc_g": 9.3
     },
     "08_FEMUR_L": {
       "qty": 6,
@@ -135,7 +135,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 12.3
+      "mass_solid_1pc_g": 12.2
     },
     "09_FEMUR_R": {
       "qty": 6,
@@ -146,7 +146,7 @@
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 12.1
+      "mass_solid_1pc_g": 12.0
     },
     "10_FEMUR_SPINE_SNAP": {
       "qty": 6,
@@ -168,7 +168,7 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 15.3
+      "mass_solid_1pc_g": 11.0
     },
     "12_TIBIA_R": {
       "qty": 6,
@@ -179,18 +179,18 @@
       ],
       "min_z_mm": 0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 13.9
+      "mass_solid_1pc_g": 9.6
     },
     "13_FOOT_TPU_CLAW": {
       "qty": 6,
       "bbox_mm": [
-        15.68,
-        15.2,
-        23.4
+        14.8,
+        14.8,
+        23.0
       ],
       "min_z_mm": -0.0,
       "watertight": true,
-      "mass_solid_1pc_g": 1.7
+      "mass_solid_1pc_g": 2.2
     },
     "14_LIPO_SNAP_DOOR": {
       "qty": 1,
@@ -232,7 +232,7 @@
     "Plate_02_Kapak_Vizor_Kizak_A": {
       "print_repeats": 1,
       "bbox_mm": [
-        161.9,
+        160.0,
         180.0,
         23.4
       ],
@@ -276,9 +276,9 @@
     "Plate_04_TPU_Ayak_ve_Kizak": {
       "print_repeats": 1,
       "bbox_mm": [
-        170.7,
-        73.3,
-        23.4
+        167.2,
+        76.5,
+        23.0
       ],
       "parts": [
         "05_SKID_RAILS",

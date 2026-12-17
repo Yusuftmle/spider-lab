@@ -73,10 +73,10 @@ def gate_2_fastener_perpendicularity(cfg) -> List[str]:
     # Probe rings around each fastener axis: if entry/exit face is perpendicular, full ring intersects cleanly
     probes: List[Tuple[str, bd.Shape, Tuple[float, float, float], Tuple[float, float, float]]] = [
         ("lid_m3_corner", ch["chassis_top"], (cfg.bay_length_mm * 0.43, 36.5, canopy_outer_z - 5.5), (0, 0, 1)),
-        ("sled_m25_corner", ch["brain_tray"], (44.5, 18.5, sled_bot_z + 1.2), (0, 0, 1)),
-        ("bus_shelf_foot", ch["bus_bridge"], (45.1, 10.5, sled_bot_z + 3.5), (0, 0, 1)),
+        ("sled_m25_corner", ch["brain_tray"], (42.0, 18.0, sled_bot_z + 1.2), (0, 0, 1)),
+        ("bus_shelf_foot", ch["bus_bridge"], (45.2, 10.5, sled_bot_z + 3.5), (0, 0, 1)),
         ("bus_shelf_rear", ch["bus_bridge"], (29.5, -14.0, sled_bot_z + 3.5), (0, 0, 1)),
-        ("sled_bus_mount", ch["brain_tray"], (45.1, 10.5, sled_bot_z + 1.2), (0, 0, 1)),
+        ("sled_bus_mount", ch["brain_tray"], (45.2, 10.5, sled_bot_z + 1.2), (0, 0, 1)),
         ("visor_lock", ch["visor_pod"], (nose_x - 2.0, 24.0, -16.5), (0, 0, 1)),
         ("coxa_m3", coxa["coxa_top"], (16.0, 13.5, 19.5), (0, 0, 1)),
         ("femur_m3", femur["femur_l"], (14.5, 19.95, 13.4), (0, 1, 0)),
@@ -125,6 +125,9 @@ def gate_3_static_interference(cfg) -> List[str]:
         ("lipo_3s <-> lipo_door", elec["lipo_3s"], ch["lipo_door"]),
         ("lipo_3s <-> brain_tray", elec["lipo_3s"], ch["brain_tray"]),
         ("lipo_door <-> chassis_lower", ch["lipo_door"], ch["chassis_lower"]),
+        ("skid_rails <-> chassis_lower", ch["skid_rails"], ch["chassis_lower"]),
+        ("skid_rails <-> lipo_door", ch["skid_rails"], ch["lipo_door"]),
+        ("lipo_3s <-> skid_rails", elec["lipo_3s"], ch["skid_rails"]),
         ("brain_tray <-> chassis_lower", ch["brain_tray"], ch["chassis_lower"]),
         ("brain_tray <-> brain_pcb", ch["brain_tray"], elec["brain_pcb"]),
         ("chassis_top <-> chassis_lower", ch["chassis_top"], ch["chassis_lower"]),
@@ -135,14 +138,43 @@ def gate_3_static_interference(cfg) -> List[str]:
         ("chassis_top <-> imu_mpu6050", ch["chassis_top"], elec["imu_mpu6050"]),
         ("chassis_top <-> tca9548a_mux", ch["chassis_top"], elec["tca9548a_mux"]),
         ("chassis_top <-> waveshare_bus", ch["chassis_top"], elec["waveshare_bus_adapter"]),
+        ("chassis_top <-> cam_mlx90640", ch["chassis_top"], elec["cam_mlx90640"]),
+        ("chassis_top <-> tof_side_l", ch["chassis_top"], elec["tof_side_l"]),
+        ("chassis_top <-> tof_side_r", ch["chassis_top"], elec["tof_side_r"]),
+        ("hip_servo <-> coxa_main", sts.rotate(bd.Axis.X, -90.0).translate((cfg.coxa_len_mm, 0.0, 0.0)), coxa["coxa_main"]),
         ("hip_plug <-> coxa_main", hip_plug, coxa["coxa_main"]),
+        ("knee_servo <-> femur_plates", sts.rotate(bd.Axis.X, -90.0).translate((cfg.femur_len_mm, 0.0, 0.0)), femur["femur_plates"]),
         ("knee_plug <-> femur_plates", knee_plug, femur["femur_plates"]),
         ("visor_pod <-> chassis_lower", ch["visor_pod"], ch["chassis_lower"]),
+        ("visor_pod <-> tof_front_l", ch["visor_pod"], elec["tof_front_l"]),
+        ("visor_pod <-> tof_front_r", ch["visor_pod"], elec["tof_front_r"]),
+        ("f1_glass <-> tof_front_l", ch["dark_optics"], elec["tof_front_l"]),
+        ("f1_glass <-> tof_front_r", ch["dark_optics"], elec["tof_front_r"]),
     ]
+    visor_leds_comp = bd.Compound([sh for k, sh in ch.items() if k.startswith("visor_led_")])
+    pairs.extend([
+        ("visor_leds <-> tof_front_l", visor_leds_comp, elec["tof_front_l"]),
+        ("visor_leds <-> tof_front_r", visor_leds_comp, elec["tof_front_r"]),
+    ])
+    nose_x = cfg.chassis_total_length_mm / 2.0
+    tof_y_ci = 19.2 if cfg.preset != "pi5" else 23.2
+    for side_key, side_s in (("l", +1.0), ("r", -1.0)):
+        tof_beam = (
+            bd.Box(4.0, 4.8, 4.8)
+            .translate((+4.5, 0.0, 0.0))
+            .rotate(bd.Axis.Y, 15.0)
+            .rotate(bd.Axis.Z, side_s * 10.0)
+            .translate((nose_x - 1.0, side_s * tof_y_ci, +0.5))
+        )
+        pairs.append((f"tof_beam_{side_key} <-> visor_pod", tof_beam, ch["visor_pod"]))
     for sp in specs:
         y_srv = sts.rotate(bd.Axis.Z, sp.servo_orient_deg).translate((sp.yaw_x, sp.yaw_y, 0.0))
         y_plg = plug.rotate(bd.Axis.Z, sp.servo_orient_deg).translate((sp.yaw_x, sp.yaw_y, 0.0))
         pairs.append((f"yaw_{sp.name} <-> chassis_lower", y_srv, ch["chassis_lower"]))
+        pairs.append((f"yaw_{sp.name} <-> tpu_seals", y_srv, ch["tpu_seals"]))
+        c_leg = coxa["coxa_main"].rotate(bd.Axis.Z, sp.base_yaw_deg).translate((sp.yaw_x, sp.yaw_y, 0.0))
+        pairs.append((f"coxa_{sp.name} <-> chassis_lower", c_leg, ch["chassis_lower"]))
+        pairs.append((f"coxa_{sp.name} <-> chassis_top", c_leg, ch["chassis_top"]))
         pairs.append((f"yaw_plug_{sp.name} <-> chassis_lower", y_plg, ch["chassis_lower"]))
         pairs.append((f"yaw_plug_{sp.name} <-> lipo_3s", y_plg, elec["lipo_3s"]))
         pairs.append((f"yaw_plug_{sp.name} <-> bus_bridge", y_plg, ch["bus_bridge"]))
@@ -166,11 +198,12 @@ def gate_4_kinematic_sweep(cfg) -> List[str]:
 
     sp_l1 = [s for s in specs if s.name == "L1"][0]
     sp_l2 = [s for s in specs if s.name == "L2"][0]
+    sp_l3 = [s for s in specs if s.name == "L3"][0]
 
     def place_coxa(sp, dyaw: float) -> bd.Shape:
         return coxa["coxa_main"].rotate(bd.Axis.Z, sp.base_yaw_deg + dyaw).translate((sp.yaw_x, sp.yaw_y, 0.0))
 
-    # 4A: L1 Coxa swept -10..+30 vs Visor Pod (front inward mechanical stop at -10 deg; -12 deg = 9.0 mm3)
+    # 4A: L1 Coxa swept -10..+30 vs Visor Pod + L1/L2/L3 dynamic Yaw sweep vs chassis_lower & chassis_top
     for dyaw in (-10.0, 0.0, 30.0):
         c_l1 = place_coxa(sp_l1, dyaw)
         v_vis = _intersect_vol(c_l1, ch["visor_pod"])
@@ -178,6 +211,15 @@ def gate_4_kinematic_sweep(cfg) -> List[str]:
         print(f"  {'PASS' if ok else 'FAIL'} L1_coxa(yaw={dyaw:+5.1f}) <-> visor_pod   intersect={v_vis:.2f} mm3")
         if not ok:
             failures.append(f"Gate4:L1_visor({dyaw})")
+    for sp, sweep_list in ((sp_l1, (-10.0, 30.0)), (sp_l2, (-30.0, 30.0)), (sp_l3, (-30.0, 30.0))):
+        for dyaw in sweep_list:
+            c_leg = place_coxa(sp, dyaw)
+            for cname in ("chassis_lower", "chassis_top"):
+                v_ch = _intersect_vol(c_leg, ch[cname])
+                ok_ch = v_ch < 1.0
+                print(f"  {'PASS' if ok_ch else 'FAIL'} {sp.name}_coxa(yaw={dyaw:+5.1f}) <-> {cname:13s} intersect={v_ch:.2f} mm3")
+                if not ok_ch:
+                    failures.append(f"Gate4:{sp.name}_{cname}({dyaw})")
 
     # 4B: Worst-case opposing Yaw sweep within +-30 deg: L1 (+30 toward L2) vs L2 (-30 toward L1)
     l1_leg = (

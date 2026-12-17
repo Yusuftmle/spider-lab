@@ -823,6 +823,13 @@ class SpiderWebDemoApp {
       this.cmdYaw = yaw;
     };
 
+    const toggleHud = () => {
+      const hidden = document.body.classList.toggle('hud-hidden');
+      const hudBtn = document.getElementById('btn-toggle-hud');
+      if (hudBtn) hudBtn.textContent = hidden ? 'Show HUD [H]' : 'Hide HUD [H]';
+    };
+    document.getElementById('btn-toggle-hud')?.addEventListener('click', toggleHud);
+
     window.addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
 
@@ -862,6 +869,9 @@ class SpiderWebDemoApp {
       }
       if (k === 'g') {
         this.toggleSlamMap();
+      }
+      if (k === 'h') {
+        toggleHud();
       }
       if (k === 'k') {
         this.toggleParkourTestMode();
@@ -4019,6 +4029,8 @@ class SpiderWebDemoApp {
     }
 
     // Sahneyi Render Et (Ana Kamera + FPV Spider Cam)
+    const speedMps = Math.hypot(currState.baseLinVel[0], currState.baseLinVel[1]);
+    this.renderer.setVisorMotionState(Math.min(1.0, speedMps / 0.35), this.currentSkill);
     this.renderer.render(currState.basePos, ryaw);
   }
 

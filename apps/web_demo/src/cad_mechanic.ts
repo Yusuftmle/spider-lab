@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { configureDarkGlassMaterial, createDiagLedMaterial, createVisorLedMaterial, updateDiagLedMaterials, updateVisorLedMaterials } from './visor_leds';
 
 interface PartMeta {
   label: string;
@@ -201,6 +202,14 @@ function restorePartMaterial(key: string): void {
   const st = parts.get(key);
   if (!st) return;
   for (const m of st.meshes) {
+    if (m.name.startsWith('visor_led_') && visorLedMats.has(m.name)) {
+      m.material = visorLedMats.get(m.name)!;
+      continue;
+    }
+    if (m.name.startsWith('diag_led_') && diagLedMats.has(m.name)) {
+      m.material = diagLedMats.get(m.name)!;
+      continue;
+    }
     const orig = st.origMaterials.get(m);
     if (orig) {
       const cloned = Array.isArray(orig) ? orig.map((o) => o.clone()) : orig.clone();
@@ -247,6 +256,7 @@ function applyHover(key: string | null): void {
   tooltipEl.textContent = `${st.meta.label} [${st.meta.cat}] — ${status}`;
 
   for (const m of st.meshes) {
+    if (m.name.startsWith('visor_led_') || m.name.startsWith('diag_led_') || m.name === 'visor_pod_glass') continue;
     const base = st.origMaterials.get(m);
     if (!base) continue;
     const mat = (Array.isArray(base) ? base[0] : base).clone() as THREE.MeshStandardMaterial;
@@ -305,6 +315,10 @@ function refreshSidebar(): void {
   }
 }
 
+const visorLedMats = new Map<string, THREE.MeshStandardMaterial>();
+const diagLedMats = new Map<string, THREE.MeshStandardMaterial>();
+const visorStartMs = performance.now();
+
 async function init(): Promise<void> {
   const raw = await fetch('/assets/hexapod_cad/hexapod_mechanic_manifest.json').then((r) => r.json() as Promise<Record<string, any>>);
   const kinObj = (raw._kinematics ?? {}) as Record<string, LegKin>;
@@ -322,6 +336,24 @@ async function init(): Promise<void> {
     obj.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         const m = child as THREE.Mesh;
+        if (m.name === 'visor_pod_glass') {
+          const glassMat = (m.material as THREE.MeshStandardMaterial).clone();
+          configureDarkGlassMaterial(glassMat);
+          m.material = glassMat;
+          m.renderOrder = 2;
+          m.castShadow = false;
+        } else if (m.name.startsWith('visor_led_')) {
+          const ledMat = createVisorLedMaterial();
+          m.material = ledMat;
+          m.renderOrder = 3;
+          m.castShadow = false;
+          visorLedMats.set(m.name, ledMat);
+        } else if (m.name.startsWith('diag_led_')) {
+          const dMat = createDiagLedMaterial(m.name === 'diag_led_warn');
+          m.material = dMat;
+          m.castShadow = false;
+          diagLedMats.set(m.name, dMat);
+        }
         meshes.push(m);
         origMaterials.set(m, m.material);
         meshToKey.set(m, key);
@@ -736,6 +768,8 @@ function animate(): void {
       }
     }
   }
+  updateVisorLedMaterials(visorLedMats, performance.now(), visorStartMs, autoSweep ? 0.5 : 0.0, 'idle');
+  updateDiagLedMaterials(diagLedMats, performance.now(), visorStartMs, 'idle');
   controls.update();
   renderer.render(scene, camera);
 }

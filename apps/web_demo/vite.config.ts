@@ -55,6 +55,7 @@ export default defineConfig({
         main: path.resolve(__dirname, 'index.html'),
         presentation: path.resolve(__dirname, 'presentation.html'),
         webinar: path.resolve(__dirname, 'webinar.html'),
+        walle_sim: path.resolve(__dirname, 'walle_sim.html'),
       },
     },
   },

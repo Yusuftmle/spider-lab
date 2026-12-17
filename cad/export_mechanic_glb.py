@@ -20,7 +20,7 @@ from trimesh.visual.material import PBRMaterial
 
 from .build_hexapod import PALETTE, assemble_hexapod
 from .components import load_normalized_sts3215
-from .parts import get_leg_specs
+from .parts import build_chassis_parts, get_leg_specs
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "apps" / "web_demo" / "public" / "assets" / "hexapod_cad"
@@ -62,16 +62,18 @@ def _group_logical_parts(groups: List[Tuple[str, bd.Shape, str]]) -> Dict[str, L
         buckets.setdefault(key, []).append((sh, mat))
 
     for name, sh, mat in groups:
-        if name in ("chassis_lower", "gold_lower_trim", "tpu_seals"):
+        if name in ("chassis_lower", "gold_lower_trim", "tpu_seals", "smoked_lower_optics"):
             add("chassis_lower", sh, mat)
-        elif name in ("chassis_top", "titanium_lid_trim", "gold_lid_trim", "cyan_lid_optics"):
+        elif name in ("chassis_top", "titanium_lid_trim", "gold_lid_trim", "cyan_lid_optics", "smoked_lid_optics") or "mlx90640" in name or "tof_side" in name or "tof_top" in name:
             add("chassis_top", sh, mat)
-        elif name in ("visor_pod", "titanium_lower_trim", "gold_visor_trim", "chrome_lower_trim", "cyan_lower_optics", "amber_optics", "dark_optics") or name.startswith("elec_tof_") or name.startswith("elec_cam_"):
+        elif name in ("visor_pod", "titanium_lower_trim", "gold_visor_trim", "chrome_lower_trim", "cyan_lower_optics", "amber_optics") or name.startswith("elec_tof_") or name.startswith("elec_cam_"):
             add("visor_pod", sh, mat)
+        elif name in ("dark_optics", "visor_leds"):
+            continue
         elif name == "chrome_lid_fasteners":
             add("chrome_lid_fasteners", sh, mat)
-        elif name in ("lipo_door",):
-            add("lipo_door", sh, mat)
+        elif name in ("lipo_door", "rear_usbc_door"):
+            add(name, sh, mat)
         elif name == "skid_rails":
             add("skid_rails", sh, mat)
         elif name == "brain_tray":
@@ -80,7 +82,7 @@ def _group_logical_parts(groups: List[Tuple[str, bd.Shape, str]]) -> Dict[str, L
             add("bus_bridge", sh, mat)
         elif name == "lipo_3s" or name.startswith("elec_lipo_"):
             add("lipo_3s", sh, mat)
-        elif name == "brain_pcb" or name.startswith("elec_esp32_"):
+        elif name == "brain_pcb" or name.startswith("elec_esp32_") or name == "elec_brain_step":
             add("elec_brain_pcb", sh, mat)
         elif name.startswith("elec_ubec_"):
             add("elec_ubec_5v", sh, mat)
@@ -128,6 +130,7 @@ def _build_manifest(keys: List[str]) -> Dict[str, dict]:
         "chassis_top": {"label": "04_CH_TOP_LID (Üst Kubbe)", "cat": "Gövde", "vec": [0.0, 0.85, 0.0], "blockedBy": ["chrome_lid_fasteners"]},
         "visor_pod": {"label": "02_VISOR_POD (Ön Sensör Vizörü)", "cat": "Gövde", "vec": [0.0, 0.75, 0.0], "blockedBy": ["chassis_top"]},
         "lipo_door": {"label": "14_LIPO_SNAP_DOOR (Pil Kapağı)", "cat": "Vida & Kapak", "vec": [0.0, -0.55, 0.0], "blockedBy": []},
+        "rear_usbc_door": {"label": "USB-C Toz Kapağı (Açılır/Kapanır)", "cat": "Vida & Kapak", "vec": [-0.35, 0.0, 0.12], "blockedBy": []},
         "lipo_3s": {"label": "3S LiPo Batarya + XT60", "cat": "Pil & Güç", "vec": [0.0, -0.75, 0.0], "blockedBy": ["lipo_door"]},
         "skid_rails": {"label": "05_SKID_RAILS (TPU Kızaklar)", "cat": "Gövde", "vec": [0.0, -0.50, 0.0], "blockedBy": []},
         "wires_harness": {"label": "Kablo Demeti (UART/I2C/Güç)", "cat": "Kablo", "vec": [0.0, 0.65, 0.0], "blockedBy": ["chassis_top"]},
@@ -181,6 +184,7 @@ def _build_manifest(keys: List[str]) -> Dict[str, dict]:
         "skid_rails": (1, 2, "1. Alt Şase & Pil"),
         "lipo_3s": (1, 3, "1. Alt Şase & Pil"),
         "lipo_door": (1, 4, "1. Alt Şase & Pil"),
+        "rear_usbc_door": (1, 5, "1. Alt Şase & Pil"),
         "servos_yaw": (2, 10, "2. Gövde Servoları & Vizör"),
         "passive_horns": (2, 11, "2. Gövde Servoları & Vizör"),
         "visor_pod": (2, 12, "2. Gövde Servoları & Vizör"),
@@ -238,6 +242,22 @@ def main() -> None:
             sub_meshes = [_shape_to_trimesh(sh, mat, tmp_stl) for sh, mat in items]
             combined = sub_meshes[0] if len(sub_meshes) == 1 else trimesh.util.concatenate(sub_meshes)
             scene.add_geometry(combined, node_name=key, geom_name=key)
+
+        # F1 cam (dark_optics) + 18 adet adreslenebilir WS2812B LED goz pikseli visor_pod cocugu olarak eklenir
+        for gname, gsh, gmat in bundle.groups:
+            if gname == "dark_optics":
+                glass_mesh = _shape_to_trimesh(gsh, gmat, tmp_stl)
+                scene.add_geometry(glass_mesh, node_name="visor_pod_glass", geom_name="visor_pod_glass", parent_node_name="visor_pod")
+                break
+        chassis_parts = build_chassis_parts(cfg)
+        for lk, lsh in chassis_parts.items():
+            if lk.startswith("visor_led_"):
+                led_mesh = _shape_to_trimesh(lsh.translate((0.0, 0.0, stand_z)), "cyan", tmp_stl)
+                scene.add_geometry(led_mesh, node_name=lk, geom_name=lk, parent_node_name="visor_pod")
+            elif lk.startswith("diag_led_"):
+                d_mat = "amber" if lk == "diag_led_warn" else "cyan"
+                d_mesh = _shape_to_trimesh(lsh.translate((0.0, 0.0, stand_z)), d_mat, tmp_stl)
+                scene.add_geometry(d_mesh, node_name=lk, geom_name=lk, parent_node_name="chassis_top")
 
     glb_path = OUT_DIR / "hexapod_mechanic_parts.glb"
     glb_path.write_bytes(scene.export(file_type="glb"))

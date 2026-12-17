@@ -69,6 +69,19 @@
     "order": 4,
     "group": "1. Alt Şase & Pil"
   },
+  "rear_usbc_door": {
+    "label": "USB-C Toz Kapağı (Açılır/Kapanır)",
+    "cat": "Vida & Kapak",
+    "vec": [
+      -0.35,
+      0.0,
+      0.12
+    ],
+    "blockedBy": [],
+    "step": 1,
+    "order": 5,
+    "group": "1. Alt Şase & Pil"
+  },
   "chrome_lid_fasteners": {
     "label": "Üst Kapak 4× M3 Vidaları",
     "cat": "Vida & Kapak",
@@ -132,6 +145,21 @@
     "step": 1,
     "order": 3,
     "group": "1. Alt Şase & Pil"
+  },
+  "elec_brain_pcb": {
+    "label": "ESP32-S3 Ana Kart",
+    "cat": "Elektronik",
+    "vec": [
+      0.0,
+      0.6,
+      0.0
+    ],
+    "blockedBy": [
+      "chassis_top"
+    ],
+    "step": 3,
+    "order": 21,
+    "group": "3. İç Elektronik & Kablolar"
   },
   "elec_ubec_5v": {
     "label": "5V 3A UBEC Regülatör",
