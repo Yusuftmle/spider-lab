@@ -65,6 +65,20 @@ Every printable component is designed around solder-free M3 nut pockets, interna
 
 The browser runtime is a full engineering cockpit—not a passive viewer. Every joint angle, foot contact, LiDAR/ToF ray, and neural network forward pass executes client-side with **zero backend dependencies**, using direct client-side MLP inference (plus an optional Two-Brain Parkour orchestrator, snag reflex, and experimental weight-space lab).
 
+### Live 3D Simulator Showcase
+
+<div align="center">
+<img src="docs/media/spider_lab_live_demo.gif" alt="Live 3D MuJoCo WASM + Three.js Simulator (Current 1:1 CAD)" width="520" />
+</div>
+
+<br />
+
+| Rubble & Debris Traversal (Current 1:1 CAD) | Low-Clearance Tunnel Crawl |
+| :---: | :---: |
+| <img src="docs/media/sim_rocks_current.png" alt="Rubble and Debris Traversal" width="380" /> | <img src="docs/media/sim_tunnel_current.png" alt="Low-Clearance Tunnel Crawl" width="380" /> |
+| **Stairs Descent & Goal Approach** | **Head-On Visor & Gait Stability** |
+| <img src="docs/media/sim_stairs_current.png" alt="Stairs Descent" width="380" /> | <img src="docs/media/sim_headon_current.png" alt="Head-On Visor and Gait" width="380" /> |
+
 ### Four Bundled Interactive Web Interfaces
 
 | Route | Source | Purpose |
