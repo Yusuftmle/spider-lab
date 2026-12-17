@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/media/spider_lab_cad_greeting_exploded.gif" alt="Spider Lab 1:1 CAD Hexapod Greeting & Exploded Internals" width="840" />
+<img src="docs/media/spider_lab_blender_showcase.gif" alt="Spider Lab 1:1 CAD Hexapod — Blender Cycles & Physics Showcase" width="520" />
 
 # 🕷️ Spider Lab — 18-DOF Hexapod Simulation & CAD-to-RL Workflow
 
 **From Parametric CAD & BAM Electromechanical Physics to Hierarchical Multi-Skill RL, Zero-Server MuJoCo WASM Browser Simulation, and a Fail-Closed Rust Runtime.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-emerald.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![TypeScript Sim2Web](https://img.shields.io/badge/TypeScript-Sim2Web-3178C6?logo=typescript&logoColor=white)](packages/web/)
 [![Rust 1.89](https://img.shields.io/badge/Rust-1.89%20Runtime-000000?logo=rust&logoColor=white)](runtime_rust/)
@@ -50,34 +50,20 @@ Every printable component is designed around solder-free M3 nut pockets, interna
 - 📖 Full Assembly & Wiring Manual: [docs/ASSEMBLY_GUIDE.md](docs/ASSEMBLY_GUIDE.md) ([Bundle Edition](robots/bundles/hexapod_compact/release/manual/KURULUM_KITAPCIGI.md)) · Bill of Materials: [BOM.csv](robots/bundles/hexapod_compact/release/manual/BOM.csv)
 
 <div align="center">
-<img src="docs/media/manual_en_01_overview.png" alt="Full Robot & 14 Printable Parts Overview" width="820" />
+<img src="cad/renders/compact_exploded_internals.png" alt="Full Robot & Exploded Internals (Current 1:1 CAD)" width="820" />
 </div>
 
 <br />
 
-| Chassis Assembly, M3 Nut Pockets & Color-Coded Wiring | 3-DOF Leg Clamshell, Ø14 Flex Cable Pocket & Snap Spine |
-| :---: | :---: |
-| <img src="docs/media/manual_en_02_chassis_wiring.png" alt="Chassis Assembly and Color-Coded Wiring" width="440" /> | <img src="docs/media/manual_en_03_leg_assembly.png" alt="3-DOF Leg Clamshell and Flex Cable Pocket" width="440" /> |
+| 1:1 CAD Hero | Front Visor & 3×3 LED Eyes | 3-DOF Leg Clamshell |
+| :---: | :---: | :---: |
+| <img src="cad/renders/compact_hero_3_4.png" alt="1:1 CAD Hero" width="275" /> | <img src="cad/renders/compact_front_visor.png" alt="Front Visor and 3x3 LED Eyes" width="275" /> | <img src="cad/renders/compact_leg_detail.png" alt="3-DOF Leg Clamshell" width="275" /> |
 
 ---
 
 ## 🌐 3D Interactive Web Infrastructure (`apps/web_demo/`)
 
 The browser runtime is a full engineering cockpit—not a passive viewer. Every joint angle, foot contact, LiDAR/ToF ray, and neural network forward pass executes client-side with **zero backend dependencies**, using direct client-side MLP inference (plus an optional Two-Brain Parkour orchestrator, snag reflex, and experimental weight-space lab).
-
-### Live 3D Simulator Showcase
-
-<div align="center">
-<img src="docs/media/spider_lab_live_demo.gif" alt="Live 3D MuJoCo WASM + Three.js Simulator" width="820" />
-</div>
-
-<br />
-
-| Live 1:1 CAD MuJoCo WASM + ToF Frustum + 5 cm 2D SLAM & A\* HUD | Two-Brain Parkour Showcase (`28 cm` Slit + `9.5 cm` Wall Mantle) |
-| :---: | :---: |
-| <img src="docs/media/sim_hero_gauntlet.png" alt="Live 1:1 CAD MuJoCo WASM Simulator" width="440" /> | <img src="docs/media/sim_parkour_slit_wall.png" alt="Two-Brain Parkour Showcase" width="440" /> |
-| **Rubble Mountain Slope Descent (`24 cm` Cascade) + BAM v3 Physics** | **Tachikoma 3-Pod Visor + 6× ToF Rubble & Step Climb (`BAM v3`)** |
-| <img src="docs/media/sim_rubble_descent.png" alt="Rubble Mountain Slope Descent" width="440" /> | <img src="docs/media/sim_18joint_lab.png" alt="Tachikoma Visor Rubble Step Climb" width="440" /> |
 
 ### Four Bundled Interactive Web Interfaces
 
@@ -175,13 +161,11 @@ flowchart TB
 | <img src="cad/renders/compact_hero_3_4.png" alt="Compact Hero" width="210" /> | <img src="cad/renders/compact_front_visor.png" alt="Tachikoma Front Visor" width="210" /> | <img src="cad/renders/compact_exploded_internals.png" alt="Exploded Internals" width="210" /> | <img src="cad/renders/compact_leg_detail.png" alt="Leg Detail" width="210" /> |
 
 <details>
-<summary><b>📖 Complete 6-Sheet 1:1 VTK CAD Assembly & Wiring Manual (Click to Expand Print Plates, Wiring Schematic & Servo ID Map)</b></summary>
+<summary><b>📖 Print Plates, Wiring Schematic & 18-Servo ID Map (Click to Expand)</b></summary>
 <br />
 
-| 01 · Full Hexapod & 15 Parts | 02 · Chassis & Electronics | 03 · 3-DOF Leg Clamshell |
+| 04 · 180×180 mm Print Plates | 05 · Power & GPIO Wiring | 06 · 18-Servo ID Map |
 | :---: | :---: | :---: |
-| <img src="docs/media/manual_en_01_overview.png" alt="Manual 01" width="260" /> | <img src="docs/media/manual_en_02_chassis_wiring.png" alt="Manual 02" width="260" /> | <img src="docs/media/manual_en_03_leg_assembly.png" alt="Manual 03" width="260" /> |
-| **04 · 180×180 mm Print Plates** | **05 · Power & GPIO Wiring** | **06 · 18-Servo ID Map** |
 | <img src="docs/media/manual_en_04_print_plates.png" alt="Manual 04" width="260" /> | <img src="docs/media/manual_en_05_wiring_diagram.png" alt="Manual 05" width="260" /> | <img src="docs/media/manual_en_06_servo_id_map.png" alt="Manual 06" width="260" /> |
 
 </details>
