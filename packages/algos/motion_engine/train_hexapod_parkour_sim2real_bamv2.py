@@ -266,7 +266,8 @@ def compute_bamv3_mirror_loss(
     for start in (13, 31, 49, 132, 150, 168):
         seg = raw[:, start : start + 18]
         raw_m[:, start : start + 18] = seg[:, swap_idx_t] * mirror_signs_t
-    raw_m[:, 67:69] = -raw[:, 67:69]
+    cmd_active = torch.maximum(torch.maximum(raw[:, 6].abs(), raw[:, 7].abs()), raw[:, 8].abs()) >= 0.03
+    raw_m[:, 67:69] = torch.where(cmd_active.unsqueeze(-1), -raw[:, 67:69], raw[:, 67:69])
     raw_m[:, 69:132] = raw[:, 69:132].view(-1, 9, 7).flip(dims=[2]).reshape(-1, 63)
     raw_m[:, 186:249] = raw[:, 186:249].view(-1, 9, 7).flip(dims=[2]).reshape(-1, 63)
     # raw_m[:, 249] (last_phase_warp) is invariant under Left<->Right + pi phase shift
@@ -807,9 +808,8 @@ class BatchedCadWalkBamV2Env(BatchedCadHexapodEnv):
             np.maximum(np.abs(self.commands[:, 0]), np.abs(self.commands[:, 1])),
             np.abs(self.commands[:, 2]),
         )
-        is_threat = self.commands[:, 6] > 1.5
-        sin_p = np.where((cmd_mag < 0.03) & (~is_threat), 0.0, np.sin(self.gait_phase_rad)).astype(np.float32)
-        cos_p = np.where((cmd_mag < 0.03) & (~is_threat), 1.0, np.cos(self.gait_phase_rad)).astype(np.float32)
+        sin_p = np.where(cmd_mag < 0.03, 0.0, np.sin(self.gait_phase_rad)).astype(np.float32)
+        cos_p = np.where(cmd_mag < 0.03, 1.0, np.cos(self.gait_phase_rad)).astype(np.float32)
         gait_phase = np.stack([sin_p, cos_p], axis=-1)
 
         actor_obs = np.zeros((N, BAMV3_ACTOR_DIM), dtype=np.float32)
@@ -1060,7 +1060,7 @@ class BatchedCadWalkBamV2Env(BatchedCadHexapodEnv):
         cmd_active = np.maximum(np.maximum(np.abs(cmd_vx), np.abs(cmd_vy)), np.abs(cmd_wz)) > 0.03
 
         # Advance adaptive phase clock & update proprioceptive tracking error history
-        _advance_bamv3_phase(self, warp_act, cmd_active | is_threat, dt=0.02)
+        _advance_bamv3_phase(self, warp_act, cmd_active, dt=0.02)
         err_now = _update_bamv3_track_err_hist(self, qpos[:, 7:25] + self.encoder_bias)
 
         # Update real -15deg ToF cone + rolling odometry memory
@@ -1212,6 +1212,8 @@ class BatchedCadWalkBamV2Env(BatchedCadHexapodEnv):
         fell = (torso_z < min_ground_ref) | (gz > -0.38) | (~np.isfinite(torso_z))
         timeout = self.step_counts >= self.max_ep_steps
         dones = fell | timeout
+        self.last_terminated = fell.astype(np.float32)
+        self.last_truncated = (timeout & (~fell)).astype(np.float32)
         rewards = np.where(fell, rewards - 5.0, rewards)
 
         self.prev_prev_actions = self.prev_actions.copy()
@@ -1468,7 +1470,15 @@ def _quick_eval_score(
     return float(score), flat, rubble, stairs_gap, tunnel, blind_turn
 
 
+def _seed_all(seed: int) -> None:
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
 def train_walk_bamv2(total_steps: int = 2_000_000, seed: int = 42, episodes_eval: int = 16) -> Dict[str, Any]:
+    _seed_all(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     num_envs = 512
     rollout_steps = 32
@@ -1554,18 +1564,19 @@ def train_walk_bamv2(total_steps: int = 2_000_000, seed: int = 42, episodes_eval
         env.randomize_model_dynamics(True)
 
         ro_a = torch.zeros((rollout_steps, num_envs, BAMV3_ACTOR_DIM), dtype=torch.float32, device=device)
+        ro_a_raw = np.empty((rollout_steps, num_envs, BAMV3_ACTOR_DIM), dtype=np.float32)
         ro_c = torch.zeros((rollout_steps, num_envs, critic_dim), dtype=torch.float32, device=device)
         ro_act = torch.zeros((rollout_steps, num_envs, BAMV3_ACT_DIM), dtype=torch.float32, device=device)
         ro_lp = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_rew = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_done = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
+        ro_trunc = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_val = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_ref = torch.zeros((rollout_steps, num_envs, 18), dtype=torch.float32, device=device)
 
         for step in range(rollout_steps):
-            if not is_warmup:
-                actor_rms.update(cur_a_obs)
             critic_rms.update(cur_c_obs)
+            ro_a_raw[step] = cur_a_obs
             na_t = torch.tensor(actor_rms.normalize(cur_a_obs), dtype=torch.float32, device=device)
             nc_t = torch.tensor(critic_rms.normalize(cur_c_obs), dtype=torch.float32, device=device)
             if guidance_coef > 0.0:
@@ -1582,6 +1593,7 @@ def train_walk_bamv2(total_steps: int = 2_000_000, seed: int = 42, episodes_eval
             ro_val[step] = val_t
             ro_rew[step] = torch.tensor(rew_np, dtype=torch.float32, device=device)
             ro_done[step] = torch.tensor(done_np, dtype=torch.float32, device=device)
+            ro_trunc[step] = torch.tensor(env.last_truncated, dtype=torch.float32, device=device)
             cur_a_obs, cur_c_obs = next_a, next_c
 
         if not is_warmup:
@@ -1594,7 +1606,8 @@ def train_walk_bamv2(total_steps: int = 2_000_000, seed: int = 42, episodes_eval
             for t in reversed(range(rollout_steps)):
                 nonterm = 1.0 - ro_done[t]
                 nv = next_val if t == rollout_steps - 1 else ro_val[t + 1]
-                delta = ro_rew[t] + 0.99 * nv * nonterm - ro_val[t]
+                r_t = ro_rew[t] + 0.99 * ro_val[t] * ro_trunc[t]
+                delta = r_t + 0.99 * nv * nonterm - ro_val[t]
                 adv[t] = lastgaelam = delta + 0.99 * 0.95 * nonterm * lastgaelam
             ret = adv + ro_val
 
@@ -1640,6 +1653,9 @@ def train_walk_bamv2(total_steps: int = 2_000_000, seed: int = 42, episodes_eval
                     nn.utils.clip_grad_norm_(list(model.actor_net.parameters()) + [model.actor_logstd], 1.0)
                     nn.utils.clip_grad_norm_(model.critic_net.parameters(), 1.0)
                     optimizer.step()
+
+        if not is_warmup:
+            actor_rms.update(ro_a_raw.reshape(-1, BAMV3_ACTOR_DIM))
 
         mean_rew = float(ro_rew.mean().item())
         sps = int(max(1, global_steps) / max(time.time() - t0, 1e-3))
@@ -1770,7 +1786,11 @@ class BatchedCadRightingBamV2Env(BatchedCadHexapodEnv):
         rewards = (r_upright + r_roll_help + r_height + r_stand + p_rate).astype(np.float32)
 
         self.last_righted_rate = float(np.mean((gz < -0.80) & (torso_z >= 0.045)))
-        dones = (self.step_counts >= self.max_ep_steps) | (~np.isfinite(torso_z))
+        fell = ~np.isfinite(torso_z)
+        timeout = self.step_counts >= self.max_ep_steps
+        dones = fell | timeout
+        self.last_terminated = fell.astype(np.float32)
+        self.last_truncated = (timeout & (~fell)).astype(np.float32)
         self.prev_prev_actions = self.prev_actions.copy()
         self.prev_actions = act.astype(np.float32)
         done_ids = np.nonzero(dones)[0]
@@ -1857,6 +1877,7 @@ def run_eval_righting_bamv2(
 
 
 def train_righting_bamv2(total_steps: int = 1_200_000, seed: int = 808, episodes_eval: int = 50) -> Dict[str, Any]:
+    _seed_all(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     num_envs = 512
     rollout_steps = 64
@@ -1912,6 +1933,7 @@ def train_righting_bamv2(total_steps: int = 1_200_000, seed: int = 808, episodes
         ro_lp = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_rew = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_done = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
+        ro_trunc = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_val = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_ref = torch.zeros((rollout_steps, num_envs, 18), dtype=torch.float32, device=device)
 
@@ -1934,6 +1956,7 @@ def train_righting_bamv2(total_steps: int = 1_200_000, seed: int = 808, episodes
             ro_val[step] = val_t
             ro_rew[step] = torch.tensor(rew_np, dtype=torch.float32, device=device)
             ro_done[step] = torch.tensor(done_np, dtype=torch.float32, device=device)
+            ro_trunc[step] = torch.tensor(env.last_truncated, dtype=torch.float32, device=device)
             cur_a_obs, cur_c_obs = next_a, next_c
 
         global_steps += steps_per_update
@@ -1945,7 +1968,8 @@ def train_righting_bamv2(total_steps: int = 1_200_000, seed: int = 808, episodes
             for t in reversed(range(rollout_steps)):
                 nonterm = 1.0 - ro_done[t]
                 nv = next_val if t == rollout_steps - 1 else ro_val[t + 1]
-                delta = ro_rew[t] + 0.99 * nv * nonterm - ro_val[t]
+                r_t = ro_rew[t] + 0.99 * ro_val[t] * ro_trunc[t]
+                delta = r_t + 0.99 * nv * nonterm - ro_val[t]
                 adv[t] = lastgaelam = delta + 0.99 * 0.95 * nonterm * lastgaelam
             ret = adv + ro_val
 
@@ -2033,14 +2057,13 @@ class BatchedParkourBamV2Env(BatchedParkourEnv):
 
         super().__init__(task=task, num_envs=num_envs, num_threads=num_threads, seed=seed)
 
-        if self.use_bamv3:
-            boxes_list = []
-            if len(self.floor_slabs) > 0:
-                boxes_list.append(self.floor_slabs)
-            if len(self.wall_slabs) > 0:
-                boxes_list.append(self.wall_slabs)
-            all_boxes = np.concatenate(boxes_list, axis=0) if boxes_list else np.zeros((0, 5), dtype=np.float64)
-            self.tof_mem = BatchedTofElevationMemory(num_envs=num_envs, boxes=all_boxes, mem_n=128)
+        boxes_list = []
+        if len(self.floor_slabs) > 0:
+            boxes_list.append(self.floor_slabs)
+        if len(self.wall_slabs) > 0:
+            boxes_list.append(self.wall_slabs)
+        all_boxes = np.concatenate(boxes_list, axis=0) if boxes_list else np.zeros((0, 5), dtype=np.float64)
+        self.tof_mem = BatchedTofElevationMemory(num_envs=num_envs, boxes=all_boxes, mem_n=128)
 
         self.torso_body_id = 1 if self.model.nbody > 1 else 0
         self.nominal_body_mass = float(self.model.body_mass[self.torso_body_id])
@@ -2056,24 +2079,23 @@ class BatchedParkourBamV2Env(BatchedParkourEnv):
         return z_out
 
     def reset_envs(self, env_ids: np.ndarray, randomize: bool = True, fixed_lane: int | None = None) -> None:
+        prev_friction = self.model.geom_friction[0].copy()
         super().reset_envs(env_ids, randomize=randomize, fixed_lane=fixed_lane)
+        self.model.geom_friction[0] = prev_friction
         _randomize_bamv2_params(self, env_ids, randomize)
         if self.use_bamv3 and len(env_ids) > 0:
             _reset_bamv3_proprio_phase(self, env_ids)
-            if hasattr(self, "tof_mem"):
-                tx = self.states[env_ids, 1]
-                ty = self.states[env_ids, 2]
-                seed_z = self.get_exact_terrain_z(tx, ty)
-                self.tof_mem.reset_envs(env_ids, tx, ty, self.sim_time[env_ids], seed_support_z=seed_z)
-                self.tof_mem.update_from_front_tof_rays(
-                    self.states[:, 1:4], self.states[:, 4:8], self.sim_time,
-                    rng=self.rng, add_noise=randomize, cadence_randomize=False, env_ids=env_ids,
-                )
+        if len(env_ids) > 0 and hasattr(self, "tof_mem"):
+            tx = self.states[env_ids, 1]
+            ty = self.states[env_ids, 2]
+            seed_z = self.get_exact_terrain_z(tx, ty) if self.use_bamv3 else self.get_terrain_z(tx, ty)
+            self.tof_mem.reset_envs(env_ids, tx, ty, self.sim_time[env_ids], seed_support_z=seed_z)
+            self.tof_mem.update_from_front_tof_rays(
+                self.states[:, 1:4], self.states[:, 4:8], self.sim_time,
+                rng=self.rng, add_noise=randomize, cadence_randomize=False, env_ids=env_ids,
+            )
 
     def get_observations(self, add_noise: bool = True) -> Tuple[np.ndarray, np.ndarray]:
-        if not self.use_bamv3:
-            return super().get_observations(add_noise=add_noise)
-
         N = self.num_envs
         qpos = self.states[:, 1:26]
         qvel = self.states[:, 26:50]
@@ -2104,25 +2126,60 @@ class BatchedParkourBamV2Env(BatchedParkourEnv):
             add_odom_drift=add_noise,
             mem_dropout_prob=0.025 if add_noise else 0.0,
         )
-        track_err_hist = self.joint_track_err_hist.copy()
         if add_noise:
             base_ang_vel += self.rng.normal(0.0, 0.035, size=(N, 3)).astype(np.float32)
             proj_grav += self.rng.normal(0.0, 0.010, size=(N, 3)).astype(np.float32)
             joint_pos_rel += self.rng.normal(0.0, 0.006, size=(N, 18)).astype(np.float32)
             joint_vel += self.rng.normal(0.0, 0.05, size=(N, 18)).astype(np.float32)
-            track_err_hist = np.clip(
-                track_err_hist + self.rng.normal(0.0, 0.006, size=(N, 54)).astype(np.float32),
-                -TRACK_ERR_CLIP,
-                TRACK_ERR_CLIP,
-            )
 
         cmd_mag = np.maximum(
             np.maximum(np.abs(self.commands[:, 0]), np.abs(self.commands[:, 1])),
             np.abs(self.commands[:, 2]),
         )
-        sin_p = np.where(cmd_mag < 0.03, 0.0, np.sin(self.gait_phase_rad)).astype(np.float32)
-        cos_p = np.where(cmd_mag < 0.03, 1.0, np.cos(self.gait_phase_rad)).astype(np.float32)
+        phase_rad = self.gait_phase_rad if self.use_bamv3 else (2.0 * math.pi * 1.85 * self.sim_time)
+        sin_p = np.where(cmd_mag < 0.03, 0.0, np.sin(phase_rad)).astype(np.float32)
+        cos_p = np.where(cmd_mag < 0.03, 1.0, np.cos(phase_rad)).astype(np.float32)
         gait_phase = np.stack([sin_p, cos_p], axis=-1)
+
+        lane_hw = np.array([self.lane_meta[li].get("half_w", 1.0) for li in self.env_lane], dtype=np.float32)[:, None]
+        lane_ch = np.array([self.lane_meta[li].get("ceil_h", self.lane_meta[li].get("h2", 0.0)) for li in self.env_lane], dtype=np.float32)[:, None]
+        lane_yc = np.array([self.lane_meta[li]["y_center"] for li in self.env_lane], dtype=np.float32)[:, None]
+        rel_y_lane = (qpos[:, 1:2] - lane_yc).astype(np.float32)
+        rel_x_start = qpos[:, 0:1].astype(np.float32)
+
+        if not self.use_bamv3:
+            actor_obs = np.zeros((N, 132), dtype=np.float32)
+            actor_obs[:, 0:3] = np.clip(base_ang_vel * 0.25, -5.0, 5.0)
+            actor_obs[:, 3:6] = proj_grav
+            actor_obs[:, 6:13] = self.commands
+            actor_obs[:, 13:31] = joint_pos_rel
+            actor_obs[:, 31:49] = joint_vel * 0.05
+            actor_obs[:, 49:67] = self.prev_actions
+            actor_obs[:, 67:69] = gait_phase
+            actor_obs[:, 69:132] = np.clip(delta_elev * 2.0, -2.0, 2.0)
+            critic_priv = np.concatenate(
+                [
+                    base_lin_vel,
+                    self.prev_contacts.astype(np.float32),
+                    self.foot_air_times,
+                    lane_hw,
+                    lane_ch,
+                    rel_y_lane,
+                    rel_x_start,
+                    qpos[:, 2:3].astype(np.float32),
+                    np.clip(self.last_ctrl[:, :1], -3.0, 3.0).astype(np.float32),
+                ],
+                axis=-1,
+            )
+            return actor_obs, np.concatenate([actor_obs, critic_priv], axis=-1)
+
+        track_err_hist = self.joint_track_err_hist.copy()
+        if add_noise:
+            track_err_hist = np.clip(
+                track_err_hist + self.rng.normal(0.0, 0.006, size=(N, 54)).astype(np.float32),
+                -TRACK_ERR_CLIP,
+                TRACK_ERR_CLIP,
+            )
 
         actor_obs = np.zeros((N, BAMV3_ACTOR_DIM), dtype=np.float32)
         actor_obs[:, 0:3] = np.clip(base_ang_vel * 0.25, -5.0, 5.0)
@@ -2137,11 +2194,6 @@ class BatchedParkourBamV2Env(BatchedParkourEnv):
         actor_obs[:, 186:249] = np.clip(elev_conf, 0.0, 1.0)
         actor_obs[:, 249] = np.clip(self.last_phase_warp, -1.0, 1.0)
 
-        lane_hw = np.array([self.lane_meta[li].get("half_w", 1.0) for li in self.env_lane], dtype=np.float32)[:, None]
-        lane_ch = np.array([self.lane_meta[li].get("ceil_h", self.lane_meta[li].get("h2", 0.0)) for li in self.env_lane], dtype=np.float32)[:, None]
-        lane_yc = np.array([self.lane_meta[li]["y_center"] for li in self.env_lane], dtype=np.float32)[:, None]
-        rel_y_lane = (qpos[:, 1:2] - lane_yc).astype(np.float32)
-        rel_x_start = qpos[:, 0:1].astype(np.float32)
         critic_priv = np.concatenate(
             [
                 base_lin_vel,
@@ -2247,9 +2299,7 @@ class BatchedParkourBamV2Env(BatchedParkourEnv):
         cmd_active = np.maximum(np.maximum(np.abs(cmd_vx), np.abs(cmd_vy)), np.abs(cmd_wz)) > 0.03
 
         err_now = np.zeros((N, 18), dtype=np.float32)
-        if self.use_bamv3:
-            _advance_bamv3_phase(self, warp_act, cmd_active, dt=0.02)
-            err_now = _update_bamv3_track_err_hist(self, qpos[:, 7:25] + self.encoder_bias)
+        if hasattr(self, "tof_mem"):
             self.tof_mem.update_from_front_tof_rays(
                 qpos[:, 0:3],
                 qpos[:, 3:7],
@@ -2259,6 +2309,9 @@ class BatchedParkourBamV2Env(BatchedParkourEnv):
                 ray_dropout_prob=0.05,
                 cadence_randomize=True,
             )
+        if self.use_bamv3:
+            _advance_bamv3_phase(self, warp_act, cmd_active, dt=0.02)
+            err_now = _update_bamv3_track_err_hist(self, qpos[:, 7:25] + self.encoder_bias)
 
         err_lin = (vx_b - cmd_vx) ** 2 + (vy_b - cmd_vy) ** 2
         cmd_norm = np.hypot(cmd_vx, cmd_vy)
@@ -2377,6 +2430,8 @@ class BatchedParkourBamV2Env(BatchedParkourEnv):
             fell = (torso_z < 0.022) | (gz > -0.45) | (~np.isfinite(torso_z)) | ((~is_open_arr) & (np.abs(y_err) > 0.40))
             timeout = (self.step_counts >= self.max_ep_steps) | ((~is_open_arr) & (torso_x >= 1.28))
             dones = fell | timeout
+            self.last_terminated = fell.astype(np.float32)
+            self.last_truncated = (timeout & (~fell)).astype(np.float32)
             rewards = np.where(fell, rewards - 8.0, rewards)
             self.last_vx_b = float(np.mean(vx_b))
 
@@ -2476,6 +2531,8 @@ class BatchedParkourBamV2Env(BatchedParkourEnv):
             )
             timeout = self.step_counts >= self.max_ep_steps
             dones = fell | timeout
+            self.last_terminated = fell.astype(np.float32)
+            self.last_truncated = (timeout & (~fell)).astype(np.float32)
             rewards = np.where(fell, rewards - 8.0, rewards)
             self.last_vx_b = float(np.mean(vx_b))
 
@@ -2581,15 +2638,27 @@ def run_eval_bamv2(
             env.states[ei, 2] += (ei % 5 - 2) * 0.008
         env.prev_torso_x[:] = env.states[:, 1]
         env.max_x_reached[:] = env.states[:, 1]
+        env.tof_mem.reset_envs(
+            np.arange(episodes),
+            env.states[:, 1],
+            env.states[:, 2],
+            env.sim_time,
+            seed_support_z=env.get_terrain_z(env.states[:, 1], env.states[:, 2]),
+        )
+        env.tof_mem.update_from_front_tof_rays(
+            env.states[:, 1:4], env.states[:, 4:8], env.sim_time,
+            rng=env.rng, add_noise=False, cadence_randomize=False,
+        )
         env.ep_success[:] = False
         if use_v3:
             _reset_bamv3_proprio_phase(env, np.arange(episodes))
+        if hasattr(env, "tof_mem"):
             env.tof_mem.reset_envs(
                 np.arange(episodes),
                 env.states[:, 1],
                 env.states[:, 2],
                 env.sim_time,
-                seed_support_z=env.get_exact_terrain_z(env.states[:, 1], env.states[:, 2]),
+                seed_support_z=(env.get_exact_terrain_z if use_v3 else env.get_terrain_z)(env.states[:, 1], env.states[:, 2]),
             )
             env.tof_mem.update_from_front_tof_rays(
                 env.states[:, 1:4], env.states[:, 4:8], env.sim_time,
@@ -2626,6 +2695,10 @@ def run_eval_bamv2(
             env.sim_time += 0.02
             env.prev_actions = act.astype(np.float32)
             env.update_dynamic_commands()
+            env.tof_mem.update_from_front_tof_rays(
+                env.states[:, 1:4], env.states[:, 4:8], env.sim_time,
+                rng=env.rng, add_noise=False, cadence_randomize=False,
+            )
 
             qpos = env.states[:, 1:26]
             qvel = env.states[:, 26:50]
@@ -2633,6 +2706,7 @@ def run_eval_bamv2(
                 cmd_active = np.maximum(np.maximum(np.abs(env.commands[:, 0]), np.abs(env.commands[:, 1])), np.abs(env.commands[:, 2])) > 0.03
                 _advance_bamv3_phase(env, warp_act, cmd_active, dt=0.02)
                 _update_bamv3_track_err_hist(env, qpos[:, 7:25])
+            if hasattr(env, "tof_mem"):
                 env.tof_mem.update_from_front_tof_rays(
                     qpos[:, 0:3], qpos[:, 3:7], env.sim_time,
                     rng=env.rng, add_noise=False, cadence_randomize=False,
@@ -2726,6 +2800,7 @@ def train_bamv2(
     episodes_eval: int = 50,
     resume_bamv2: bool = False,
 ) -> Dict[str, Any]:
+    _seed_all(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     num_envs = 512
     rollout_steps = 64
@@ -2858,17 +2933,18 @@ def train_bamv2(
         env.randomize_model_dynamics(True)
 
         ro_a = torch.zeros((rollout_steps, num_envs, actor_dim), dtype=torch.float32, device=device)
+        ro_a_raw = np.empty((rollout_steps, num_envs, actor_dim), dtype=np.float32)
         ro_c = torch.zeros((rollout_steps, num_envs, critic_dim), dtype=torch.float32, device=device)
         ro_act = torch.zeros((rollout_steps, num_envs, act_dim), dtype=torch.float32, device=device)
         ro_lp = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_rew = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_done = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
+        ro_trunc = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_val = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
 
         for step in range(rollout_steps):
-            if not is_warmup:
-                actor_rms.update(cur_a_obs)
             critic_rms.update(cur_c_obs)
+            ro_a_raw[step] = cur_a_obs
             na_t = torch.tensor(actor_rms.normalize(cur_a_obs), dtype=torch.float32, device=device)
             nc_t = torch.tensor(critic_rms.normalize(cur_c_obs), dtype=torch.float32, device=device)
 
@@ -2883,6 +2959,7 @@ def train_bamv2(
             ro_val[step] = val_t
             ro_rew[step] = torch.tensor(rew_np, dtype=torch.float32, device=device)
             ro_done[step] = torch.tensor(done_np, dtype=torch.float32, device=device)
+            ro_trunc[step] = torch.tensor(env.last_truncated, dtype=torch.float32, device=device)
             cur_a_obs, cur_c_obs = next_a, next_c
 
         if not is_warmup:
@@ -2895,7 +2972,8 @@ def train_bamv2(
             for t in reversed(range(rollout_steps)):
                 nonterm = 1.0 - ro_done[t]
                 nv = next_val if t == rollout_steps - 1 else ro_val[t + 1]
-                delta = ro_rew[t] + 0.99 * nv * nonterm - ro_val[t]
+                r_t = ro_rew[t] + 0.99 * ro_val[t] * ro_trunc[t]
+                delta = r_t + 0.99 * nv * nonterm - ro_val[t]
                 adv[t] = lastgaelam = delta + 0.99 * 0.95 * nonterm * lastgaelam
             ret = adv + ro_val
 
@@ -2940,6 +3018,9 @@ def train_bamv2(
                     nn.utils.clip_grad_norm_(list(model.actor_net.parameters()) + [model.actor_logstd], 1.0)
                     nn.utils.clip_grad_norm_(model.critic_net.parameters(), 1.0)
                     optimizer.step()
+
+        if not is_warmup:
+            actor_rms.update(ro_a_raw.reshape(-1, actor_dim))
 
         mean_rew = float(ro_rew.mean().item())
         sps = int(max(1, global_steps) / max(time.time() - t0, 1e-3))
@@ -3144,6 +3225,7 @@ class BatchedDescentBamV2Env:
         self.torso_body_id = 1 if self.model.nbody > 1 else 0
         self.nominal_body_mass = float(self.model.body_mass[self.torso_body_id])
         self.nominal_floor_friction = self.model.geom_friction[0].copy()
+        self.tof_mem = BatchedTofElevationMemory(num_envs=num_envs, boxes=self.floor_slabs[:, :5], mem_n=128)
         self.reset_envs(np.arange(num_envs), randomize=True)
 
     def get_terrain_z(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -3215,6 +3297,15 @@ class BatchedDescentBamV2Env:
         self.ep_belly_scrapes[env_ids] = 0
         _randomize_bamv2_params(self, env_ids, randomize)
         self.update_dynamic_commands(env_ids)
+        if hasattr(self, "tof_mem"):
+            tx = self.states[env_ids, 1]
+            ty = self.states[env_ids, 2]
+            seed_z = self.get_terrain_z(tx, ty)
+            self.tof_mem.reset_envs(env_ids, tx, ty, self.sim_time[env_ids], seed_support_z=seed_z)
+            self.tof_mem.update_from_front_tof_rays(
+                self.states[:, 1:4], self.states[:, 4:8], self.sim_time,
+                rng=self.rng, add_noise=randomize, cadence_randomize=False, env_ids=env_ids,
+            )
 
     def randomize_model_dynamics(self, enable: bool) -> None:
         _randomize_model_dynamics_common(self, enable)
@@ -3241,17 +3332,21 @@ class BatchedDescentBamV2Env:
         joint_pos_rel = (qpos[:, 7:25] + self.encoder_bias - self.default_pose[None, :]).astype(np.float32)
         joint_vel = qvel[:, 6:24].astype(np.float32)
 
-        gx_w = qpos[:, 0:1] + cy[:, None] * self.grid_local_x[None, :] - sy[:, None] * self.grid_local_y[None, :]
-        gy_w = qpos[:, 1:2] + sy[:, None] * self.grid_local_x[None, :] + cy[:, None] * self.grid_local_y[None, :]
-        grid_z = self.get_terrain_z(gx_w, gy_w)
-        delta_elev = np.clip((grid_z - qpos[:, 2:3]) + 0.060, -0.22, 0.35).astype(np.float32)
+        delta_elev, _ = self.tof_mem.query_elevation_grid(
+            qpos[:, 0:3],
+            yaw,
+            min_clamp=-0.22,
+            max_clamp=0.35,
+            rng=self.rng if add_noise else None,
+            add_odom_drift=add_noise,
+            mem_dropout_prob=0.025 if add_noise else 0.0,
+        )
 
         if add_noise:
             base_ang_vel += self.rng.normal(0.0, 0.035, size=(N, 3)).astype(np.float32)
             proj_grav += self.rng.normal(0.0, 0.010, size=(N, 3)).astype(np.float32)
             joint_pos_rel += self.rng.normal(0.0, 0.006, size=(N, 18)).astype(np.float32)
             joint_vel += self.rng.normal(0.0, 0.05, size=(N, 18)).astype(np.float32)
-            delta_elev += self.rng.normal(0.0, 0.006, size=(N, 63)).astype(np.float32)
 
         phase_angle = 2.0 * math.pi * 1.85 * self.sim_time
         gait_phase = np.stack([np.sin(phase_angle), np.cos(phase_angle)], axis=-1).astype(np.float32)
@@ -3303,6 +3398,15 @@ class BatchedDescentBamV2Env:
         self.step_counts += 1
         self.sim_time += 0.02
         self.update_dynamic_commands()
+        self.tof_mem.update_from_front_tof_rays(
+            self.states[:, 1:4],
+            self.states[:, 4:8],
+            self.sim_time,
+            rng=self.rng,
+            add_noise=True,
+            ray_dropout_prob=0.05,
+            cadence_randomize=True,
+        )
 
         foot_x = sens_last[:, 0:18:3]
         foot_y = sens_last[:, 1:18:3]
@@ -3399,6 +3503,8 @@ class BatchedDescentBamV2Env:
         fell = (torso_z < min_safe_z) | (gz > -0.35) | (~np.isfinite(torso_z)) | ((~is_flat_arr) & (np.abs(y_err) > 0.52))
         timeout = (self.step_counts >= self.max_ep_steps) | ((~is_flat_arr) & (torso_x >= xe_arr + 0.25))
         dones = fell | timeout
+        self.last_terminated = fell.astype(np.float32)
+        self.last_truncated = (timeout & (~fell)).astype(np.float32)
         rewards = np.where(fell, rewards - 8.0, rewards)
         self.last_vx_b = float(np.mean(vx_b))
         self.last_mean_shock_vz = float(np.mean(self.ep_max_drop_vz))
@@ -3474,6 +3580,17 @@ def run_eval_descent_bamv2(
             env.states[ei, 2] += (ei % 5 - 2) * 0.008
         env.prev_torso_x[:] = env.states[:, 1]
         env.max_x_reached[:] = env.states[:, 1]
+        env.tof_mem.reset_envs(
+            np.arange(episodes),
+            env.states[:, 1],
+            env.states[:, 2],
+            env.sim_time,
+            seed_support_z=env.get_terrain_z(env.states[:, 1], env.states[:, 2]),
+        )
+        env.tof_mem.update_from_front_tof_rays(
+            env.states[:, 1:4], env.states[:, 4:8], env.sim_time,
+            rng=env.rng, add_noise=False, cadence_randomize=False,
+        )
 
         peak_tau = 0.0
         min_veff = 12.0
@@ -3502,6 +3619,10 @@ def run_eval_descent_bamv2(
             env.sim_time += 0.02
             env.prev_actions = act.astype(np.float32)
             env.update_dynamic_commands()
+            env.tof_mem.update_from_front_tof_rays(
+                env.states[:, 1:4], env.states[:, 4:8], env.sim_time,
+                rng=env.rng, add_noise=False, cadence_randomize=False,
+            )
 
             qpos = env.states[:, 1:26]
             qvel = env.states[:, 26:50]
@@ -3548,6 +3669,7 @@ def run_eval_descent_bamv2(
 
 
 def train_descent_bamv2(total_steps: int = 2_500_000, seed: int = 808, episodes_eval: int = 50) -> Dict[str, Any]:
+    _seed_all(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     num_envs = 512
     rollout_steps = 64
@@ -3632,17 +3754,18 @@ def train_descent_bamv2(total_steps: int = 2_500_000, seed: int = 808, episodes_
         env.randomize_model_dynamics(True)
 
         ro_a = torch.zeros((rollout_steps, num_envs, 132), dtype=torch.float32, device=device)
+        ro_a_raw = np.empty((rollout_steps, num_envs, 132), dtype=np.float32)
         ro_c = torch.zeros((rollout_steps, num_envs, 153), dtype=torch.float32, device=device)
         ro_act = torch.zeros((rollout_steps, num_envs, 18), dtype=torch.float32, device=device)
         ro_lp = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_rew = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_done = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
+        ro_trunc = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_val = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
 
         for step in range(rollout_steps):
-            if not is_warmup:
-                actor_rms.update(cur_a_obs)
             critic_rms.update(cur_c_obs)
+            ro_a_raw[step] = cur_a_obs
             na_t = torch.tensor(actor_rms.normalize(cur_a_obs), dtype=torch.float32, device=device)
             nc_t = torch.tensor(critic_rms.normalize(cur_c_obs), dtype=torch.float32, device=device)
             with torch.no_grad():
@@ -3655,6 +3778,7 @@ def train_descent_bamv2(total_steps: int = 2_500_000, seed: int = 808, episodes_
             ro_val[step] = val_t
             ro_rew[step] = torch.tensor(rew_np, dtype=torch.float32, device=device)
             ro_done[step] = torch.tensor(done_np, dtype=torch.float32, device=device)
+            ro_trunc[step] = torch.tensor(env.last_truncated, dtype=torch.float32, device=device)
             cur_a_obs, cur_c_obs = next_a, next_c
 
         if not is_warmup:
@@ -3667,7 +3791,8 @@ def train_descent_bamv2(total_steps: int = 2_500_000, seed: int = 808, episodes_
             for t in reversed(range(rollout_steps)):
                 nonterm = 1.0 - ro_done[t]
                 nv = next_val if t == rollout_steps - 1 else ro_val[t + 1]
-                delta = ro_rew[t] + 0.99 * nv * nonterm - ro_val[t]
+                r_t = ro_rew[t] + 0.99 * ro_val[t] * ro_trunc[t]
+                delta = r_t + 0.99 * nv * nonterm - ro_val[t]
                 adv[t] = lastgaelam = delta + 0.99 * 0.95 * nonterm * lastgaelam
             ret = adv + ro_val
 
@@ -3705,6 +3830,9 @@ def train_descent_bamv2(total_steps: int = 2_500_000, seed: int = 808, episodes_
                     nn.utils.clip_grad_norm_(list(model.actor_net.parameters()) + [model.actor_logstd], 1.0)
                     nn.utils.clip_grad_norm_(model.critic_net.parameters(), 1.0)
                     optimizer.step()
+
+        if not is_warmup:
+            actor_rms.update(ro_a_raw.reshape(-1, 132))
 
         mean_rew = float(ro_rew.mean().item())
         sps = int(max(1, global_steps) / max(time.time() - t0, 1e-3))
@@ -3786,7 +3914,7 @@ def main() -> None:
                     d_res["trained_descent_bamv2_40ms"] = run_eval_descent_bamv2(new_desc, delay_steps=2, episodes=args.episodes, tag="NEW_BAMv2")
                 report["tasks"]["descent"] = d_res
             else:
-                report["tasks"]["descent"] = train_descent_bamv2(total_steps=args.steps, episodes_eval=args.episodes)
+                report["tasks"]["descent"] = train_descent_bamv2(total_steps=args.steps, seed=args.seed, episodes_eval=args.episodes)
             continue
         if tk == "walk":
             base_walk = CAD_ASSETS_DIR / "policy_walk.json"
@@ -3817,7 +3945,7 @@ def main() -> None:
                     r_res["trained_righting_bamv2_40ms"] = run_eval_righting_bamv2(new_right, delay_steps=2, episodes=args.episodes, tag="NEW_BAMv2")
                 report["tasks"]["righting"] = r_res
             else:
-                report["tasks"]["righting"] = train_righting_bamv2(total_steps=args.righting_steps, episodes_eval=args.episodes)
+                report["tasks"]["righting"] = train_righting_bamv2(total_steps=args.righting_steps, seed=args.seed, episodes_eval=args.episodes)
             continue
 
         base_path = CAD_ASSETS_DIR / f"policy_{tk}_test.json"
@@ -3828,6 +3956,7 @@ def main() -> None:
             report["tasks"][tk] = train_bamv2(
                 tk,
                 total_steps=args.steps,
+                seed=args.seed,
                 episodes_eval=args.episodes,
                 resume_bamv2=args.resume_bamv2,
             )

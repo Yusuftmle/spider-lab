@@ -1,3 +1,8 @@
+import {
+  SQUEEZE_CROUCH_CONTRACT,
+  sanitizeFinite,
+} from '../../../packages/web/contracts/safety_switch_contract.ts';
+
 export interface RawToFReading {
   clearLeft: number;
   clearRight: number;
@@ -14,14 +19,18 @@ export interface FilteredToFReading {
 
 /**
  * General-purpose ToF sensor filter for all locomotion & parkour modes.
- * Uses a 3-sample temporal median filter + FK leg-swing outlier rejection to
- * reject 1-frame multipath/self-hit spikes without freezing real approaching walls or overhead beams.
+ * Uses a 3-sample temporal median filter + post-median temporal EMA + FK leg-swing outlier rejection
+ * with bounded mask duration to reject 1-frame multipath/self-hit spikes without freezing indefinitely.
  */
 export class ToFSensorFilter {
   private readonly histLeft: number[] = [];
   private readonly histRight: number[] = [];
   private readonly histCeil: number[] = [];
   private readonly histCeilAhead: number[] = [];
+  private emaLeft: number | null = null;
+  private emaRight: number | null = null;
+  private emaCeil: number | null = null;
+  private emaCeilAhead: number | null = null;
   private lastValidLeft = 1.0;
   private lastValidRight = 1.0;
   private lastUnmaskedLeft = 1.0;
@@ -34,6 +43,10 @@ export class ToFSensorFilter {
     this.histRight.length = 0;
     this.histCeil.length = 0;
     this.histCeilAhead.length = 0;
+    this.emaLeft = null;
+    this.emaRight = null;
+    this.emaCeil = null;
+    this.emaCeilAhead = null;
     this.lastValidLeft = 1.0;
     this.lastValidRight = 1.0;
     this.lastUnmaskedLeft = 1.0;
@@ -53,6 +66,15 @@ export class ToFSensorFilter {
     return a + b + c - Math.min(a, b, c) - Math.max(a, b, c);
   }
 
+  private applyPostMedianEma(prev: number | null, med: number, fallback: number): number {
+    const safeMed = sanitizeFinite(med, fallback);
+    if (prev === null || !Number.isFinite(prev)) {
+      return safeMed;
+    }
+    const alpha = SQUEEZE_CROUCH_CONTRACT.tofEmaAlpha;
+    return prev + alpha * (safeMed - prev);
+  }
+
   private maskLegSelfHit(
     rawDist: number,
     prevValid: number,
@@ -62,9 +84,14 @@ export class ToFSensorFilter {
     maskedTicks: number
   ): { filtered: number; nextAnchor: number; nextMaskedTicks: number } {
     // Reject discontinuous jumps into the L1/L2 knee envelope (<0.14m) relative to the last unmasked ray
-    // Reject discontinuous jumps into the L1/L2 knee envelope (<0.14m) relative to the last unmasked ray
-    // while passing gradual wall approaches (<= 0.09m step per tick) with zero freeze or lag.
-    if (hasHistory && legSwingInward && rawDist < 0.14 && prevAnchor - rawDist > 0.09) {
+    // while passing gradual wall approaches (<= 0.09m step per tick) and unsticking after tofMaskMaxTicks.
+    if (
+      hasHistory &&
+      legSwingInward &&
+      maskedTicks < SQUEEZE_CROUCH_CONTRACT.tofMaskMaxTicks &&
+      rawDist < 0.14 &&
+      prevAnchor - rawDist > 0.09
+    ) {
       return { filtered: prevValid, nextAnchor: prevAnchor, nextMaskedTicks: maskedTicks + 1 };
     }
     return { filtered: rawDist, nextAnchor: rawDist, nextMaskedTicks: 0 };
@@ -78,8 +105,16 @@ export class ToFSensorFilter {
     const rightLegRaised =
       !!jointPos && jointPos.length >= 12 && (jointPos[4] < -0.55 || jointPos[10] < -0.55);
 
+    const rawLeft = sanitizeFinite(raw.clearLeft, this.lastValidLeft);
+    const rawRight = sanitizeFinite(raw.clearRight, this.lastValidRight);
+    const rawCeil = sanitizeFinite(raw.clearCeil, this.emaCeil ?? 1.0);
+    const rawCeilAhead = sanitizeFinite(
+      raw.clearCeilAhead !== undefined ? raw.clearCeilAhead : rawCeil,
+      rawCeil
+    );
+
     const leftRes = this.maskLegSelfHit(
-      raw.clearLeft,
+      rawLeft,
       this.lastValidLeft,
       this.lastUnmaskedLeft,
       this.histLeft.length > 0,
@@ -87,7 +122,7 @@ export class ToFSensorFilter {
       this.maskedTicksLeft
     );
     const rightRes = this.maskLegSelfHit(
-      raw.clearRight,
+      rawRight,
       this.lastValidRight,
       this.lastUnmaskedRight,
       this.histRight.length > 0,
@@ -98,16 +133,23 @@ export class ToFSensorFilter {
     this.maskedTicksRight = rightRes.nextMaskedTicks;
     this.lastUnmaskedLeft = leftRes.nextAnchor;
     this.lastUnmaskedRight = rightRes.nextAnchor;
-    const clearLeft = this.pushMedian(this.histLeft, leftRes.filtered);
-    const clearRight = this.pushMedian(this.histRight, rightRes.filtered);
+
+    const medLeft = this.pushMedian(this.histLeft, leftRes.filtered);
+    const medRight = this.pushMedian(this.histRight, rightRes.filtered);
+    const clearLeft = this.applyPostMedianEma(this.emaLeft, medLeft, this.lastValidLeft);
+    const clearRight = this.applyPostMedianEma(this.emaRight, medRight, this.lastValidRight);
+    this.emaLeft = clearLeft;
+    this.emaRight = clearRight;
     this.lastValidLeft = clearLeft;
     this.lastValidRight = clearRight;
 
-    const clearCeil = this.pushMedian(this.histCeil, raw.clearCeil);
-    const clearCeilAhead = this.pushMedian(
-      this.histCeilAhead,
-      raw.clearCeilAhead !== undefined ? raw.clearCeilAhead : raw.clearCeil
-    );
+    const medCeil = this.pushMedian(this.histCeil, rawCeil);
+    const medCeilAhead = this.pushMedian(this.histCeilAhead, rawCeilAhead);
+    const clearCeil = this.applyPostMedianEma(this.emaCeil, medCeil, 1.0);
+    const clearCeilAhead = this.applyPostMedianEma(this.emaCeilAhead, medCeilAhead, clearCeil);
+    this.emaCeil = clearCeil;
+    this.emaCeilAhead = clearCeilAhead;
+
     return { clearLeft, clearRight, clearCeil, clearCeilAhead };
   }
 }

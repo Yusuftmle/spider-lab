@@ -50,7 +50,8 @@ class PythonMlpRunner:
         return out
 
     def forward(self, raw_obs: List[float]) -> Tuple[List[float], List[List[float]]]:
-        current = self.normalize(raw_obs)
+        norm_obs = self.normalize(raw_obs)
+        current = list(norm_obs)
         activations = [list(current)]
 
         for l_idx, layer in enumerate(self.layers):
@@ -79,6 +80,40 @@ class PythonMlpRunner:
 
             current = next_vec
             activations.append(list(current))
+
+        # Optional learned gated residual adapter (matches json_mlp.ts)
+        adapter_cfg = (self.manifest.get("network") or {}).get("residual_adapter")
+        if (
+            isinstance(adapter_cfg, dict)
+            and isinstance(adapter_cfg.get("layers"), list)
+            and "adapter_gate_w" in self.weights
+        ):
+            gw = self.weights["adapter_gate_w"][0]
+            gb = float(self.weights["adapter_gate_b"][0])
+            g_sum = gb + sum(gw[j] * norm_obs[j] for j in range(min(len(gw), len(norm_obs))))
+            g_val = 1.0 / (1.0 + math.exp(-max(-60.0, min(60.0, g_sum))))
+            ad_cur = list(norm_obs)
+            for a_idx, a_layer in enumerate(adapter_cfg["layers"]):
+                aw = self.weights[f"adapter_{a_idx}_w"]
+                ab = self.weights[f"adapter_{a_idx}_b"]
+                a_act = str(a_layer.get("act", "linear")).lower()
+                ad_next = []
+                for i in range(len(ab)):
+                    dot = ab[i]
+                    row = aw[i]
+                    for j in range(len(ad_cur)):
+                        dot += row[j] * ad_cur[j]
+                    if a_act == "elu":
+                        val = dot if dot > 0 else math.expm1(dot)
+                    elif a_act == "relu":
+                        val = max(0.0, dot)
+                    elif a_act == "tanh":
+                        val = math.tanh(dot)
+                    else:
+                        val = dot
+                    ad_next.append(val)
+                ad_cur = ad_next
+            current = [current[i] + g_val * ad_cur[i] for i in range(len(current))]
 
         # Action clip
         clip = self.action_spec.get("clip")

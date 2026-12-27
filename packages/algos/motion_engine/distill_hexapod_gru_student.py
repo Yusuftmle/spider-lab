@@ -39,15 +39,16 @@ from packages.algos.motion_engine.train_hexapod_unified_bamv3 import (
     ACTION_SCALE_UNIFIED,
     ARTIFACTS_DIR,
     BatchedUnifiedParkourBamV3Env,
+    DEFAULT_YAML,
     FrozenJsonTeacher,
     SCHEMA_PATH,
     UNIFIED_ACT_DIM,
 )
 from packages.algos.ppo.ppo import RunningMeanStd
-from packages.core.validator import compute_dict_sha256, validate_policy_artifact
+from packages.core.validator import compute_dict_sha256, compute_file_sha256, validate_policy_artifact
 
-# Student obs: proprio (84) + raw 8x8 ToF (64) + validity_mask (64) + side/ceil ToF (3) = 215D
-STUDENT_OBS_DIM = 215
+# Student obs: proprio (69) + raw 9x7 ToF (63) + validity_mask (63) + side/ceil ToF (3) = 198D
+STUDENT_OBS_DIM = 198
 GRU_HIDDEN_SIZE = 128
 DEFAULT_STUDENT_JSON = ARTIFACTS_DIR / "policies" / "policy_oracle_gru_test.json"
 
@@ -114,28 +115,28 @@ def build_student_obs(
     add_sensor_noise: bool = True,
 ) -> torch.Tensor:
     """
-    Extracts realistic sensor-only Student observation `(N, 215)` from `BatchedUnifiedParkourBamV3Env`:
-      - `proprio` (84D)
-      - `tof_8x8` (64D) + `validity_mask` (64D) with `-1.0` dropout sentinel (never `0.0`)
+    Extracts realistic sensor-only Student observation `(N, 198)` from `BatchedUnifiedParkourBamV3Env`:
+      - `proprio` (69D)
+      - `tof_9x7` (63D) + `validity_mask` (63D) with `-1.0` dropout sentinel (never `0.0`)
       - `side_ceil` (3D)
     """
     dev = env.device
     N = env.num_envs
-    proprio = torch.from_numpy(unified_obs_np[:, :84]).to(dev, dtype=torch.float32)
+    proprio = torch.from_numpy(unified_obs_np[:, :69]).to(dev, dtype=torch.float32)
 
-    # Extract 64D front ToF grid from unified_obs_np (indices 84..148)
-    tof_raw = torch.from_numpy(unified_obs_np[:, 84:148]).to(dev, dtype=torch.float32)
-    valid_mask = torch.ones((N, 64), dtype=torch.float32, device=dev)
+    # Extract 63D front 9x7 ToF grid from unified_obs_np (indices 69..132)
+    tof_raw = torch.from_numpy(unified_obs_np[:, 69:132]).to(dev, dtype=torch.float32)
+    valid_mask = torch.ones((N, 63), dtype=torch.float32, device=dev)
 
     if add_sensor_noise:
         # Distance-scaled Gaussian noise + 8% random pixel dropout (-1.0 sentinel)
         noise = torch.randn_like(tof_raw) * (0.005 + 0.015 * torch.abs(tof_raw))
         tof_raw = tof_raw + noise
-        drop = torch.rand((N, 64), device=dev) < 0.08
+        drop = torch.rand((N, 63), device=dev) < 0.08
         valid_mask = torch.where(drop, torch.zeros_like(valid_mask), valid_mask)
         tof_raw = torch.where(drop, torch.full_like(tof_raw, -1.0), tof_raw)
 
-    side_ceil = torch.from_numpy(unified_obs_np[:, -3:]).to(dev, dtype=torch.float32)
+    side_ceil = torch.from_numpy(unified_obs_np[:, 250:253]).to(dev, dtype=torch.float32)
     return torch.cat([proprio, tof_raw, valid_mask, side_ceil], dim=-1)
 
 
@@ -143,8 +144,10 @@ def export_student_gru_json(
     student: StudentGruPolicy,
     rms: RunningMeanStd,
     out_path: Path = DEFAULT_STUDENT_JSON,
-    robot_hash: str = "sha256:" + "0" * 64,
+    robot_hash: str | None = None,
 ) -> Path:
+    if robot_hash is None:
+        robot_hash = compute_file_sha256(DEFAULT_YAML)
     weights = {
         "layer_0_w": student.fc_in.weight.detach().cpu().numpy().tolist(),
         "layer_0_b": student.fc_in.bias.detach().cpu().numpy().tolist(),
@@ -166,9 +169,9 @@ def export_student_gru_json(
         "slot": "oracle_gru_test",
         "description": "Stage 2 Online DAgger + TBPTT GRU Student (isolated TEST: ORACLE GRU)",
         "obs_spec": [
-            {"term": "proprio", "dim": 84},
-            {"term": "tof_8x8_raw", "dim": 64},
-            {"term": "tof_8x8_valid_mask", "dim": 64},
+            {"term": "proprio", "dim": 69},
+            {"term": "tof_9x7_raw", "dim": 63},
+            {"term": "tof_9x7_valid_mask", "dim": 63},
             {"term": "tof_clearances", "dim": 3},
         ],
         "action_spec": {
@@ -195,7 +198,7 @@ def export_student_gru_json(
     }
 
     artifact = {"manifest": manifest, "weights": weights}
-    validate_policy_artifact(artifact, schema_path=SCHEMA_PATH)
+    validate_policy_artifact(artifact, expected_robot_hash=robot_hash, schema_path=SCHEMA_PATH)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(artifact), encoding="utf-8")
     print(f"[GRUStudent] Exported & validated -> {out_path}")

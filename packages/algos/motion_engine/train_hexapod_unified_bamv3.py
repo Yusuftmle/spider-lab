@@ -2,12 +2,12 @@
 Unified Parkour Locomotion Trainer & Benchmark Suite — BAM v3 (253D -> 19D)
 ===========================================================================
 Consolidates 4 separate locomotion specialists (`walk`, `wallclimb`, `squeeze`, `descent`)
-into a single 253D -> 19D (`scale = 2.80`) policy (`policy_unified_bamv3_test.json`) so the
+into a single 253D -> 19D (`scale = 1.85`) policy (`policy_unified_bamv3_test.json`) so the
 browser runtime needs ZERO lower-policy mode-switching heuristics for upright locomotion
 (only `righting` stays separate on deterministic IMU inversion `gz > 0.20`).
 
 Architecture & Pipeline:
-  - Actor: `[512, 256, 128]` ELU MLP (`253D -> 19D`, `action_scale = 2.80` + `phase_warp`)
+  - Actor: `[512, 256, 128]` ELU MLP (`253D -> 19D`, `action_scale = 1.85` + `phase_warp`)
   - Critic: `[512, 256, 128]` ELU MLP (`253D + 28D = 281D` privileged terrain/contact/shock state)
   - GPU Sensor Engine (`TorchBatchedTofElevationMemory` + `GpuExactTerrainQuery`):
       * Dual -15° VL53L8CX 64-ray ToF cone + 128x128 toroidal rolling odometry memory + confidence
@@ -136,6 +136,14 @@ class UnifiedActorCritic(nn.Module):
             nn.ELU(),
             nn.Linear(h2, act_dim),
         )
+        self.squeeze_gate = nn.Linear(actor_dim, 1)
+        self.squeeze_adapter = nn.Sequential(
+            nn.Linear(actor_dim, 128),
+            nn.ELU(),
+            nn.Linear(128, 64),
+            nn.ELU(),
+            nn.Linear(64, act_dim),
+        )
         self.critic_net = nn.Sequential(
             nn.Linear(critic_dim, h0),
             nn.ELU(),
@@ -150,6 +158,9 @@ class UnifiedActorCritic(nn.Module):
                 nn.init.orthogonal_(m.weight, gain=math.sqrt(2.0))
                 nn.init.zeros_(m.bias)
         nn.init.orthogonal_(self.actor_net[-1].weight, gain=0.02)
+        nn.init.orthogonal_(self.squeeze_gate.weight, gain=0.02)
+        nn.init.constant_(self.squeeze_gate.bias, -3.5)
+        nn.init.orthogonal_(self.squeeze_adapter[-1].weight, gain=0.02)
         nn.init.orthogonal_(self.critic_net[-1].weight, gain=1.0)
 
         self.logstd_min = -3.20
@@ -158,8 +169,16 @@ class UnifiedActorCritic(nn.Module):
         init_ls[0, -1] = -1.95
         self.actor_logstd = nn.Parameter(init_ls)
 
+    def forward_with_gate(self, actor_obs: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        base_out = self.actor_net(actor_obs)
+        gate_logits = self.squeeze_gate(actor_obs).squeeze(-1)
+        gate = torch.sigmoid(gate_logits).unsqueeze(-1)
+        adapter_out = self.squeeze_adapter(actor_obs)
+        return base_out + gate * adapter_out, gate_logits, adapter_out
+
     def forward(self, actor_obs: torch.Tensor) -> torch.Tensor:
-        return self.actor_net(actor_obs)
+        out, _, _ = self.forward_with_gate(actor_obs)
+        return out
 
     def get_value(self, critic_obs: torch.Tensor) -> torch.Tensor:
         return self.critic_net(critic_obs)
@@ -170,7 +189,7 @@ class UnifiedActorCritic(nn.Module):
         critic_obs: torch.Tensor,
         action: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        mean = self.actor_net(actor_obs)
+        mean = self.forward(actor_obs)
         std = torch.exp(torch.clamp(self.actor_logstd, self.logstd_min, self.logstd_max)).expand_as(mean)
         dist = Normal(mean, std)
         if action is None:
@@ -296,6 +315,24 @@ def export_unified_bamv3_policy(
             }
         )
 
+    adapter_layers_cfg: List[Dict[str, Any]] = []
+    weights_dict["adapter_gate_w"] = model.squeeze_gate.weight.detach().cpu().to(torch.float32).numpy().tolist()
+    weights_dict["adapter_gate_b"] = model.squeeze_gate.bias.detach().cpu().to(torch.float32).numpy().tolist()
+    ad_linears = [m for m in model.squeeze_adapter if isinstance(m, nn.Linear)]
+    for idx, lin in enumerate(ad_linears):
+        is_last = idx == len(ad_linears) - 1
+        w_np = lin.weight.detach().cpu().to(torch.float32).numpy()
+        b_np = lin.bias.detach().cpu().to(torch.float32).numpy()
+        weights_dict[f"adapter_{idx}_w"] = w_np.tolist()
+        weights_dict[f"adapter_{idx}_b"] = b_np.tolist()
+        adapter_layers_cfg.append(
+            {
+                "type": "dense",
+                "units": int(w_np.shape[0]),
+                "act": "identity" if is_last else "elu",
+            }
+        )
+
     obs_spec_out = [
         {
             "term": t.term,
@@ -329,7 +366,13 @@ def export_unified_bamv3_policy(
             "eps": 1e-8,
         },
         "control": {"physics_dt": 0.005, "decimation": 4},
-        "network": {"layers": net_spec_layers},
+        "network": {
+            "layers": net_spec_layers,
+            "residual_adapter": {
+                "gate_act": "sigmoid",
+                "layers": adapter_layers_cfg,
+            },
+        },
         "weights_sha256": compute_dict_sha256(weights_dict),
     }
     artifact = {"manifest": manifest, "weights": weights_dict}
@@ -541,7 +584,7 @@ def build_unified_parkour_model(
     <framelinvel name="L1_vel" objtype="geom" objname="L1_foot"/>
     <framelinvel name="R1_vel" objtype="geom" objname="R1_foot"/>
     <framelinvel name="L2_vel" objtype="geom" objname="L2_foot"/>
-    <framelinvel name="R2_vel" objtype="geom" objname="L2_foot"/>
+    <framelinvel name="R2_vel" objtype="geom" objname="R2_foot"/>
     <framelinvel name="L3_vel" objtype="geom" objname="L3_foot"/>
     <framelinvel name="R3_vel" objtype="geom" objname="R3_foot"/>
     <framepos name="L1_knee_pos" objtype="body" objname="L1_knee_link"/>
@@ -593,6 +636,8 @@ class BatchedUnifiedParkourBamV3Env:
         self.kps = np.array([j.kp for j in self.robot_spec.joints], dtype=np.float64)
         self.kds = np.array([j.kd for j in self.robot_spec.joints], dtype=np.float64)
         self.effs = np.array([j.effort_max for j in self.robot_spec.joints], dtype=np.float64)
+        self.joint_limits_low = np.array([j.limit[0] for j in self.robot_spec.joints], dtype=np.float64)
+        self.joint_limits_high = np.array([j.limit[1] for j in self.robot_spec.joints], dtype=np.float64)
 
         self.terrain_gpu = GpuExactTerrainQuery(terrain_slabs, device=self.device)
         self.tof_mem = TorchBatchedTofElevationMemory(
@@ -642,6 +687,8 @@ class BatchedUnifiedParkourBamV3Env:
         self.nominal_floor_friction = self.model.geom_friction[0].copy()
 
         self.last_tof_clearances = np.ones((self.num_envs, 3), dtype=np.float32)
+        self.last_terminated = np.zeros(self.num_envs, dtype=np.float32)
+        self.last_truncated = np.zeros(self.num_envs, dtype=np.float32)
         self.last_vx_b = 0.0
         self.reset_envs(np.arange(self.num_envs), randomize=True)
 
@@ -702,11 +749,11 @@ class BatchedUnifiedParkourBamV3Env:
             if fixed_cmd is not None:
                 cmds[:] = np.asarray(fixed_cmd, dtype=np.float32)[None, :]
         else:
-            # Curriculum distribution matching approved plan (incl. 8% manual Prowl/Threat skills)
+            # Curriculum distribution tuned for Squeeze (slit_28cm / roof_108mm) + Tunnel retention
             u = self.rng.random(n)
             for k in range(n):
                 uk = u[k]
-                if uk < 0.10:
+                if uk < 0.07:
                     # Zone A: Flat omnidirectional + blind-turn recovery
                     zones[k] = ZONE_FLAT_TURN
                     lanes[k] = 0
@@ -729,7 +776,7 @@ class BatchedUnifiedParkourBamV3Env:
                             cmds[k, 0] = self.rng.uniform(-0.22, 0.38)
                             cmds[k, 1] = self.rng.uniform(-0.16, 0.16)
                             cmds[k, 2] = self.rng.uniform(-0.95, 0.95)
-                elif uk < 0.18:
+                elif uk < 0.12:
                     # Manual UI skills (8%): `2: Prowl` (postureMode=1) and `3: Threat` (postureMode=2)
                     zones[k] = ZONE_PROWL_THREAT
                     lanes[k] = 0
@@ -746,7 +793,7 @@ class BatchedUnifiedParkourBamV3Env:
                         cmds[k, 2] = self.rng.uniform(-0.40, 0.40)
                         cmds[k, 3] = 0.025
                         cmds[k, 6] = 2.0  # Threat
-                elif uk < 0.32:
+                elif uk < 0.21:
                     # Zone B: Dense staggered rubble (autonomous command_pose = 0)
                     zones[k] = ZONE_RUBBLE
                     lanes[k] = 0
@@ -756,7 +803,7 @@ class BatchedUnifiedParkourBamV3Env:
                     cmds[k, 0] = self.rng.uniform(0.18, 0.36)
                     cmds[k, 1] = self.rng.uniform(-0.05, 0.05)
                     cmds[k, 2] = self.rng.uniform(-0.22, 0.22)
-                elif uk < 0.39:
+                elif uk < 0.31:
                     # Zone C1: Course-8 40 cm / 145 mm tunnel (autonomous command_pose = 0!)
                     zones[k] = ZONE_TUNNEL_40
                     lanes[k] = 0
@@ -764,7 +811,7 @@ class BatchedUnifiedParkourBamV3Env:
                     sy[k] = self.rng.uniform(-0.04, 0.04)
                     yaw0[k] = self.rng.uniform(-0.12, 0.12)
                     cmds[k, 0] = self.rng.uniform(0.20, 0.34)
-                elif uk < 0.56:
+                elif uk < 0.47:
                     # Zone C2: Course-8 Stairs 24->96 mm + 9 cm Bridge Gap + Stairs Down (command_pose = 0!)
                     zones[k] = ZONE_STAIRS_GAP
                     lanes[k] = 0
@@ -780,16 +827,16 @@ class BatchedUnifiedParkourBamV3Env:
                     cmds[k, 0] = self.rng.uniform(0.20, 0.35)
                     cmds[k, 1] = self.rng.uniform(-0.03, 0.03)
                     cmds[k, 2] = self.rng.uniform(-0.16, 0.16)
-                elif uk < 0.71:
+                elif uk < 0.75:
                     # Zone E: Narrow Slits (32/28/26 cm) & Low Ceilings (108/138 mm) -> command_pose = 0!
                     zones[k] = ZONE_SQUEEZE
-                    li = int(self.rng.choice([1, 2, 3, 4, 5], p=[0.16, 0.24, 0.18, 0.24, 0.18]))
+                    li = int(self.rng.choice([1, 2, 3, 4, 5], p=[0.12, 0.44, 0.16, 0.18, 0.10]))
                     lanes[k] = li
                     sx[k] = self.rng.uniform(-0.18, 0.20)
                     sy[k] = self._lane_yc[li] + self.rng.uniform(-0.025, 0.025)
                     yaw0[k] = self.rng.uniform(-0.10, 0.10)
                     cmds[k, 0] = self.rng.uniform(0.24, 0.34)
-                elif uk < 0.86:
+                elif uk < 0.87:
                     # Zone D: Vertical Walls (65/82/96/110 mm + 2-tier 105 mm) -> command_pose = 0!
                     zones[k] = ZONE_WALLCLIMB
                     li = int(self.rng.choice([6, 7, 8, 9, 10], p=[0.16, 0.22, 0.26, 0.18, 0.18]))
@@ -890,7 +937,8 @@ class BatchedUnifiedParkourBamV3Env:
         elev_conf = torch.where(tall_wall_mask, torch.zeros_like(elev_conf_t), elev_conf_t).cpu().numpy()
 
         sup_gz = self.terrain_gpu.get_terrain_z(qpos[:, 0], qpos[:, 1])
-        tof_clear = self.tof_mem.query_tof_clearances(qpos[:, 0:3], yaw, support_ground_z=sup_gz, add_noise=add_noise)
+        est_ground_z = np.maximum(0.0, qpos[:, 2] - 0.062)
+        tof_clear = self.tof_mem.query_tof_clearances(qpos[:, 0:3], yaw, support_ground_z=est_ground_z, add_noise=add_noise)
         self.last_tof_clearances = tof_clear
 
         track_err_hist = self.joint_track_err_hist.copy()
@@ -1056,13 +1104,21 @@ class BatchedUnifiedParkourBamV3Env:
         act = act_full[:, :18]
         warp_act = act_full[:, 18] if act_full.shape[1] >= 19 else np.zeros(N, dtype=np.float64)
 
-        cmd_pd_targets_now = self.default_pose[None, :] + act * self.action_scale
+        cmd_pd_targets_now = np.clip(
+            self.default_pose[None, :] + act * self.action_scale,
+            self.joint_limits_low[None, :],
+            self.joint_limits_high[None, :],
+        )
 
         # 20-40 ms BAM v2 UART delay ring
         self.action_buf[:, 1:, :] = self.action_buf[:, :-1, :]
         self.action_buf[:, 0, :] = act
         delayed_act = self.action_buf[np.arange(N), self.action_delay_steps]
-        pd_targets = self.default_pose[None, :] + delayed_act * self.action_scale
+        pd_targets = np.clip(
+            self.default_pose[None, :] + delayed_act * self.action_scale,
+            self.joint_limits_low[None, :],
+            self.joint_limits_high[None, :],
+        )
 
         if apply_pushes:
             push_mask = (
@@ -1087,7 +1143,6 @@ class BatchedUnifiedParkourBamV3Env:
 
         self.step_counts += 1
         self.sim_time += 0.02
-        self._update_lane_heading_commands()
 
         foot_x = sens_last[:, 0:18:3]
         foot_y = sens_last[:, 1:18:3]
@@ -1160,7 +1215,8 @@ class BatchedUnifiedParkourBamV3Env:
             | (self.env_zone == ZONE_WALLCLIMB)
             | (self.env_zone == ZONE_DESCENT)
         )
-        r_prog = np.where(lane_guided, 32.0 * np.clip(dx_prog, -0.02, 0.045), 0.0)
+        prog_gain = np.where((self.env_zone == ZONE_SQUEEZE) | (self.env_zone == ZONE_TUNNEL_40), 42.0, 32.0)
+        r_prog = np.where(lane_guided, prog_gain * np.clip(dx_prog, -0.02, 0.045), 0.0)
 
         # Air-time & tripod swing-phase clearance over upcoming risers (`r_clear` + `p_gap_drop` + `p_stub`)
         tc_left = self.last_tof_clearances[:, 0]
@@ -1260,7 +1316,7 @@ class BatchedUnifiedParkourBamV3Env:
         is_left_leg = np.array([[True, False, True, False, True, False]])
         alpha_sens = np.where(is_left_leg, sq_al, sq_ar)
         nom_lat = np.array([[0.107, 0.107, 0.197, 0.197, 0.107, 0.107]])
-        sqz_lat = np.array([[0.072, 0.072, 0.130, 0.130, 0.072, 0.072]])
+        sqz_lat = np.array([[0.070, 0.070, 0.118, 0.118, 0.070, 0.070]])
         target_lat = nom_lat - (nom_lat - sqz_lat) * alpha_sens
         r_lat = np.where(
             (self.env_zone == ZONE_WALLCLIMB) | (self.env_zone == ZONE_DESCENT),
@@ -1301,7 +1357,9 @@ class BatchedUnifiedParkourBamV3Env:
 
         # 4) Manual Prowl / Threat posture tracking & flat base height (gated by velocity when moving so standing still can't farm reward!)
         sup_mean_z = np.mean(ground_z, axis=-1)
-        vel_gate = np.where(cmd_active & (~is_threat), np.clip(v_proj / 0.12, 0.05, 1.0), 1.0)
+        lin_gate = np.clip(v_proj / 0.12, 0.05, 1.0)
+        yaw_gate = np.clip((wz_b * np.sign(cmd_wz)) / np.maximum(np.abs(cmd_wz), 0.05), 0.05, 1.0)
+        vel_gate = np.where(cmd_active & (~is_threat), np.where(cmd_norm > 0.03, lin_gate, yaw_gate), 1.0)
         target_rel_h = np.where(
             low_roof_active,
             0.040,
@@ -1319,14 +1377,15 @@ class BatchedUnifiedParkourBamV3Env:
         )
         r_lat = r_lat * vel_gate
 
-        # Smoothness & real STS3215 actuator budget
+        # Smoothness & real STS3215 actuator budget (rl-locomotion-ci tuned; relaxed inside ZONE_SQUEEZE for tucked crawl)
         rad_scale = self.action_scale / 1.15
         rad_scale_sq = rad_scale * rad_scale
-        p_slip = -0.15 * np.sum(np.where(contacts, foot_speed_xy_sq, 0.0), axis=-1)
+        sqz_relax = np.where(self.env_zone == ZONE_SQUEEZE, 0.35, 1.0)
+        p_slip = -2.50 * sqz_relax * np.sum(np.where(contacts, foot_speed_xy_sq, 0.0), axis=-1)
         p_rate = -0.015 * rad_scale_sq * np.mean((act - self.prev_actions) ** 2, axis=-1)
         p_jerk = -0.006 * rad_scale_sq * np.mean((act - 2.0 * self.prev_actions + self.prev_prev_actions) ** 2, axis=-1)
-        p_tau_budget = -0.12 * np.mean(np.maximum(0.0, np.abs(self.last_ctrl) - 2.30) ** 2, axis=-1)
-        p_power = -0.007 * np.mean(np.abs(self.last_ctrl * qvel[:, 6:24]), axis=-1)
+        p_tau_budget = -0.60 * sqz_relax * np.mean(np.maximum(0.0, np.abs(self.last_ctrl) - 2.30) ** 2, axis=-1)
+        p_power = -0.060 * sqz_relax * np.mean(np.abs(self.last_ctrl * qvel[:, 6:24]), axis=-1)
         p_stand = np.where((~cmd_active) & (~is_threat), -0.5 * np.mean(qvel[:, 6:24] ** 2, axis=-1), 0.0)
 
         rewards = (
@@ -1341,8 +1400,11 @@ class BatchedUnifiedParkourBamV3Env:
         out_of_lane = (self.env_lane > 0) & (lane_y_off > 0.62)
         fell = (torso_z < min_safe_z) | (gz > -0.32) | (~np.isfinite(torso_z)) | out_of_lane
         reached_lane_end = (self.env_lane > 0) & (torso_x >= self._lane_xend[self.env_lane] + 0.25)
-        timeout = (self.step_counts >= self.max_ep_steps) | reached_lane_end
-        dones = fell | timeout
+        terminated = fell | reached_lane_end
+        truncated = (self.step_counts >= self.max_ep_steps) & (~terminated)
+        dones = terminated | truncated
+        self.last_terminated = terminated.astype(np.float32)
+        self.last_truncated = truncated.astype(np.float32)
 
         rewards = np.where(fell, rewards - 8.0, rewards)
         rewards = np.where(reached_lane_end & (~fell), rewards + 18.0, rewards)
@@ -1358,6 +1420,7 @@ class BatchedUnifiedParkourBamV3Env:
         if len(done_ids) > 0:
             self.reset_envs(done_ids, randomize=True)
 
+        self._update_lane_heading_commands()
         a_obs, c_obs = self.get_observations(add_noise=True)
         return a_obs, c_obs, rewards, dones.astype(np.float32)
 
@@ -1400,10 +1463,12 @@ def evaluate_unified_suite(
     episodes: int = 16,
     delay_steps: int = 1,
     eval_env: Optional[BatchedUnifiedParkourBamV3Env] = None,
+    stress: bool = False,
 ) -> Dict[str, Dict[str, float]]:
     """
     Runs all 8 parkour scenarios IN PARALLEL in a single `(8 * episodes)` vectorized rollout
     using ONLY the single unified policy with ZERO mode switching and ZERO `command_pose` hints!
+    When `stress=True`, enables Domain Randomization + sensor noise (sim-to-real stress eval).
     """
     model.eval()
     obs_mean = torch.tensor(actor_rms.mean, dtype=torch.float32, device=device)
@@ -1424,7 +1489,7 @@ def evaluate_unified_suite(
     total_e = n_sc * episodes
     if eval_env is None or eval_env.num_envs != total_e:
         eval_env = BatchedUnifiedParkourBamV3Env(num_envs=total_e, num_threads=min(20, total_e), seed=777, device=device)
-    eval_env.randomize_model_dynamics(False)
+    eval_env.randomize_model_dynamics(stress)
 
     sc_max_steps = np.zeros(total_e, dtype=np.int32)
     sc_pass_x = np.zeros(total_e, dtype=np.float64)
@@ -1449,14 +1514,22 @@ def evaluate_unified_suite(
 
     seed_z = eval_env.terrain_gpu.get_terrain_z(eval_env.states[:, 1], eval_env.states[:, 2])
     eval_env.tof_mem.reset_envs(np.arange(total_e), eval_env.states[:, 1], eval_env.states[:, 2], eval_env.sim_time, seed_support_z=seed_z)
-    eval_env.tof_mem.update_from_front_tof_rays(eval_env.states[:, 1:4], eval_env.states[:, 4:8], eval_env.sim_time, add_noise=False)
+    eval_env.tof_mem.update_from_front_tof_rays(eval_env.states[:, 1:4], eval_env.states[:, 4:8], eval_env.sim_time, add_noise=stress)
     eval_env.action_delay_steps[:] = int(delay_steps)
 
-    max_x = eval_env.states[:, 1].copy()
+    start_x_all = eval_env.states[:, 1].copy()
+    max_x = start_x_all.copy()
     alive = np.ones(total_e, dtype=bool)
     vx_acc = np.zeros(total_e, dtype=np.float64)
     edge_acc = np.zeros(total_e, dtype=np.float64)
+    slip_acc = np.zeros(total_e, dtype=np.float64)
+    slip_steps = np.zeros(total_e, dtype=np.int32)
+    energy_j = np.zeros(total_e, dtype=np.float64)
+    peak_tau_env = np.zeros(total_e, dtype=np.float64)
+    min_veff_env = np.full(total_e, 12.8, dtype=np.float64)
     active_steps = np.zeros(total_e, dtype=np.int32)
+    prev_fx, prev_fy, prev_contacts = None, None, None
+    robot_weight_n = float(np.sum(eval_env.model.body_mass)) * 9.81
     yc_all = eval_env._lane_yc[eval_env.env_lane]
     horizon = int(np.max(sc_max_steps))
 
@@ -1466,18 +1539,26 @@ def evaluate_unified_suite(
         eval_env.commands[:, 0] = sc_cmd_vx
         eval_env.commands[:, 3:7] = 0.0  # strictly zero mode hints!
 
-        a_obs, _ = eval_env.get_observations(add_noise=False)
+        a_obs, _ = eval_env.get_observations(add_noise=stress)
         na = torch.clamp((torch.tensor(a_obs, dtype=torch.float32, device=device) - obs_mean) / obs_std, -5.0, 5.0)
         act = torch.clamp(model(na), -1.0, 1.0).cpu().numpy()
 
         act18 = act[:, :18].astype(np.float64)
         warp = act[:, 18].astype(np.float64)
-        cmd_pd = eval_env.default_pose[None, :] + act18 * eval_env.action_scale
+        cmd_pd = np.clip(
+            eval_env.default_pose[None, :] + act18 * eval_env.action_scale,
+            eval_env.joint_limits_low[None, :],
+            eval_env.joint_limits_high[None, :],
+        )
         eval_env.action_buf[:, 1:, :] = eval_env.action_buf[:, :-1, :]
         eval_env.action_buf[:, 0, :] = act18
         delayed = eval_env.action_buf[np.arange(total_e), eval_env.action_delay_steps]
-        pd_targets = eval_env.default_pose[None, :] + delayed * eval_env.action_scale
-        sens, _, _, _ = _step_physics_bamv2_common(eval_env, pd_targets)
+        pd_targets = np.clip(
+            eval_env.default_pose[None, :] + delayed * eval_env.action_scale,
+            eval_env.joint_limits_low[None, :],
+            eval_env.joint_limits_high[None, :],
+        )
+        sens, step_peak_tau, _, step_min_veff = _step_physics_bamv2_common(eval_env, pd_targets)
 
         eval_env.prev_cmd_pd_target = cmd_pd
         eval_env.has_prev_cmd_pd_target[:] = True
@@ -1493,7 +1574,14 @@ def evaluate_unified_suite(
 
         _advance_bamv3_phase(eval_env, warp, np.ones(total_e, dtype=bool), dt=0.02)
         _update_bamv3_track_err_hist(eval_env, qpos[:, 7:25])
-        eval_env.tof_mem.update_from_front_tof_rays(qpos[:, 0:3], qpos[:, 3:7], eval_env.sim_time, add_noise=False)
+        eval_env.tof_mem.update_from_front_tof_rays(
+            qpos[:, 0:3],
+            qpos[:, 3:7],
+            eval_env.sim_time,
+            add_noise=stress,
+            ray_dropout_prob=0.05,
+            cadence_randomize=stress,
+        )
 
         fx, fy, fz = sens[:, 0:18:3], sens[:, 1:18:3], sens[:, 2:18:3]
         gz_f = eval_env.terrain_gpu.get_terrain_z(fx, fy)
@@ -1502,12 +1590,28 @@ def evaluate_unified_suite(
         foot_edge_frac = np.mean(np.where(contacts, er > 0.014, False), axis=-1)
 
         eval_env.prev_actions = act18.astype(np.float32)
-        still_ok = (gz < -0.32) & (np.abs(qpos[:, 1] - yc_all) < 0.62)
+        local_floor_z = eval_env.terrain_gpu.get_terrain_z(qpos[:, 0], qpos[:, 1])
+        sup_mean_z = np.mean(gz_f, axis=-1)
+        min_safe_z = np.minimum(local_floor_z, sup_mean_z) + 0.014
+        still_ok = (qpos[:, 2] >= min_safe_z) & np.isfinite(qpos[:, 2]) & (gz < -0.32) & (np.abs(qpos[:, 1] - yc_all) < 0.62)
         alive = np.where(in_window, alive & still_ok, alive)
         active_now = in_window & alive
         max_x = np.where(active_now, np.maximum(max_x, qpos[:, 0]), max_x)
         vx_acc += np.where(active_now, vx_b, 0.0)
         edge_acc += np.where(in_window, foot_edge_frac, 0.0)
+        step_p = np.sum(np.abs(eval_env.last_ctrl * eval_env.states[:, 32:50]), axis=-1) * 0.02
+        energy_j += np.where(active_now, step_p, 0.0)
+        peak_tau_env = np.where(active_now, np.maximum(peak_tau_env, np.max(np.abs(eval_env.last_ctrl), axis=-1)), peak_tau_env)
+        min_veff_env = np.where(active_now, np.minimum(min_veff_env, step_min_veff), min_veff_env)
+
+        if prev_fx is not None and prev_contacts is not None:
+            stance_both = contacts & prev_contacts
+            foot_spd_cm_s = np.hypot(fx - prev_fx, fy - prev_fy) / 0.02 * 100.0
+            has_stance = np.any(stance_both, axis=-1) & active_now
+            mean_step_slip = np.sum(np.where(stance_both, foot_spd_cm_s, 0.0), axis=-1) / np.maximum(1, np.sum(stance_both, axis=-1))
+            slip_acc += np.where(has_stance, mean_step_slip, 0.0)
+            slip_steps += has_stance.astype(np.int32)
+        prev_fx, prev_fy, prev_contacts = fx.copy(), fy.copy(), contacts.copy()
         active_steps += in_window.astype(np.int32)
 
     results: Dict[str, Dict[str, float]] = {}
@@ -1515,12 +1619,18 @@ def evaluate_unified_suite(
         sl = slice(s_idx * episodes, (s_idx + 1) * episodes)
         passed = alive[sl] & (max_x[sl] >= sc_pass_x[sl])
         denom = np.maximum(1, active_steps[sl])
+        dist_m = np.maximum(0.05, max_x[sl] - start_x_all[sl])
+        cot = energy_j[sl] / (robot_weight_n * dist_m)
         results[sc_name] = {
             "pass_pct": round(100.0 * float(np.mean(passed)), 2),
             "upright_pct": round(100.0 * float(np.mean(alive[sl])), 2),
             "mean_end_x": round(float(np.mean(max_x[sl])), 3),
             "mean_vx": round(float(np.mean(vx_acc[sl] / denom)), 3),
             "edge_foot_pct": round(100.0 * float(np.mean(edge_acc[sl] / denom)), 2),
+            "foot_slip_cm_s": round(float(np.mean(slip_acc[sl] / np.maximum(1, slip_steps[sl]))), 2),
+            "cost_of_transport": round(float(np.mean(cot)), 3),
+            "peak_tau": round(float(np.max(peak_tau_env[sl])), 2),
+            "min_v_eff": round(float(np.min(min_veff_env[sl])), 2),
         }
 
     model.train()
@@ -1532,6 +1642,7 @@ def train_unified_bamv3(
     seed: int = 2026,
     episodes_eval: int = 16,
     num_envs: int = 512,
+    resume_pt: Optional[Path] = None,
 ) -> Dict[str, Any]:
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -1549,19 +1660,36 @@ def train_unified_bamv3(
     model = UnifiedActorCritic(UNIFIED_ACTOR_DIM, UNIFIED_CRITIC_DIM, UNIFIED_ACT_DIM, hidden_dims=(512, 256, 128)).to(device)
     actor_rms = RunningMeanStd(shape=(UNIFIED_ACTOR_DIM,))
     critic_rms = RunningMeanStd(shape=(UNIFIED_CRITIC_DIM,))
+    is_resume = resume_pt is not None and Path(resume_pt).exists()
+    if is_resume:
+        ckpt = torch.load(resume_pt, map_location=device, weights_only=False)
+        model.load_state_dict(ckpt["model"], strict=False)
+        actor_rms.mean = np.array(ckpt["mean"], dtype=np.float64)
+        actor_rms.var = np.array(ckpt["var"], dtype=np.float64)
+        actor_rms.count = 100000.0
+        for p in model.actor_net.parameters():
+            p.requires_grad_(False)
+        print(f"[Unified BAM v3] Resumed fine-tune from {resume_pt} (prev steps={ckpt.get('steps', 0)}, frozen base actor_net + trainable SqueezeAdapter)", flush=True)
 
     rollout_steps = 24
     steps_per_update = num_envs * rollout_steps
     num_updates = max(1, total_steps // steps_per_update)
-    bc_warmup_updates = min(75, max(25, num_updates // 3)) if len(teachers) > 0 else 0
+    bc_warmup_updates = 0 if is_resume else (min(75, max(25, num_updates // 3)) if len(teachers) > 0 else 0)
     fast_eval_env = BatchedUnifiedParkourBamV3Env(num_envs=8 * 8, num_threads=16, seed=777, device=device)
 
-    actor_opt = optim.Adam(model.actor_net.parameters(), lr=1.0e-3, eps=1e-5)
+    actor_lr = 4.0e-4 if is_resume else 1.2e-4
+    logstd_lr = 5.0e-5 if is_resume else 1.0e-4
+    actor_params = (
+        list(model.squeeze_gate.parameters()) + list(model.squeeze_adapter.parameters())
+        if is_resume
+        else list(model.actor_net.parameters()) + list(model.squeeze_gate.parameters()) + list(model.squeeze_adapter.parameters())
+    )
+    actor_opt = optim.Adam(actor_params, lr=1.0e-3, eps=1e-5)
     critic_opt = optim.Adam(model.critic_net.parameters(), lr=6.0e-4, eps=1e-5)
     ppo_opt = optim.Adam(
         [
-            {"params": model.actor_net.parameters(), "lr": 1.2e-4, "base_lr": 1.2e-4},
-            {"params": [model.actor_logstd], "lr": 1.0e-4, "base_lr": 1.0e-4},
+            {"params": actor_params, "lr": actor_lr, "base_lr": actor_lr},
+            {"params": [model.actor_logstd], "lr": logstd_lr, "base_lr": logstd_lr},
             {"params": model.critic_net.parameters(), "lr": 3.5e-4, "base_lr": 3.5e-4},
         ],
         eps=1e-5,
@@ -1579,20 +1707,29 @@ def train_unified_bamv3(
     ckpt_path = ARTIFACTS_DIR / "policy_unified_bamv3_best.pt"
 
     cur_a_obs, cur_c_obs = env.get_observations(add_noise=True)
-    actor_rms.update(cur_a_obs)
     critic_rms.update(cur_c_obs)
 
     # Pre-warm actor_rms with 15 rollouts under teachers BEFORE training weights so input normalization is rock-solid!
-    if len(teachers) > 0:
+    if (not is_resume) and len(teachers) > 0:
         for _ in range(15):
             for _ in range(rollout_steps):
                 actor_rms.update(cur_a_obs)
                 critic_rms.update(cur_c_obs)
                 t_act = env.compute_multi_teacher_targets(cur_a_obs, teachers)
                 cur_a_obs, cur_c_obs, _, _ = env.step(t_act.cpu().numpy(), apply_pushes=False)
+        actor_rms.var = np.maximum(actor_rms.var, 1e-4)
 
     global_steps = 0
     best_mean_pass = -1.0
+    anchor_model = None
+    if is_resume:
+        import copy
+        anchor_model = copy.deepcopy(model).eval()
+        for p in anchor_model.parameters():
+            p.requires_grad_(False)
+        suite_init = evaluate_unified_suite(model, actor_rms, device, episodes=8, delay_steps=1, eval_env=fast_eval_env, stress=True)
+        best_mean_pass = float(np.mean([v["pass_pct"] for v in suite_init.values()]))
+        print(f"    >>> [RESUME BASELINE STRESS] MeanPass={best_mean_pass:.1f}%", flush=True)
     t0 = time.time()
 
     # --- Phase 1A: Pure Multi-Epoch Multi-Teacher DAgger/BC (frozen actor_rms) ---
@@ -1626,7 +1763,8 @@ def train_unified_bamv3(
                 ro_c[step] = nc_t
                 ro_targ[step] = t_act
                 ro_val[step] = val_t
-                ro_rew[step] = torch.tensor(rew_np, dtype=torch.float32, device=device)
+                trunc_t = torch.tensor(env.last_truncated, dtype=torch.float32, device=device)
+                ro_rew[step] = torch.tensor(rew_np, dtype=torch.float32, device=device) + 0.99 * val_t * trunc_t
                 ro_done[step] = torch.tensor(done_np, dtype=torch.float32, device=device)
                 cur_a_obs, cur_c_obs = next_a, next_c
 
@@ -1660,7 +1798,7 @@ def train_unified_bamv3(
                     )
                     actor_opt.zero_grad()
                     (bc_loss + 0.08 * mir_loss).backward()
-                    nn.utils.clip_grad_norm_(model.actor_net.parameters(), 1.0)
+                    nn.utils.clip_grad_norm_(actor_params, 1.0)
                     actor_opt.step()
 
                     v_pred = model.get_value(b_c[mb]).squeeze(-1)
@@ -1691,11 +1829,16 @@ def train_unified_bamv3(
         for pg in ppo_opt.param_groups:
             pg["lr"] = pg["base_lr"] * lr_mult
 
-        # Maintain gentle teacher anchor (0.60 -> 0.12) across PPO so all 4 specialist regimes stay fused
-        bc_coef = (0.12 + 0.48 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog / 0.85)))) if len(teachers) > 0 else 0.0
+        # Maintain gentle teacher anchor: all-zones on fresh training; slit-teacher + frozen-anchor retention during fine-tune
+        bc_coef = (
+            (0.12 + 0.48 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog / 0.85))))
+            if ((not is_resume) and len(teachers) > 0)
+            else (3.5 * (1.0 - 0.3 * prog) if (is_resume and "squeeze" in teachers) else 0.0)
+        )
         env.randomize_model_dynamics(True)
 
         ro_a = torch.zeros((rollout_steps, num_envs, UNIFIED_ACTOR_DIM), dtype=torch.float32, device=device)
+        ro_a_raw = np.zeros((rollout_steps, num_envs, UNIFIED_ACTOR_DIM), dtype=np.float32) if not is_resume else None
         ro_c = torch.zeros((rollout_steps, num_envs, UNIFIED_CRITIC_DIM), dtype=torch.float32, device=device)
         ro_act = torch.zeros((rollout_steps, num_envs, UNIFIED_ACT_DIM), dtype=torch.float32, device=device)
         ro_lp = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
@@ -1703,24 +1846,41 @@ def train_unified_bamv3(
         ro_done = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_val = torch.zeros((rollout_steps, num_envs), dtype=torch.float32, device=device)
         ro_targ = torch.zeros((rollout_steps, num_envs, UNIFIED_ACT_DIM), dtype=torch.float32, device=device) if bc_coef > 0.0 else None
+        ro_bc_mask = torch.zeros((rollout_steps, num_envs), dtype=torch.bool, device=device) if (is_resume and bc_coef > 0.0) else None
+        ro_slit_mask = torch.zeros((rollout_steps, num_envs), dtype=torch.bool, device=device) if (is_resume and bc_coef > 0.0) else None
 
         for step in range(rollout_steps):
             critic_rms.update(cur_c_obs)
             na_t = torch.tensor(actor_rms.normalize(cur_a_obs), dtype=torch.float32, device=device)
             nc_t = torch.tensor(critic_rms.normalize(cur_c_obs), dtype=torch.float32, device=device)
             if ro_targ is not None:
-                ro_targ[step] = env.compute_multi_teacher_targets(cur_a_obs, teachers)
+                t_targets = env.compute_multi_teacher_targets(cur_a_obs, teachers)
+                if ro_bc_mask is not None and anchor_model is not None:
+                    with torch.no_grad():
+                        anch_targets = torch.clamp(anchor_model(na_t), -1.0, 1.0)
+                    slit_m = (env.env_zone == ZONE_SQUEEZE) & np.isin(env.env_lane, [1, 2, 3])
+                    non_sqz_m = env.env_zone != ZONE_SQUEEZE
+                    slit_t = torch.from_numpy(slit_m).to(device)
+                    ro_targ[step] = torch.where(slit_t[:, None], t_targets, anch_targets)
+                    ro_bc_mask[step] = torch.from_numpy(slit_m | non_sqz_m).to(device)
+                    if ro_slit_mask is not None:
+                        ro_slit_mask[step] = slit_t
+                else:
+                    ro_targ[step] = t_targets
 
             with torch.no_grad():
                 act_t, lp_t, _, val_t = model.get_action_and_value(na_t, nc_t)
 
             next_a, next_c, rew_np, done_np = env.step(act_t.cpu().numpy(), apply_pushes=True)
             ro_a[step] = na_t
+            if ro_a_raw is not None:
+                ro_a_raw[step] = cur_a_obs
             ro_c[step] = nc_t
             ro_act[step] = act_t
             ro_lp[step] = lp_t
             ro_val[step] = val_t
-            ro_rew[step] = torch.tensor(rew_np, dtype=torch.float32, device=device)
+            trunc_t = torch.tensor(env.last_truncated, dtype=torch.float32, device=device)
+            ro_rew[step] = torch.tensor(rew_np, dtype=torch.float32, device=device) + 0.99 * val_t * trunc_t
             ro_done[step] = torch.tensor(done_np, dtype=torch.float32, device=device)
             cur_a_obs, cur_c_obs = next_a, next_c
 
@@ -1744,9 +1904,17 @@ def train_unified_bamv3(
         b_adv = (adv.reshape(-1) - adv.mean()) / (adv.std() + 1e-8)
         b_ret = ret.reshape(-1)
         b_targ = ro_targ.reshape(-1, UNIFIED_ACT_DIM) if ro_targ is not None else None
+        b_bc_mask = ro_bc_mask.reshape(-1) if ro_bc_mask is not None else None
+        b_slit_mask = ro_slit_mask.reshape(-1) if ro_slit_mask is not None else None
 
         obs_mean_t = torch.tensor(actor_rms.mean, dtype=torch.float32, device=device)
         obs_std_t = torch.tensor(np.sqrt(actor_rms.var + 1e-8), dtype=torch.float32, device=device)
+
+        with torch.no_grad():
+            y_pred = ro_val.reshape(-1)
+            var_y = torch.var(b_ret)
+            explained_var = float(1.0 - torch.var(b_ret - y_pred) / (var_y + 1e-8)) if var_y > 1e-8 else 0.0
+        kl_acc, clip_acc, mb_count = 0.0, 0.0, 0
 
         for _ in range(4):
             perm = torch.randperm(b_a.shape[0], device=device)
@@ -1756,7 +1924,15 @@ def train_unified_bamv3(
                 logratio = new_lp - b_lp[mb]
                 ratio = logratio.exp()
 
+                with torch.no_grad():
+                    kl_acc += float(((ratio - 1.0) - logratio).mean().item())
+                    clip_acc += float(((ratio - 1.0).abs() > 0.20).float().mean().item())
+                    mb_count += 1
+
                 mb_adv = b_adv[mb]
+                if b_slit_mask is not None:
+                    # Do not let PPO policy gradient fight the tucked-leg squeeze teacher on slit lanes!
+                    mb_adv = torch.where(b_slit_mask[mb], torch.zeros_like(mb_adv), mb_adv)
                 pg_loss1 = -mb_adv * ratio
                 pg_loss2 = -mb_adv * torch.clamp(ratio, 0.80, 1.20)
                 pg_loss = torch.max(pg_loss1, pg_loss2).mean()
@@ -1765,27 +1941,54 @@ def train_unified_bamv3(
                     model, b_a[mb], obs_mean_t, obs_std_t, swap_idx_t, mirror_signs_t, act_swap_idx_t, act_mirror_signs_t
                 )
 
-                loss = pg_loss + 0.5 * v_loss - 0.004 * entropy.mean() + 0.35 * mir_loss
+                pred_mean, gate_logits, ad_out = model.forward_with_gate(b_a[mb])
+                oob_loss = 0.05 * torch.mean(torch.clamp(torch.abs(pred_mean) - 1.0, min=0.0) ** 2)
+                loss = pg_loss + 0.5 * v_loss - 0.004 * entropy.mean() + 0.35 * mir_loss + oob_loss
                 if b_targ is not None and bc_coef > 0.0:
-                    pred_mean = model(b_a[mb])
-                    loss = loss + bc_coef * torch.mean((pred_mean - b_targ[mb]) ** 2)
+                    if b_bc_mask is not None:
+                        mb_mask = b_bc_mask[mb]
+                        if torch.any(mb_mask):
+                            mse_per_sample = ((pred_mean - b_targ[mb]) ** 2).mean(dim=-1)
+                            if b_slit_mask is not None:
+                                slit_mb = b_slit_mask[mb]
+                                non_slit_mb = mb_mask & (~slit_mb)
+                                w_bc = torch.where(slit_mb, torch.full_like(mse_per_sample, 2.5), torch.where(non_slit_mb, torch.ones_like(mse_per_sample), torch.zeros_like(mse_per_sample)))
+                                loss = loss + bc_coef * (mse_per_sample * w_bc).sum() / torch.clamp(mb_mask.float().sum(), min=1.0)
+                                raw_mb = b_a[mb] * obs_std_t + obs_mean_t
+                                tc_lr_min = torch.minimum(raw_mb[:, 250], raw_mb[:, 251])
+                                gate_target = (slit_mb & (tc_lr_min < 0.26)).float()
+                                pos_w = torch.tensor([10.0], device=device)
+                                gate_bce = nn.functional.binary_cross_entropy_with_logits(gate_logits[mb_mask], gate_target[mb_mask], pos_weight=pos_w)
+                                loss = loss + 2.50 * gate_bce + 0.35 * (torch.sigmoid(gate_logits[non_slit_mb]) ** 2).mean() if torch.any(non_slit_mb) else loss + 2.50 * gate_bce
+                            else:
+                                loss = loss + bc_coef * mse_per_sample[mb_mask].mean()
+                    else:
+                        loss = loss + bc_coef * torch.mean((pred_mean - b_targ[mb]) ** 2)
 
                 ppo_opt.zero_grad()
                 loss.backward()
                 nn.utils.clip_grad_norm_(model.parameters(), 0.75)
                 ppo_opt.step()
 
+        if ro_a_raw is not None:
+            actor_rms.update(ro_a_raw.reshape(-1, UNIFIED_ACTOR_DIM))
+            actor_rms.var = np.maximum(actor_rms.var, 1e-4)
+
         if upd % 20 == 0 or upd == num_updates:
             sps = int(global_steps / max(1e-3, time.time() - t_ppo))
             mean_r = float(ro_rew.mean().item())
+            mean_kl = kl_acc / max(1, mb_count)
+            mean_clip = clip_acc / max(1, mb_count)
             print(
-                f"  [PPO {upd:3d}/{num_updates} | {global_steps/1e6:.2f}M] R={mean_r:+.2f} | Vx={env.last_vx_b:+.2f} "
+                f"  [PPO {upd:3d}/{num_updates} | {global_steps/1e6:.2f}M] R={mean_r:+.2f} | EV={explained_var:+.2f} "
+                f"| KL={mean_kl:.4f} | Clip={mean_clip:.2f} | Vx={env.last_vx_b:+.2f} "
                 f"| Edge={env.last_edge_foot_rate*100:4.1f}% | WarpStd={env.last_phase_warp_std:.2f} | BC={bc_coef:.2f} | {sps:,} sps",
                 flush=True,
             )
 
-        if upd % 65 == 0 or upd == num_updates:
-            suite_20 = evaluate_unified_suite(model, actor_rms, device, episodes=8, delay_steps=1, eval_env=fast_eval_env)
+        eval_every = 20 if is_resume else 65
+        if upd % eval_every == 0 or upd == num_updates:
+            suite_20 = evaluate_unified_suite(model, actor_rms, device, episodes=8, delay_steps=1, eval_env=fast_eval_env, stress=is_resume)
             mean_pass = float(np.mean([v["pass_pct"] for v in suite_20.values()]))
             summary = " | ".join(f"{k}:{v['pass_pct']:.0f}%" for k, v in suite_20.items())
             print(f"    >>> [EVAL @ {global_steps/1e6:.2f}M] MeanPass={mean_pass:.1f}% ({summary})", flush=True)
@@ -1838,6 +2041,8 @@ def main() -> None:
     parser.add_argument("--episodes", type=int, default=16)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--eval-only", action="store_true")
+    parser.add_argument("--stress-eval", action="store_true", help="Enable sensor noise + domain randomization during eval")
+    parser.add_argument("--resume", type=Path, default=None, help="Resume/fine-tune from an existing .pt checkpoint")
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -1850,19 +2055,26 @@ def main() -> None:
         w = art["weights"]
         model = UnifiedActorCritic(UNIFIED_ACTOR_DIM, UNIFIED_CRITIC_DIM, UNIFIED_ACT_DIM, hidden_dims=(512, 256, 128)).to(device)
         lin_layers = [mod for mod in model.actor_net if isinstance(mod, nn.Linear)]
+        ad_layers = [mod for mod in model.squeeze_adapter if isinstance(mod, nn.Linear)]
         with torch.no_grad():
             for idx, lin in enumerate(lin_layers):
                 lin.weight.copy_(torch.tensor(w[f"layer_{idx}_w"], dtype=torch.float32, device=device))
                 lin.bias.copy_(torch.tensor(w[f"layer_{idx}_b"], dtype=torch.float32, device=device))
+            if "adapter_gate_w" in w:
+                model.squeeze_gate.weight.copy_(torch.tensor(w["adapter_gate_w"], dtype=torch.float32, device=device))
+                model.squeeze_gate.bias.copy_(torch.tensor(w["adapter_gate_b"], dtype=torch.float32, device=device))
+                for idx, lin in enumerate(ad_layers):
+                    lin.weight.copy_(torch.tensor(w[f"adapter_{idx}_w"], dtype=torch.float32, device=device))
+                    lin.bias.copy_(torch.tensor(w[f"adapter_{idx}_b"], dtype=torch.float32, device=device))
         rms = RunningMeanStd(shape=(UNIFIED_ACTOR_DIM,))
         rms.mean = np.array(m["normalizer"]["mean"], dtype=np.float64)
         rms.var = np.array(m["normalizer"]["var"], dtype=np.float64)
-        res20 = evaluate_unified_suite(model, rms, device, episodes=args.episodes, delay_steps=1)
-        res40 = evaluate_unified_suite(model, rms, device, episodes=args.episodes, delay_steps=2)
-        print(json.dumps({"eval_20ms": res20, "eval_40ms": res40}, indent=2))
+        res20 = evaluate_unified_suite(model, rms, device, episodes=args.episodes, delay_steps=1, stress=args.stress_eval)
+        res40 = evaluate_unified_suite(model, rms, device, episodes=args.episodes, delay_steps=2, stress=args.stress_eval)
+        print(json.dumps({"stress_eval": args.stress_eval, "eval_20ms": res20, "eval_40ms": res40}, indent=2))
         return
 
-    train_unified_bamv3(total_steps=args.steps, seed=args.seed, episodes_eval=args.episodes, num_envs=args.envs)
+    train_unified_bamv3(total_steps=args.steps, seed=args.seed, episodes_eval=args.episodes, num_envs=args.envs, resume_pt=args.resume)
 
 
 if __name__ == "__main__":

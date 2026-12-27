@@ -488,21 +488,29 @@ class TorchBatchedTofElevationMemory:
         if quality == 1:
             same = (self.mem_ix[e, sx, sy] == cx) & (self.mem_iy[e, sx, sy] == cy)
             dt = st - self.mem_stamp[e, sx, sy]
-            same_tick_soft = same & (torch.abs(dt) < 1e-6) & (self.mem_quality[e, sx, sy] == 1)
-            blocked = same & (~same_tick_soft) & (dt < 0.35)
+            prev_q = self.mem_quality[e, sx, sy]
+            has_prev = same & (prev_q > 0)
+            same_tick_soft = same & (torch.abs(dt) < 1e-6) & (prev_q == 1)
+            prev_z_chk = self.mem_z[e, sx, sy]
+            blocked = (
+                (has_prev & (prev_q == 2) & (dt < 0.50))
+                | (has_prev & (dt >= -0.01) & (dt <= 12.0) & (prev_z_chk < zv - 0.045))
+                | (has_prev & (~same_tick_soft) & (dt < 0.35))
+            )
             keep = ~blocked
             if not bool(torch.any(keep)):
                 return
             e, sx, sy, cx, cy, zv, st = e[keep], sx[keep], sy[keep], cx[keep], cy[keep], zv[keep], st[keep]
 
-        # Preserve same-tick same-quality prior max, otherwise reset overwritten slot to -1e9 before scatter_reduce
+        # Preserve same-tick same-quality prior value before scatter_reduce
         prior_same_tick_q = (
             (self.mem_ix[e, sx, sy] == cx)
             & (self.mem_iy[e, sx, sy] == cy)
             & (self.mem_quality[e, sx, sy] == quality)
             & (torch.abs(st - self.mem_stamp[e, sx, sy]) < 1e-6)
         )
-        prior_z = torch.where(prior_same_tick_q, self.mem_z[e, sx, sy], torch.full_like(zv, -1e9))
+        init_val = 1e9 if quality == 1 else -1e9
+        prior_z = torch.where(prior_same_tick_q, self.mem_z[e, sx, sy], torch.full_like(zv, init_val))
 
         self.mem_ix[e, sx, sy] = cx
         self.mem_iy[e, sx, sy] = cy
@@ -513,7 +521,7 @@ class TorchBatchedTofElevationMemory:
         M = self.mem_n
         flat_idx = e * (M * M) + sx * M + sy
         flat_z = self.mem_z.view(-1)
-        flat_z.scatter_reduce_(0, flat_idx, zv, reduce="amax", include_self=True)
+        flat_z.scatter_reduce_(0, flat_idx, zv, reduce="amin" if quality == 1 else "amax", include_self=True)
 
     @torch.no_grad()
     def update_from_front_tof_rays(
@@ -679,8 +687,8 @@ class TorchBatchedTofElevationMemory:
         else:
             base_ref_z = (safe_tz - 0.060)[:, None]
 
-        tilt_dx = torch.sin(safe_pitch)[:, None]
-        tilt_dy = (-torch.sin(safe_roll))[:, None]
+        tilt_dx = (-torch.sin(safe_pitch))[:, None]
+        tilt_dy = (torch.cos(safe_pitch) * torch.sin(safe_roll))[:, None]
         ref_z_at_pt = base_ref_z + self.grid_local_x[None, :] * tilt_dx + self.grid_local_y[None, :] * tilt_dy
 
         ground_z = torch.where(seen, stored_z, ref_z_at_pt)

@@ -44,6 +44,9 @@ export class JsonMlpPolicyRunner implements PolicyPort {
   private actionOutBuf: Float32Array | null = null;
   private activationsBuf: Float32Array[] = [];
   private wspMode: WeightSpaceMode = 'off';
+  private adapterGate: { w: Float32Array; b: number } | null = null;
+  private adapterLayers: CompiledDenseLayer[] = [];
+  private adapterOutBufs: Float32Array[] = [];
 
   public reset(): void {
     for (let l = 0; l < this.compiledLayers.length; l++) {
@@ -118,6 +121,9 @@ export class JsonMlpPolicyRunner implements PolicyPort {
     this.layerWeights = [];
     this.compiledLayers = [];
     this.hasGru = false;
+    this.adapterGate = null;
+    this.adapterLayers = [];
+    this.adapterOutBufs = [];
 
     let layers: { type: 'dense' | 'gru'; act: string; hidden_size?: number }[] = [];
     if (this.manifest.network && Array.isArray(this.manifest.network.layers)) {
@@ -212,6 +218,29 @@ export class JsonMlpPolicyRunner implements PolicyPort {
     const outDim = lastLayer ? (lastLayer.kind === 'gru' ? lastLayer.hiddenSize : lastLayer.b.length) : 0;
     this.actionOutBuf = outDim > 0 ? new Float32Array(outDim) : null;
     this.activationsBuf = new Array(this.compiledLayers.length + 1);
+
+    const adapterCfg = (this.manifest.network as any)?.residual_adapter;
+    if (adapterCfg && Array.isArray(adapterCfg.layers) && this.weights['adapter_gate_w']) {
+      const gwRaw = this.weights['adapter_gate_w'] as number[][];
+      const gbRaw = this.weights['adapter_gate_b'] as number[];
+      this.adapterGate = {
+        w: new Float32Array(gwRaw[0] || []),
+        b: Number(gbRaw?.[0] ?? 0),
+      };
+      for (let i = 0; i < adapterCfg.layers.length; i++) {
+        const wRaw = this.weights[`adapter_${i}_w`] as number[][];
+        const bRaw = this.weights[`adapter_${i}_b`] as number[];
+        if (!wRaw || !bRaw) break;
+        const layerObj: CompiledDenseLayer = {
+          kind: 'dense',
+          w: wRaw.map((r) => new Float32Array(r)),
+          b: new Float32Array(bRaw),
+          act: adapterCfg.layers[i]?.act || 'linear',
+        };
+        this.adapterLayers.push(layerObj);
+        this.adapterOutBufs.push(new Float32Array(bRaw.length));
+      }
+    }
   }
 
   normalizeObs(obs: Float32Array): Float32Array {
@@ -326,6 +355,45 @@ export class JsonMlpPolicyRunner implements PolicyPort {
       this.activationsBuf[l + 1] = current;
     }
 
+    // Opsiyonel öğrenilmiş gated residual adapter (örn. dar geçit / squeeze adaptörü)
+    let adapterResidual: Float32Array | null = null;
+    let adapterGateVal = 0;
+    if (this.adapterGate && this.adapterLayers.length > 0) {
+      let gSum = this.adapterGate.b;
+      const gw = this.adapterGate.w;
+      for (let j = 0; j < normObs.length && j < gw.length; j++) {
+        gSum += gw[j] * normObs[j];
+      }
+      adapterGateVal = sigmoid(gSum);
+      let adCur = normObs;
+      for (let l = 0; l < this.adapterLayers.length; l++) {
+        const { w, b, act } = this.adapterLayers[l];
+        const outDim = b.length;
+        const next =
+          this.adapterOutBufs[l] && this.adapterOutBufs[l].length === outDim
+            ? this.adapterOutBufs[l]
+            : new Float32Array(outDim);
+        for (let i = 0; i < outDim; i++) {
+          let sum = b[i];
+          const row = w[i];
+          for (let j = 0; j < adCur.length; j++) {
+            sum += row[j] * adCur[j];
+          }
+          if (act === 'elu') {
+            next[i] = sum > 0 ? sum : Math.expm1(sum);
+          } else if (act === 'relu') {
+            next[i] = Math.max(0, sum);
+          } else if (act === 'tanh') {
+            next[i] = Math.tanh(sum);
+          } else {
+            next[i] = sum;
+          }
+        }
+        adCur = next;
+      }
+      adapterResidual = adCur;
+    }
+
     // Aksiyon ölçekleme ve kırpma (action_spec)
     const actionSpec = this.manifest.action_spec;
     const action =
@@ -333,7 +401,7 @@ export class JsonMlpPolicyRunner implements PolicyPort {
         ? this.actionOutBuf
         : new Float32Array(current.length);
     for (let i = 0; i < current.length; i++) {
-      let a = current[i];
+      let a = current[i] + (adapterResidual ? adapterGateVal * adapterResidual[i] : 0);
       if (actionSpec && typeof actionSpec.clip === 'number') {
         a = Math.max(-actionSpec.clip, Math.min(actionSpec.clip, a));
       }

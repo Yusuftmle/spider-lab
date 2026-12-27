@@ -235,6 +235,8 @@ class VectorizedNavEdgeWorld:
         self.step_count = np.zeros(self.N, dtype=np.int64)
         self.prev_goal_dist = np.zeros(self.N, dtype=np.float64)
         self.stuck_force = np.zeros(self.N, dtype=np.float64)  # EC-7 zorunlu sıkışma bayrağı
+        self.last_truncated = np.zeros(self.N, dtype=bool)
+        self.last_final_c_obs = np.zeros((self.N, CRITIC_DIM), dtype=np.float32)
 
         self.reset_envs(np.arange(self.N))
 
@@ -790,7 +792,12 @@ class VectorizedNavEdgeWorld:
 
         self.prev_cmd = np.stack([vx_c, vy_c, wz_c, bh_c, al_c, ar_c], axis=-1)
         reached = new_dist < 0.25
-        dones = cliff_fall | reached | (self.step_count >= self.max_steps)
+        terminated = cliff_fall | reached
+        truncated = (self.step_count >= self.max_steps) & (~terminated)
+        dones = terminated | truncated
+        self.last_truncated = truncated
+        if np.any(truncated):
+            _, self.last_final_c_obs, _ = self.get_observations(add_noise=False)
         if np.any(dones):
             self.reset_envs(np.nonzero(dones)[0])
 
@@ -870,7 +877,7 @@ def export_nav_policy(
 def run_mujoco_closed_loop_eval(model: AsymmetricUpperNavPolicy, actor_rms: RunningMeanStd, device: torch.device) -> None:
     """Eğitilen Upper-Brain RL ağını dondurulmuş 50 Hz `policy_walk.json` + C++ MuJoCo ile doğrular."""
     import mujoco
-    import train_hexapod_pure_rl_5m as lower_tr
+    import packages.algos.motion_engine.train_hexapod_pure_rl_5m as lower_tr
 
     walk_path = WORKSPACE_ROOT / "apps" / "web_demo" / "public" / "assets" / "hexapod" / "policy_walk.json"
     if not walk_path.exists():
@@ -936,7 +943,7 @@ def run_mujoco_closed_loop_eval(model: AsymmetricUpperNavPolicy, actor_rms: Runn
                 cy_v, sy_v = math.cos(yaw), math.sin(yaw)
                 wx_g = tx + cy_v * GRID_LOCAL_X - sy_v * GRID_LOCAL_Y
                 wy_g = ty + sy_v * GRID_LOCAL_X + cy_v * GRID_LOCAL_Y
-                gz_g = env.get_terrain_z(wx_g, wy_g)
+                gz_g = env.get_grid_terrain_z(wx_g, wy_g)
                 el_63 = np.clip((gz_g - tz) + 0.074, -0.25, 0.40)
 
                 # Yan ToF (tünel duvarları)
@@ -967,10 +974,18 @@ def run_mujoco_closed_loop_eval(model: AsymmetricUpperNavPolicy, actor_rms: Runn
                 stall_ema = 0.82 * stall_ema + 0.18 * (1.0 if (prev_cmd[0] > 0.15 and abs(vx_b) < 0.045) else 0.0)
                 esc_phase = 1.0 if stall_ema > 0.55 else max(0.0, esc_phase - 0.12)
 
+                front_z = el_63[_FRONT_CENTER_MASK]
+                front_wall_peak = float(topk_kth(front_z, 3))
+                front_cliff_low = float(botk_kth(front_z, 3))
+                front_clearance = min(
+                    float(np.clip(1.0 - max(front_wall_peak - 0.11, 0.0) * 3.5, 0.0, 1.0)),
+                    float(np.clip(1.0 - max(-0.11 - front_cliff_low, 0.0) * 3.5, 0.0, 1.0)),
+                )
+
                 o_nav = np.zeros(OBS_DIM, dtype=np.float32)
                 o_nav[0:63] = el_63
                 o_nav[63:66] = [cl, cr, cc]
-                o_nav[66:70] = [min(dist_g / 3.0, 1.0), math.sin(y_err), math.cos(y_err), 1.0]
+                o_nav[66:70] = [min(dist_g / 3.0, 1.0), math.sin(y_err), math.cos(y_err), front_clearance]
                 o_nav[70:76] = [
                     roll_r, pitch_r,
                     float(np.mean(in_c[[0, 2, 4]])),
@@ -1115,6 +1130,17 @@ def train_upper_nav(bc_epochs: int = 45, ppo_updates: int = 85) -> None:
 
             phys_cmd = decode_nav_action(act_t.cpu().numpy())
             next_o, next_co, rew_np, done_np = env.step(phys_cmd)
+            if np.any(env.last_truncated):
+                trunc_ids = np.nonzero(env.last_truncated)[0]
+                with torch.no_grad():
+                    trunc_co_t = torch.tensor(
+                        critic_rms.normalize(env.last_final_c_obs[trunc_ids]),
+                        dtype=torch.float32,
+                        device=device,
+                    )
+                    trunc_v = model.get_value(trunc_co_t).squeeze(-1).cpu().numpy()
+                rew_np = rew_np.copy()
+                rew_np[trunc_ids] += 0.98 * trunc_v
             _, _, next_info = env.get_observations(add_noise=False)
 
             ro_o[st] = no_t

@@ -150,9 +150,17 @@ class BatchedCadHexapodEnv:
         self.state_size = mujoco.mj_stateSize(self.model, mujoco.mjtState.mjSTATE_FULLPHYSICS)
 
         self.default_pose = np.array(self.robot_spec.default_pose, dtype=np.float64)
+        self.q_min = np.array([j.limit[0] for j in self.robot_spec.joints], dtype=np.float64)
+        self.q_max = np.array([j.limit[1] for j in self.robot_spec.joints], dtype=np.float64)
         self.kps = np.array([j.kp for j in self.robot_spec.joints], dtype=np.float64)
         self.kds = np.array([j.kd for j in self.robot_spec.joints], dtype=np.float64)
         self.effs = np.array([j.effort_max for j in self.robot_spec.joints], dtype=np.float64)
+        if np.any(self.model.actuator_ctrllimited):
+            self.ctrl_min = np.where(self.model.actuator_ctrllimited, self.model.actuator_ctrlrange[:, 0], -4.2)
+            self.ctrl_max = np.where(self.model.actuator_ctrllimited, self.model.actuator_ctrlrange[:, 1], 4.2)
+        else:
+            self.ctrl_min = np.full(self.num_dof, -4.2, dtype=np.float64)
+            self.ctrl_max = np.full(self.num_dof, 4.2, dtype=np.float64)
 
         # Tripod: A=(L1:0, R2:3, L3:4), B=(R1:1, L2:2, R3:5)
         self.leg_phase_offsets = np.array([0.0, 0.5, 0.5, 0.0, 0.0, 0.5], dtype=np.float64)
@@ -189,8 +197,11 @@ class BatchedCadHexapodEnv:
         self.step_counts = np.zeros(num_envs, dtype=np.int32)
         self.max_ep_steps = 150 if task_mode == "righting" else 300
 
-        # [vx, vy, wz, body_h, alphaL, alphaR, postureMode]
+        # [vx, vy, wz, body_h, body_pitch, body_roll, postureMode]
         self.commands = np.zeros((num_envs, 7), dtype=np.float32)
+        self.squeeze_alpha = np.zeros((num_envs, 2), dtype=np.float32)
+        self.last_truncated = np.zeros(num_envs, dtype=bool)
+        self.last_pre_reset_c_obs: np.ndarray | None = None
         self.prev_actions = np.zeros((num_envs, 18), dtype=np.float32)
         self.prev_prev_actions = np.zeros((num_envs, 18), dtype=np.float32)
         self.last_ctrl = np.zeros((num_envs, 18), dtype=np.float64)
@@ -248,10 +259,12 @@ class BatchedCadHexapodEnv:
     def sample_commands(self, env_ids: np.ndarray) -> None:
         n = len(env_ids)
         cmds = np.zeros((n, 7), dtype=np.float32)
+        sqz = np.zeros((n, 2), dtype=np.float32)
         if self.task_mode == "righting":
             cmds[:, 0] = 0.05
             cmds[:, 6] = 3.0
             self.commands[env_ids] = cmds
+            self.squeeze_alpha[env_ids] = sqz
             return
 
         u = self.rng.random(n)
@@ -286,9 +299,10 @@ class BatchedCadHexapodEnv:
                 cmds[k, 1] = float(self.rng.uniform(-0.14, 0.14))
                 cmds[k, 2] = float(self.rng.uniform(-0.90, 0.90))
                 cmds[k, 3] = -0.02
-                cmds[k, 4] = float(self.rng.uniform(0.7, 1.0))
-                cmds[k, 5] = float(self.rng.uniform(0.7, 1.0))
+                sqz[k, 0] = float(self.rng.uniform(0.7, 1.0))
+                sqz[k, 1] = float(self.rng.uniform(0.7, 1.0))
         self.commands[env_ids] = cmds
+        self.squeeze_alpha[env_ids] = sqz
 
     def reset_envs(self, env_ids: np.ndarray, randomize: bool = True) -> None:
         n = len(env_ids)
@@ -409,10 +423,9 @@ class BatchedCadHexapodEnv:
         )
         clock_hz = 0.45 if self.task_mode == "righting" else 1.85
         phase_angle = 2.0 * math.pi * clock_hz * self.sim_time
-        is_threat = self.commands[:, 6] > 1.5
         force_clock = self.task_mode == "righting"
-        sin_p = np.where((cmd_mag < 0.03) & (~is_threat) & (~force_clock), 0.0, np.sin(phase_angle)).astype(np.float32)
-        cos_p = np.where((cmd_mag < 0.03) & (~is_threat) & (~force_clock), 1.0, np.cos(phase_angle)).astype(np.float32)
+        sin_p = np.where((cmd_mag < 0.03) & (~force_clock), 0.0, np.sin(phase_angle)).astype(np.float32)
+        cos_p = np.where((cmd_mag < 0.03) & (~force_clock), 1.0, np.cos(phase_angle)).astype(np.float32)
         gait_phase = np.stack([sin_p, cos_p], axis=-1)
 
         actor_obs = np.zeros((N, 132), dtype=np.float32)
@@ -502,8 +515,8 @@ class BatchedCadHexapodEnv:
         is_threat = (mode > 1.5) & (mode < 2.5)
         is_climb_cmd = mode > 3.5
 
-        alpha_l = np.clip(self.commands[:, 4:5], 0.0, 1.0)
-        alpha_r = np.clip(self.commands[:, 5:6], 0.0, 1.0)
+        alpha_l = np.clip(self.squeeze_alpha[:, 0:1], 0.0, 1.0)
+        alpha_r = np.clip(self.squeeze_alpha[:, 1:2], 0.0, 1.0)
         max_alpha = np.maximum(alpha_l[:, 0], alpha_r[:, 0])
         alpha_leg = np.concatenate([alpha_l, alpha_r, alpha_l, alpha_r, alpha_l, alpha_r], axis=1)
         alpha_leg = np.maximum(alpha_leg, np.where(is_prowl, 0.65, 0.0)[:, None])
@@ -618,7 +631,11 @@ class BatchedCadHexapodEnv:
     def step(self, actions: np.ndarray, apply_pushes: bool = True) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         N = self.num_envs
         act = np.clip(actions, -1.0, 1.0).astype(np.float64)
-        pd_targets = self.default_pose[None, :] + act * self.action_scale
+        pd_targets = np.clip(
+            self.default_pose[None, :] + act * self.action_scale,
+            self.q_min[None, :],
+            self.q_max[None, :],
+        )
 
         if apply_pushes and self.task_mode == "unified":
             push_mask = (self.step_counts > 0) & (self.step_counts % 150 == 0)
@@ -648,6 +665,7 @@ class BatchedCadHexapodEnv:
             tau_elec = gear_scale * (kt / R) * (v_motor - ke * qvel)
             stall_lim = gear_scale * (v_eff * kt / R)
             tau_out = np.clip(tau_elec, -stall_lim, stall_lim)
+            tau_out = np.clip(tau_out, self.ctrl_min[None, :], self.ctrl_max[None, :])
             self.last_ctrl = tau_out
             ctrl_buf[:, 0, :] = tau_out
 
@@ -689,9 +707,17 @@ class BatchedCadHexapodEnv:
             p_rate = -0.015 * np.mean((act - self.prev_actions) ** 2, axis=-1)
             rewards = (r_upright + r_roll_help + r_height + r_stand + p_rate).astype(np.float32)
             self.last_righted_rate = float(np.mean((gz < -0.80) & (torso_z >= 0.045)))
-            dones = (self.step_counts >= self.max_ep_steps) | (~np.isfinite(torso_z))
+            fell = ~np.isfinite(torso_z)
+            timeout = self.step_counts >= self.max_ep_steps
+            dones = fell | timeout
+            trunc = timeout & (~fell)
+            self.last_truncated = trunc
             self.prev_prev_actions = self.prev_actions.copy()
             self.prev_actions = act.astype(np.float32)
+            if np.any(trunc):
+                _, self.last_pre_reset_c_obs = self.get_observations(add_noise=True)
+            else:
+                self.last_pre_reset_c_obs = None
             done_ids = np.nonzero(dones)[0]
             if len(done_ids) > 0:
                 self.reset_envs(done_ids, randomize=True)
@@ -751,8 +777,8 @@ class BatchedCadHexapodEnv:
         dfx = foot_x - qpos[:, 0:1]
         dfy = foot_y - qpos[:, 1:2]
         foot_y_body = np.abs(-dfx * sy[:, None] + dfy * cy[:, None])
-        alpha_l_c = np.clip(self.commands[:, 4], 0.0, 1.0)[:, None]
-        alpha_r_c = np.clip(self.commands[:, 5], 0.0, 1.0)[:, None]
+        alpha_l_c = np.clip(self.squeeze_alpha[:, 0], 0.0, 1.0)[:, None]
+        alpha_r_c = np.clip(self.squeeze_alpha[:, 1], 0.0, 1.0)[:, None]
         is_left = np.array([[True, False, True, False, True, False]])
         alpha_leg = np.where(is_left, alpha_l_c, alpha_r_c)
         nom_lat = np.array([[0.107, 0.107, 0.197, 0.197, 0.107, 0.107]])
@@ -788,10 +814,16 @@ class BatchedCadHexapodEnv:
         fell = (torso_z < min_ground_ref) | (gz > -0.38) | (~np.isfinite(torso_z))
         timeout = self.step_counts >= self.max_ep_steps
         dones = fell | timeout
+        trunc = timeout & (~fell)
+        self.last_truncated = trunc
         rewards = np.where(fell, rewards - 5.0, rewards)
 
         self.prev_prev_actions = self.prev_actions.copy()
         self.prev_actions = act.astype(np.float32)
+        if np.any(trunc):
+            _, self.last_pre_reset_c_obs = self.get_observations(add_noise=True)
+        else:
+            self.last_pre_reset_c_obs = None
         done_ids = np.nonzero(dones)[0]
         if len(done_ids) > 0:
             self.reset_envs(done_ids, randomize=True)
@@ -861,12 +893,12 @@ def compute_cad_mirror_loss(
     raw_m[:, 4] = -raw[:, 4]
     raw_m[:, 7] = -raw[:, 7]
     raw_m[:, 8] = -raw[:, 8]
-    raw_m[:, 10] = raw[:, 11]
-    raw_m[:, 11] = raw[:, 10]
+    raw_m[:, 11] = -raw[:, 11]
     for start in (13, 31, 49):
         seg = raw[:, start : start + 18]
         raw_m[:, start : start + 18] = seg[:, swap_idx_t] * mirror_signs_t
-    raw_m[:, 67:69] = -raw[:, 67:69]
+    cmd_mag = torch.maximum(torch.maximum(raw[:, 6].abs(), raw[:, 7].abs()), raw[:, 8].abs())
+    raw_m[:, 67:69] = torch.where((cmd_mag >= 0.03)[:, None], -raw[:, 67:69], raw[:, 67:69])
     raw_m[:, 69:132] = raw[:, 69:132].view(-1, 9, 7).flip(dims=[2]).reshape(-1, 63)
     norm_m = torch.clamp((raw_m - obs_mean_t) / obs_std_t, -5.0, 5.0)
     act_orig = model(obs_norm_b)
@@ -965,7 +997,9 @@ def train_cad_task(task_mode: str, total_steps: int) -> None:
                 steps, slot="righting", action_scale=2.40, kind="episodic",
             )
         else:
-            for slot_name in ("walk", "climb", "prowl", "threat"):
+            # Walk-only scope: previously the same walk weights were also exported as
+            # climb/prowl/threat, which presented one model as four distinct skills.
+            for slot_name in ("walk",):
                 export_cad_policy(
                     model, actor_rms, DEFAULT_YAML,
                     [CAD_ASSETS_DIR / f"policy_{slot_name}.json", art_dir / f"policy_{slot_name}.json"],
@@ -1006,12 +1040,19 @@ def train_cad_task(task_mode: str, total_steps: int) -> None:
                 act_t, lp_t, _, val_t = model.get_action_and_value(na_t, nc_t)
 
             next_a, next_c, rew_np, done_np = env.step(act_t.cpu().numpy(), apply_pushes=True)
+            rew_t = torch.tensor(rew_np, dtype=torch.float32, device=device)
+            if np.any(env.last_truncated) and env.last_pre_reset_c_obs is not None:
+                with torch.no_grad():
+                    nc_term = torch.tensor(critic_rms.normalize(env.last_pre_reset_c_obs), dtype=torch.float32, device=device)
+                    term_val = model.get_value(nc_term).squeeze(-1)
+                trunc_t = torch.tensor(env.last_truncated.astype(np.float32), dtype=torch.float32, device=device)
+                rew_t = rew_t + 0.99 * term_val * trunc_t
             ro_a[step] = na_t
             ro_c[step] = nc_t
             ro_act[step] = act_t
             ro_lp[step] = lp_t
             ro_val[step] = val_t
-            ro_rew[step] = torch.tensor(rew_np, dtype=torch.float32, device=device)
+            ro_rew[step] = rew_t
             ro_done[step] = torch.tensor(done_np, dtype=torch.float32, device=device)
             cur_a_obs, cur_c_obs = next_a, next_c
 

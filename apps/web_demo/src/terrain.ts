@@ -5,6 +5,8 @@
  * 63 noktalı konik izdüşüm ve gerçekçi Gauss ToF sensör gürültüsü (sigma = 8mm, 1mm kuantizasyon) üretir.
  */
 
+import { maskFrontLegSelfHits3D } from './sensor_filter.ts';
+
 export interface TerrainAABB {
   cx: number;
   cy: number;
@@ -43,8 +45,16 @@ export class UsarTerrainCourse {
   public readonly gridCellSource: Uint8Array = new Uint8Array(63); // 0=görülmemiş, 1=odometri hafıza, 2=canlı ön ToF
   public readonly gridConfidence: Float32Array = new Float32Array(63); // [0.0..1.0] hücre güven skoru (0=görülmemiş, 1=canlı ToF)
   public readonly frontTofRays: Float32Array = new Float32Array(64 * 7); // [ox,oy,oz, hx,hy,hz, kind]
+  public readonly frontTofRanges: Float32Array = new Float32Array(64);
+  public readonly frontTofValidMask: Float32Array = new Float32Array(64);
   public frontTofRayCount: number = 0;
   public readonly tofNoiseSigmaM: number = 0.008; // Gerçek ST VL53L8CX gürültüsü: 8 mm
+  private readonly rawRangeMaskBuf: Float32Array = new Float32Array(64);
+  private readonly rayHitXBuf: Float32Array = new Float32Array(64);
+  private readonly rayHitYBuf: Float32Array = new Float32Array(64);
+  private readonly rayHitZBuf: Float32Array = new Float32Array(64);
+  private readonly rayHitTBuf: Float32Array = new Float32Array(64);
+  private readonly rayMaskIdxBuf: Uint8Array = new Uint8Array(64);
 
   // Toroidal Kayan Odometri Yükseklik Hafızası (160x160 x 2.5 cm = 4m x 4m gövde çevresi)
   private readonly memN = 160;
@@ -67,6 +77,8 @@ export class UsarTerrainCourse {
     this.memQuality.fill(0);
     this.gridCellSource.fill(0);
     this.gridConfidence.fill(0);
+    this.frontTofRanges.fill(-1.0);
+    this.frontTofValidMask.fill(0.0);
     this.frontTofRayCount = 0;
     this.memLastSimTime = 0.0;
     this.memSeeded = false;
@@ -370,10 +382,21 @@ export class UsarTerrainCourse {
       if (zVal > this.memZ[slot]) this.memZ[slot] = zVal;
       return;
     }
-    if (quality === 1 && sameCoord) {
+    if (quality === 1 && sameCoord && this.memQuality[slot] > 0) {
       const dt = stamp - this.memStamp[slot];
+      // Bug T2 fix: never overwrite fresh direct ToF hits (quality=2, age < 0.5 s)
+      if (this.memQuality[slot] === 2 && dt < 0.50) {
+        return;
+      }
+      // Bug T2 fix: never smear a higher deck/edge value over a deeper measured gap/pit cell
+      if (dt >= -0.01 && dt <= 12.0 && this.memZ[slot] < zVal - 0.045) {
+        return;
+      }
       if (Math.abs(dt) < 1e-6 && this.memQuality[slot] === 1) {
-        if (zVal > this.memZ[slot]) this.memZ[slot] = zVal;
+        // Same-tick smear collision: prefer deeper/lower zVal so gap/drop cells are never masked upward
+        if (zVal < this.memZ[slot]) {
+          this.memZ[slot] = zVal;
+        }
         return;
       }
       if (dt < 0.35) {
@@ -400,7 +423,8 @@ export class UsarTerrainCourse {
     rollRad: number,
     simTimeSec: number,
     seedSupportZ?: number,
-    addSensorNoise: boolean = true
+    addSensorNoise: boolean = true,
+    jointPos?: Float32Array | number[]
   ): void {
     if (
       !Number.isFinite(torsoX) ||
@@ -462,7 +486,7 @@ export class UsarTerrainCourse {
       const toeYaw = signY * 6.0 * deg2rad;
 
       for (let row = 0; row < 4; row++) {
-        const pitchLocal = (-37.0 + row * 13.0) * deg2rad; // -37° .. +2° (-15° merkezli 45° koni)
+        const pitchLocal = (-37.0 + row * 13.0) * deg2rad; // -37° .. +2° (-15° merkezli 45° koni; tof_memory.py 1:1)
         const cpl = Math.cos(pitchLocal);
         const spl = Math.sin(pitchLocal);
         for (let col = 0; col < 8; col++) {
@@ -488,21 +512,62 @@ export class UsarTerrainCourse {
           this.frontTofRays[p7 + 4] = hy;
           this.frontTofRays[p7 + 5] = hz;
           this.frontTofRays[p7 + 6] = hit.kind;
-          rayIdx++;
 
-          if (hit.t < 0.88) {
-            const noisyZ = addSensorNoise
-              ? hit.z + this.sampleGaussianNoise(this.tofNoiseSigmaM)
-              : hit.z;
-            const ix = Math.round(hx * invRes);
-            const iy = Math.round(hy * invRes);
-            this.writeMemoryCell(ix, iy, noisyZ, simTimeSec, 2);
-            hitIx[hitCount] = ix;
-            hitIy[hitCount] = iy;
-            hitNoisyZ[hitCount] = noisyZ;
-            hitCount++;
-          }
+          // Map physically LEFT (+Y, col=7) -> maskCol=0..2 (L1) and RIGHT (-Y, col=0) -> maskCol=5..7 (R1)
+          const maskIdx = side * 32 + row * 8 + (7 - col);
+          this.rawRangeMaskBuf[maskIdx] = hit.t;
+          this.rayHitXBuf[rayIdx] = hx;
+          this.rayHitYBuf[rayIdx] = hy;
+          this.rayHitZBuf[rayIdx] = hit.z;
+          this.rayHitTBuf[rayIdx] = hit.t;
+          this.rayMaskIdxBuf[rayIdx] = maskIdx;
+          rayIdx++;
         }
+      }
+    }
+
+    // Bug T2 fix: Dual-sensor FK-aware raised L1/R1 front-leg self-hit rejection (-1.0 sentinel).
+    // side=0 (LEFT sensor) is masked ONLY by raised L1; side=1 (RIGHT sensor) ONLY by raised R1.
+    // row=0 (-37 deg) looks down at the flat floor (~0.106 m < 0.14 m) and is excluded so flat floor is never falsely masked.
+    const leftJointOnly =
+      jointPos && jointPos.length >= 3 ? [jointPos[0], jointPos[1], jointPos[2], 0, 0, 0] : undefined;
+    const rightJointOnly =
+      jointPos && jointPos.length >= 6 ? [0, 0, 0, jointPos[3], jointPos[4], jointPos[5]] : undefined;
+    const maskedLeft = maskFrontLegSelfHits3D(this.rawRangeMaskBuf.subarray(0, 32), leftJointOnly);
+    const maskedRight = maskFrontLegSelfHits3D(this.rawRangeMaskBuf.subarray(32, 64), rightJointOnly);
+
+    this.frontTofRanges.set(maskedLeft.ranges, 0);
+    this.frontTofValidMask.set(maskedLeft.validMask, 0);
+    this.frontTofRanges.set(maskedRight.ranges, 32);
+    this.frontTofValidMask.set(maskedRight.validMask, 32);
+
+    // Preserve row=0 (-37 deg floor-facing row) on both sensors when ray range is valid
+    for (let side = 0; side < 2; side++) {
+      const row0Base = side * 32;
+      for (let c = 0; c < 8; c++) {
+        const mIdx = row0Base + c;
+        const rawR = this.rawRangeMaskBuf[mIdx];
+        if (Number.isFinite(rawR) && rawR >= 0.0) {
+          this.frontTofRanges[mIdx] = rawR;
+          this.frontTofValidMask[mIdx] = 1.0;
+        }
+      }
+    }
+
+    for (let r = 0; r < rayIdx; r++) {
+      const mIdx = this.rayMaskIdxBuf[r];
+      if (this.frontTofValidMask[mIdx] < 0.5 || this.frontTofRanges[mIdx] < 0.0) continue;
+      if (this.rayHitTBuf[r] < 0.88) {
+        const noisyZ = addSensorNoise
+          ? this.rayHitZBuf[r] + this.sampleGaussianNoise(this.tofNoiseSigmaM)
+          : this.rayHitZBuf[r];
+        const ix = Math.round(this.rayHitXBuf[r] * invRes);
+        const iy = Math.round(this.rayHitYBuf[r] * invRes);
+        this.writeMemoryCell(ix, iy, noisyZ, simTimeSec, 2);
+        hitIx[hitCount] = ix;
+        hitIy[hitCount] = iy;
+        hitNoisyZ[hitCount] = noisyZ;
+        hitCount++;
       }
     }
     for (let h = 0; h < hitCount; h++) {

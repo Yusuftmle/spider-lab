@@ -395,11 +395,21 @@ class BatchedTofElevationMemory:
 
         same = (self.mem_ix[e, sx, sy] == cx) & (self.mem_iy[e, sx, sy] == cy)
         dt = st - self.mem_stamp[e, sx, sy]
-        same_tick_same_q = same & (np.abs(dt) < 1e-6) & (self.mem_quality[e, sx, sy] == quality)
+        prev_q = self.mem_quality[e, sx, sy]
+        same_tick_same_q = same & (np.abs(dt) < 1e-6) & (prev_q == quality)
 
         if quality == 1:
-            # Soft-fill must NOT overwrite fresh (< 0.35 s) cells matching (ix, iy) from prior ticks or direct hits
-            blocked = same & (~same_tick_same_q) & (dt < 0.35)
+            # Mirror terrain.ts Bug T2 fix:
+            # 1) Never overwrite fresh direct ToF hits (quality=2, age < 0.50 s)
+            # 2) Never smear a higher deck/edge value over a deeper measured gap/pit cell
+            # 3) Never overwrite fresh (< 0.35 s) cells from prior ticks
+            has_prev = same & (prev_q > 0)
+            prev_z_chk = self.mem_z[e, sx, sy]
+            blocked = (
+                (has_prev & (prev_q == 2) & (dt < 0.50))
+                | (has_prev & (dt >= -0.01) & (dt <= 12.0) & (prev_z_chk < zv - np.float32(0.045)))
+                | (has_prev & (~same_tick_same_q) & (dt < 0.35))
+            )
             keep = ~blocked
             if not np.any(keep):
                 return
@@ -407,14 +417,19 @@ class BatchedTofElevationMemory:
                 e[keep], sx[keep], sy[keep], cx[keep], cy[keep], zv[keep], st[keep], same_tick_same_q[keep]
             )
 
-        # Preserve existing mem_z for same-tick same-quality re-writes; reset to -inf for fresh writes before max
+        # Preserve existing mem_z for same-tick same-quality re-writes
         prev_z = self.mem_z[e, sx, sy].copy()
         self.mem_ix[e, sx, sy] = cx
         self.mem_iy[e, sx, sy] = cy
         self.mem_stamp[e, sx, sy] = st
         self.mem_quality[e, sx, sy] = quality
-        self.mem_z[e, sx, sy] = np.where(same_tick_same_q, prev_z, np.float32(-1e9))
-        np.maximum.at(self.mem_z, (e, sx, sy), zv)
+        if quality == 1:
+            # Same-tick smear collision: prefer deeper/lower zVal so gap/drop cells are never masked upward
+            self.mem_z[e, sx, sy] = np.where(same_tick_same_q, prev_z, np.float32(1e9))
+            np.minimum.at(self.mem_z, (e, sx, sy), zv)
+        else:
+            self.mem_z[e, sx, sy] = np.where(same_tick_same_q, prev_z, np.float32(-1e9))
+            np.maximum.at(self.mem_z, (e, sx, sy), zv)
 
     def update_from_front_tof_rays(
         self,
@@ -586,8 +601,8 @@ class BatchedTofElevationMemory:
             safe_r = np.where(np.isfinite(r_arr), r_arr, np.float32(0.0))
             ref_z_at_point = (
                 base_ref_z
-                + np.sin(safe_p)[:, None] * self.grid_local_x[None, :]
-                - np.sin(safe_r)[:, None] * self.grid_local_y[None, :]
+                - np.sin(safe_p)[:, None] * self.grid_local_x[None, :]
+                + (np.cos(safe_p) * np.sin(safe_r))[:, None] * self.grid_local_y[None, :]
             )
 
         ground_z = np.where(seen, stored_z, ref_z_at_point)

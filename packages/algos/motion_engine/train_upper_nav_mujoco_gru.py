@@ -61,7 +61,7 @@ UPPER_GRU_CRITIC_DIM = UPPER_GRU_OBS_DIM + CRITIC_EXTRA_DIM
 UPPER_ACT_DIM = 6
 LOWER_STEPS_PER_NAV = 5  # 50 Hz lower / 10 Hz upper = 5 substeps
 NAV_DT = 0.10  # seconds
-WALK_POLICY_DEFAULT = ARTIFACTS_DIR / "policy_walk.json"
+WALK_POLICY_DEFAULT = ARTIFACTS_DIR / "policy_unified_bamv3_test.json"
 NAV_GRU_OUT_ARTIFACT = ARTIFACTS_DIR / "policy_nav_gru.json"
 NAV_GRU_WEB_ASSET = (
     WORKSPACE_ROOT / "apps" / "web_demo" / "public" / "assets" / "hexapod_cad" / "policy_nav_gru.json"
@@ -97,6 +97,8 @@ class FrozenWalk132Runner:
         w = art["weights"]
 
         self.walk_scale = float(manifest["action_spec"].get("scale", 0.75))
+        self.obs_dim = len(norm["mean"])
+        self.act_dim = int(manifest["action_spec"].get("dim", 18))
         self.mean = torch.tensor(norm["mean"], dtype=torch.float32, device=device)
         self.inv_std = 1.0 / torch.sqrt(
             torch.tensor(norm["var"], dtype=torch.float32, device=device) + float(norm.get("eps", 1e-8))
@@ -119,7 +121,12 @@ class FrozenWalk132Runner:
             x = F.linear(x, wt, bt)
             if idx < len(self.layers) - 1:
                 x = F.elu(x)
-        act_18 = torch.clamp(x, -1.0, 1.0) * (self.walk_scale / ACTION_SCALE_UNIFIED)
+        x = torch.clamp(x, -1.0, 1.0)
+        if self.act_dim == UNIFIED_ACT_DIM:
+            out = x.clone()
+            out[:, :18] = x[:, :18] * (self.walk_scale / ACTION_SCALE_UNIFIED)
+            return out.cpu().numpy()
+        act_18 = x[:, :18] * (self.walk_scale / ACTION_SCALE_UNIFIED)
         out = torch.zeros((act_18.shape[0], UNIFIED_ACT_DIM), dtype=torch.float32, device=self.device)
         out[:, :18] = act_18
         return out.cpu().numpy()
@@ -170,7 +177,7 @@ class CoupledUpperNavMujocoEnv:
         walk_policy_path: Path = WALK_POLICY_DEFAULT,
         tof_noise_std: float = 0.008,
         tof_dropout_prob: float = 0.05,
-        max_nav_steps: int = 80,  # 8.0s at 10 Hz
+        max_nav_steps: int = 120,  # 12.0s at 10 Hz
         allowed_zones: Optional[List[int]] = None,
     ) -> None:
         self.num_envs = int(num_envs)
@@ -187,6 +194,8 @@ class CoupledUpperNavMujocoEnv:
         self.tof_noise_std = float(tof_noise_std)
         self.tof_dropout_prob = float(tof_dropout_prob)
         self.max_nav_steps = int(max_nav_steps)
+        # Keep base_env horizon above coupled nav horizon so internal step_counts never fire early.
+        self.base_env.max_ep_steps = self.max_nav_steps * LOWER_STEPS_PER_NAV + 100
         self.allowed_zones = allowed_zones or [
             ZONE_FLAT_TURN,
             ZONE_RUBBLE,
@@ -211,18 +220,24 @@ class CoupledUpperNavMujocoEnv:
     def reset_envs(self, env_ids: np.ndarray, randomize: bool = True) -> None:
         if len(env_ids) == 0:
             return
-        z_choice = int(self.allowed_zones[int(self.rng.integers(0, len(self.allowed_zones)))])
-        self.base_env.reset_envs(env_ids, randomize=randomize, fixed_zone=z_choice if not randomize else None)
+        self.base_env.reset_envs(env_ids, randomize=randomize)
         if randomize:
-            for i in env_ids:
-                self.base_env.env_zone[i] = int(self.allowed_zones[int(self.rng.integers(0, len(self.allowed_zones)))])
+            self.base_env.randomize_model_dynamics(True)
         for i in env_ids:
             tx = float(self.base_env.states[i, self.idx["pos"]])
             ty = float(self.base_env.states[i, self.idx["pos"] + 1])
-            ang_g = float(self.rng.uniform(-math.pi, math.pi))
-            dist_g = float(self.rng.uniform(0.75, 1.40))
-            dx_g = dist_g * math.cos(ang_g)
-            dy_g = dist_g * math.sin(ang_g)
+            lane_i = int(self.base_env.env_lane[i])
+            zone_i = int(self.base_env.env_zone[i])
+            if lane_i > 0 or zone_i in (ZONE_SQUEEZE, ZONE_TUNNEL_40, ZONE_WALLCLIMB, ZONE_STAIRS_GAP, ZONE_DESCENT):
+                # Corridor/obstacle lane runs along +X: keep goal reachable down the lane
+                dx_g = float(self.rng.uniform(0.85, 1.75))
+                yc = float(self.base_env._lane_yc[lane_i])
+                dy_g = (yc - ty) + float(self.rng.uniform(-0.10, 0.10))
+            else:
+                ang_g = float(self.rng.uniform(-math.pi, math.pi))
+                dist_g = float(self.rng.uniform(0.85, 1.60))
+                dx_g = dist_g * math.cos(ang_g)
+                dy_g = dist_g * math.sin(ang_g)
             self.goal_xy[i, 0] = tx + dx_g
             self.goal_xy[i, 1] = ty + dy_g
             self.prev_dist[i] = math.hypot(dx_g, dy_g)
@@ -240,18 +255,23 @@ class CoupledUpperNavMujocoEnv:
         quat = self.base_env.states[:, self.idx["quat"] : self.idx["quat"] + 4]
         _, _, yaw, _ = _quat_to_euler_and_proj_g(quat)
 
-        tx_t = torch.tensor(pos[:, 0], dtype=torch.float32, device=self.device)
-        ty_t = torch.tensor(pos[:, 1], dtype=torch.float32, device=self.device)
-        tz_t = torch.tensor(pos[:, 2], dtype=torch.float32, device=self.device)
-        cy_t = torch.tensor(np.cos(yaw), dtype=torch.float32, device=self.device)
-        sy_t = torch.tensor(np.sin(yaw), dtype=torch.float32, device=self.device)
+        delta_elev_t, _ = self.base_env.tof_mem.query_elevation_grid_torch(
+            pos,
+            yaw,
+            min_clamp=-0.25,
+            max_clamp=0.40,
+            add_odom_drift=add_noise,
+            mem_dropout_prob=0.025 if add_noise else 0.0,
+        )
+        elev = delta_elev_t.cpu().numpy().astype(np.float32)
 
-        wx = tx_t[:, None] + cy_t[:, None] * self.base_env.grid_local_x_t[None, :] - sy_t[:, None] * self.base_env.grid_local_y_t[None, :]
-        wy = ty_t[:, None] + sy_t[:, None] * self.base_env.grid_local_x_t[None, :] + cy_t[:, None] * self.base_env.grid_local_y_t[None, :]
-        gz = self.base_env.terrain_gpu.get_terrain_z_torch(wx.reshape(-1), wy.reshape(-1)).reshape(self.num_envs, 63)
-        elev = torch.clamp((gz - tz_t[:, None]) + 0.070, -0.25, 0.40).cpu().numpy().astype(np.float32)
-
-        side_ceil_t = self.base_env.tof_mem.query_tof_clearances_torch(pos, yaw, add_noise=add_noise)
+        sup_gz_t = self.base_env.terrain_gpu.get_terrain_z_torch(
+            torch.as_tensor(pos[:, 0], dtype=torch.float32, device=self.device),
+            torch.as_tensor(pos[:, 1], dtype=torch.float32, device=self.device),
+        )
+        side_ceil_t = self.base_env.tof_mem.query_tof_clearances_torch(
+            pos, yaw, support_ground_z=sup_gz_t, add_noise=add_noise
+        )
         side_ceil = np.clip(side_ceil_t.cpu().numpy().astype(np.float32), 0.02, 1.0)
 
         self.last_elev_63 = elev
@@ -344,16 +364,26 @@ class CoupledUpperNavMujocoEnv:
         obs[:, 88] = np.clip(net_prog, 0.0, 1.5)
         obs[:, 89] = contact_norm
 
+        tx_t = torch.as_tensor(pos[:, 0], dtype=torch.float32, device=self.device)
+        ty_t = torch.as_tensor(pos[:, 1], dtype=torch.float32, device=self.device)
+        tz_t = torch.as_tensor(pos[:, 2], dtype=torch.float32, device=self.device)
+        cy_t = torch.as_tensor(cy, dtype=torch.float32, device=self.device)
+        sy_t = torch.as_tensor(sy, dtype=torch.float32, device=self.device)
+        wx = tx_t[:, None] + cy_t[:, None] * self.base_env.grid_local_x_t[None, :] - sy_t[:, None] * self.base_env.grid_local_y_t[None, :]
+        wy = ty_t[:, None] + sy_t[:, None] * self.base_env.grid_local_x_t[None, :] + cy_t[:, None] * self.base_env.grid_local_y_t[None, :]
+        gz_critic = self.base_env.terrain_gpu.get_terrain_z_torch(wx.reshape(-1), wy.reshape(-1)).reshape(N, 63)
+        critic_elev = torch.clamp((gz_critic - tz_t[:, None]) + 0.070, -0.25, 0.40).cpu().numpy().astype(np.float32)
+
         c_obs = np.zeros((N, UPPER_GRU_CRITIC_DIM), dtype=np.float32)
         c_obs[:, :UPPER_GRU_OBS_DIM] = obs
         c_obs[:, UPPER_GRU_OBS_DIM + 0] = float(self.base_env.model.geom_friction[0, 0])
         c_obs[:, UPPER_GRU_OBS_DIM + 1] = (self.base_env.vin_nom / 12.0).astype(np.float32)
         c_obs[:, UPPER_GRU_OBS_DIM + 2] = (self.base_env.env_zone / 7.0).astype(np.float32)
         c_obs[:, UPPER_GRU_OBS_DIM + 3] = dist
-        c_obs[:, UPPER_GRU_OBS_DIM + 4] = np.max(elev_clean[:, 35:], axis=1)
-        c_obs[:, UPPER_GRU_OBS_DIM + 5] = np.min(elev_clean[:, 35:], axis=1)
-        c_obs[:, UPPER_GRU_OBS_DIM + 6] = np.mean(elev_clean[:, 0::7], axis=1)
-        c_obs[:, UPPER_GRU_OBS_DIM + 7] = np.mean(elev_clean[:, 6::7], axis=1)
+        c_obs[:, UPPER_GRU_OBS_DIM + 4] = np.max(critic_elev[:, 35:], axis=1)
+        c_obs[:, UPPER_GRU_OBS_DIM + 5] = np.min(critic_elev[:, 35:], axis=1)
+        c_obs[:, UPPER_GRU_OBS_DIM + 6] = np.mean(critic_elev[:, 0::7], axis=1)
+        c_obs[:, UPPER_GRU_OBS_DIM + 7] = np.mean(critic_elev[:, 6::7], axis=1)
         c_obs[:, UPPER_GRU_OBS_DIM + 8] = (net_prog < 0.08).astype(np.float32)
         c_obs[:, UPPER_GRU_OBS_DIM + 9] = pos[:, 2].astype(np.float32)
         c_obs[:, UPPER_GRU_OBS_DIM + 10] = np.clip(dx_g, -3.0, 3.0).astype(np.float32)
@@ -372,13 +402,35 @@ class CoupledUpperNavMujocoEnv:
         phys_cmd = decode_upper_action(raw_act)
 
         any_fell = np.zeros(N, dtype=bool)
-        for _ in range(LOWER_STEPS_PER_NAV):
-            elev_63, _ = self._query_tof_and_elev(add_noise=False)
-            lower_obs_t = self._build_lower_132_obs(phys_cmd, elev_63)
-            act_19 = self.walk_runner.act_unified(lower_obs_t)
-            self.last_lower_act = act_19[:, :18] * (ACTION_SCALE_UNIFIED / self.walk_runner.walk_scale)
-            _, _, _, step_dones = self.base_env.step(act_19, apply_pushes=apply_pushes)
-            any_fell |= (np.asarray(step_dones, dtype=np.float32) > 0.5)
+        orig_reset_envs = self.base_env.reset_envs
+        orig_heading_fn = self.base_env._update_lane_heading_commands
+        self.base_env.reset_envs = lambda *args, **kwargs: None
+        self.base_env._update_lane_heading_commands = lambda env_ids=None: None
+        try:
+            for _ in range(LOWER_STEPS_PER_NAV):
+                if self.walk_runner.obs_dim == 253:
+                    self.base_env.commands[:, 0:3] = phys_cmd[:, 0:3]
+                    self.base_env.commands[:, 3] = phys_cmd[:, 3]
+                    self.base_env.commands[:, 4] = phys_cmd[:, 4]
+                    self.base_env.commands[:, 5] = phys_cmd[:, 5]
+                    self.base_env.commands[:, 6] = 0.0
+                    lower_obs_np, _ = self.base_env.get_observations(add_noise=False)
+                    lower_obs_t = torch.tensor(lower_obs_np, dtype=torch.float32, device=self.device)
+                else:
+                    elev_63, _ = self._query_tof_and_elev(add_noise=False)
+                    lower_obs_t = self._build_lower_132_obs(phys_cmd, elev_63)
+                act_19 = self.walk_runner.act_unified(lower_obs_t)
+                self.last_lower_act = act_19[:, :18] * (ACTION_SCALE_UNIFIED / self.walk_runner.walk_scale)
+                _, _, _, step_dones = self.base_env.step(act_19, apply_pushes=apply_pushes)
+                torso_x = self.base_env.states[:, self.idx["pos"]]
+                reached_lane_end = (self.base_env.env_lane > 0) & (
+                    torso_x >= self.base_env._lane_xend[self.base_env.env_lane] + 0.25
+                )
+                base_timeout = (self.base_env.step_counts >= self.base_env.max_ep_steps) | reached_lane_end
+                any_fell |= (np.asarray(step_dones, dtype=np.float32) > 0.5) & (~base_timeout)
+        finally:
+            self.base_env.reset_envs = orig_reset_envs
+            self.base_env._update_lane_heading_commands = orig_heading_fn
 
         self.nav_steps += 1
         st = self.base_env.states
@@ -416,14 +468,50 @@ class CoupledUpperNavMujocoEnv:
         p_unbal = np.where(unbalanced, -0.10, 0.0)
         p_fall = np.where(any_fell, -10.0, 0.0)
         p_smooth = -0.02 * np.sum((raw_act - self.prev_raw_act) ** 2, axis=1)
-        rewards = (r_prog + r_heading + r_goal + p_stall + p_unbal + p_fall + p_smooth).astype(np.float32)
+        # Keep body_h / alphaL / alphaR neutral (-1.0) in open space; only trigger when ToF detects walls/ceil
+        open_l = (self.last_side_ceil[:, 0] > 0.35).astype(np.float32)
+        open_r = (self.last_side_ceil[:, 1] > 0.35).astype(np.float32)
+        open_c = (self.last_side_ceil[:, 2] > 0.24).astype(np.float32)
+        p_posture_open = -0.015 * (
+            open_c * ((raw_act[:, 3] + 1.0) ** 2)
+            + open_l * ((raw_act[:, 4] + 1.0) ** 2)
+            + open_r * ((raw_act[:, 5] + 1.0) ** 2)
+        )
+        # Teach RL directly (no hardcoded main.ts rules): pivot instead of wide highway arcs, and stop open-space crabbing
+        large_yaw = (np.abs(yaw_err) > 0.60).astype(np.float32)
+        p_wide_arc = -0.35 * large_yaw * np.maximum(0.0, phys_cmd[:, 0])
+        r_pivot = 0.25 * large_yaw * np.clip(np.sign(yaw_err) * phys_cmd[:, 2], -1.0, 1.0)
+        open_sides = open_l * open_r
+        p_crab_open = -0.35 * open_sides * (raw_act[:, 1] ** 2)
+
+        # ToF-reactive rewards: crouch under low ceiling, fold legs in narrow walls, turn away from tall front wall
+        tight_ceil = (self.last_side_ceil[:, 2] < 0.21).astype(np.float32)
+        r_tof_crouch = 0.25 * tight_ceil * np.clip((raw_act[:, 3] + 1.0) * 0.5, 0.0, 1.0)
+        tight_l = (self.last_side_ceil[:, 0] < 0.26).astype(np.float32)
+        tight_r = (self.last_side_ceil[:, 1] < 0.26).astype(np.float32)
+        r_tof_squeeze = 0.20 * (
+            tight_l * np.clip((raw_act[:, 4] + 1.0) * 0.5, 0.0, 1.0)
+            + tight_r * np.clip((raw_act[:, 5] + 1.0) * 0.5, 0.0, 1.0)
+        )
+        # Front 3 rows of 9x7 elev_63 (rows 6..8 -> indices 42..63): if tall wall (> 0.14m) ahead, penalize ramming forward
+        front_wall = np.max(self.last_elev_63[:, 42:63], axis=1) > 0.14
+        p_wall_ram = np.where(front_wall, -0.45 * np.maximum(0.0, phys_cmd[:, 0]), 0.0)
+
+        rewards = (
+            r_prog + r_heading + r_goal + r_pivot + r_tof_crouch + r_tof_squeeze
+            + p_stall + p_unbal + p_fall + p_smooth + p_posture_open + p_wide_arc + p_crab_open + p_wall_ram
+        ).astype(np.float32)
 
         timeout = self.nav_steps >= self.max_nav_steps
-        dones = any_fell | goal_reached | timeout
+        terminated = any_fell | goal_reached
+        truncated = timeout & (~terminated)
+        dones = terminated | truncated
 
         info = {
             "goal_reached": goal_reached,
             "fell": any_fell,
+            "terminated": terminated,
+            "truncated": truncated,
             "stalled": stalled,
             "contact_count": real_contact_count,
             "base_z": pos[:, 2].copy(),
@@ -431,10 +519,14 @@ class CoupledUpperNavMujocoEnv:
             "pitch": pitch,
             "progress": progress,
             "net_prog": net_prog,
+            "final_c_obs": None,
         }
 
         self.prev_nav_cmd = phys_cmd
         self.prev_raw_act = raw_act
+
+        if np.any(truncated):
+            _, info["final_c_obs"] = self.get_observations(add_noise=add_noise)
 
         done_ids = np.nonzero(dones)[0]
         if len(done_ids) > 0:
@@ -507,6 +599,43 @@ class UpperNavGruActorCritic(nn.Module):
             keep = (1.0 - done_seq[t]).view(1, B, 1)
             h = h * keep
         return torch.stack(means, dim=0)
+
+    def forward_critic(self, c: torch.Tensor) -> torch.Tensor:
+        return self.critic(c).squeeze(-1)
+
+
+def _build_upper_gru_mirror_tables(device: torch.device) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Exact L<->R mirror permutation & sign tables for 90D GRU obs and 6D upper actions."""
+    obs_swap = list(range(UPPER_GRU_OBS_DIM))
+    obs_sign = [1.0] * UPPER_GRU_OBS_DIM
+
+    # 0..62: 9x7 elevation grid (row-major, Y in [-0.15..+0.15] across 7 cols)
+    for r in range(9):
+        for c in range(7):
+            obs_swap[r * 7 + c] = r * 7 + (6 - c)
+
+    # 63..65: [clear_left, clear_right, clear_ceil]
+    obs_swap[63], obs_swap[64] = 64, 63
+    # 67: sin(yaw_err)
+    obs_sign[67] = -1.0
+    # 69..74: [L1, R1, L2, R2, L3, R3]
+    obs_swap[69], obs_swap[70] = 70, 69
+    obs_swap[71], obs_swap[72] = 72, 71
+    obs_swap[73], obs_swap[74] = 74, 73
+    # 75: roll, 77: wx, 79: wz, 82: vy_b, 83: wz_b, 85: prev_vy, 86: prev_wz
+    for idx in (75, 77, 79, 82, 83, 85, 86):
+        obs_sign[idx] = -1.0
+
+    # 6D action: [vx, vy, wz, body_h, alphaL, alphaR]
+    act_swap = [0, 1, 2, 3, 5, 4]
+    act_sign = [1.0, -1.0, -1.0, 1.0, 1.0, 1.0]
+
+    return (
+        torch.tensor(obs_swap, dtype=torch.long, device=device),
+        torch.tensor(obs_sign, dtype=torch.float32, device=device),
+        torch.tensor(act_swap, dtype=torch.long, device=device),
+        torch.tensor(act_sign, dtype=torch.float32, device=device),
+    )
 
     def forward_critic(self, c_obs: torch.Tensor) -> torch.Tensor:
         return self.critic(c_obs).squeeze(-1)
@@ -653,6 +782,7 @@ def train_upper_nav_gru(
     bc_rollouts: int = 4,
     bc_epochs: int = 60,
     out_path: Path = NAV_GRU_OUT_ARTIFACT,
+    resume_json: Optional[Path] = None,
 ) -> Path:
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -672,53 +802,85 @@ def train_upper_nav_gru(
     optimizer = optim.Adam(model.parameters(), lr=lr, eps=1e-5)
     obs_rms = RunningMeanStd(shape=(UPPER_GRU_OBS_DIM,))
     critic_rms = RunningMeanStd(shape=(UPPER_GRU_CRITIC_DIM,))
+    obs_swap_t, obs_sign_t, act_swap_t, act_sign_t = _build_upper_gru_mirror_tables(device)
+    is_resume = resume_json is not None and Path(resume_json).exists()
+    if is_resume:
+        art = json.loads(Path(resume_json).read_text(encoding="utf-8"))
+        w = art["weights"]
+        nrm = art["manifest"]["normalizer"]
+        with torch.no_grad():
+            model.fc_in.weight.copy_(torch.tensor(w["layer_0_w"], device=device))
+            model.fc_in.bias.copy_(torch.tensor(w["layer_0_b"], device=device))
+            model.gru.weight_ih_l0.copy_(torch.tensor(w["layer_1_w_ih"], device=device))
+            model.gru.weight_hh_l0.copy_(torch.tensor(w["layer_1_w_hh"], device=device))
+            model.gru.bias_ih_l0.copy_(torch.tensor(w["layer_1_b_ih"], device=device))
+            model.gru.bias_hh_l0.copy_(torch.tensor(w["layer_1_b_hh"], device=device))
+            model.fc_mid.weight.copy_(torch.tensor(w["layer_2_w"], device=device))
+            model.fc_mid.bias.copy_(torch.tensor(w["layer_2_b"], device=device))
+            model.fc_out.weight.copy_(torch.tensor(w["layer_3_w"], device=device))
+            model.fc_out.bias.copy_(torch.tensor(w["layer_3_b"], device=device))
+        obs_rms.mean = np.array(nrm["mean"], dtype=np.float64)
+        obs_rms.var = np.array(nrm["var"], dtype=np.float64)
+        obs_rms.count = 100000.0
+        print(f"[GRU Upper Brain] Resumed RL fine-tune from {resume_json}", flush=True)
+
+    obs_swap_np = obs_swap_t.cpu().numpy()
+    obs_sign_np = obs_sign_t.cpu().numpy()
+    obs_rms.mean = 0.5 * (obs_rms.mean + obs_rms.mean[obs_swap_np] * obs_sign_np)
+    obs_rms.var = 0.5 * (obs_rms.var + obs_rms.var[obs_swap_np])
 
     obs_np, c_obs_np = env.get_observations(add_noise=True)
     h_rollout = torch.zeros(1, num_envs, model.hidden_size, dtype=torch.float32, device=device)
+    h_rollout_m = torch.zeros_like(h_rollout)
 
     t_start = time.perf_counter()
 
-    # Phase A: Fast BC warm-start inside real MuJoCo
-    bc_seqs: List[Tuple[np.ndarray, np.ndarray, np.ndarray]] = []
-    bc_goals = 0
-    for _ in range(bc_rollouts):
-        raw_obs_seq = np.zeros((horizon, num_envs, UPPER_GRU_OBS_DIM), dtype=np.float32)
-        tgt_act_seq = np.zeros((horizon, num_envs, UPPER_ACT_DIM), dtype=np.float32)
-        done_seq = np.zeros((horizon, num_envs), dtype=np.float32)
-        for t in range(horizon):
-            obs_rms.update(obs_np)
-            critic_rms.update(c_obs_np)
-            tgt_act = compute_warmstart_action(obs_np)
-            raw_obs_seq[t] = obs_np
-            tgt_act_seq[t] = tgt_act
-            obs_np, c_obs_np, _, done_np, info = env.step(tgt_act, apply_pushes=True, add_noise=True)
-            done_seq[t] = done_np
-            bc_goals += int(np.sum(info["goal_reached"]))
-        bc_seqs.append((raw_obs_seq, tgt_act_seq, done_seq))
+    # Phase A: Fast BC warm-start inside real MuJoCo (skipped when resuming)
+    if not is_resume:
+        bc_seqs: List[Tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+        bc_goals = 0
+        for _ in range(bc_rollouts):
+            raw_obs_seq = np.zeros((horizon, num_envs, UPPER_GRU_OBS_DIM), dtype=np.float32)
+            tgt_act_seq = np.zeros((horizon, num_envs, UPPER_ACT_DIM), dtype=np.float32)
+            done_seq = np.zeros((horizon, num_envs), dtype=np.float32)
+            for t in range(horizon):
+                m_obs_np = obs_np[:, obs_swap_np] * obs_sign_np
+                obs_rms.update(np.concatenate([obs_np, m_obs_np], axis=0))
+                critic_rms.update(c_obs_np)
+                tgt_act = compute_warmstart_action(obs_np)
+                raw_obs_seq[t] = obs_np
+                tgt_act_seq[t] = tgt_act
+                obs_np, c_obs_np, _, done_np, info = env.step(tgt_act, apply_pushes=True, add_noise=True)
+                done_seq[t] = done_np
+                bc_goals += int(np.sum(info["goal_reached"]))
+            bc_seqs.append((raw_obs_seq, tgt_act_seq, done_seq))
 
-    bc_optimizer = optim.Adam(model.parameters(), lr=1e-3, eps=1e-5)
-    for ep in range(1, bc_epochs + 1):
-        bc_loss_sum = 0.0
-        bc_batches = 0
-        for raw_obs_seq, tgt_act_seq, done_seq in bc_seqs:
-            m_obs_seq, m_act_seq = mirror_obs_and_act(raw_obs_seq, tgt_act_seq)
-            for o_seq, a_seq in ((raw_obs_seq, tgt_act_seq), (m_obs_seq, m_act_seq)):
-                obs_n = np.clip((o_seq - obs_rms.mean) / np.sqrt(obs_rms.var + 1e-8), -5.0, 5.0).astype(np.float32)
-                obs_t = torch.tensor(obs_n, dtype=torch.float32, device=device)
-                tgt_t = torch.tensor(a_seq, dtype=torch.float32, device=device)
-                d_t = torch.tensor(done_seq, dtype=torch.float32, device=device)
-                h0 = torch.zeros(1, num_envs, model.hidden_size, dtype=torch.float32, device=device)
-                pred = model.forward_actor_seq(obs_t, h0, d_t)
-                loss = F.mse_loss(pred, tgt_t)
-                bc_optimizer.zero_grad()
-                loss.backward()
-                nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-                bc_optimizer.step()
-                bc_loss_sum += float(loss.item())
-                bc_batches += 1
-        if ep == 1 or ep % 20 == 0 or ep == bc_epochs:
-            print(f"[BC {ep:2d}/{bc_epochs}] mse={bc_loss_sum / bc_batches:.4f} bc_goals={bc_goals}", flush=True)
+        bc_optimizer = optim.Adam(model.parameters(), lr=1e-3, eps=1e-5)
+        for ep in range(1, bc_epochs + 1):
+            bc_loss_sum = 0.0
+            bc_batches = 0
+            for raw_obs_seq, tgt_act_seq, done_seq in bc_seqs:
+                m_obs_seq, m_act_seq = mirror_obs_and_act(raw_obs_seq, tgt_act_seq)
+                for o_seq, a_seq in ((raw_obs_seq, tgt_act_seq), (m_obs_seq, m_act_seq)):
+                    obs_n = np.clip((o_seq - obs_rms.mean) / np.sqrt(obs_rms.var + 1e-8), -5.0, 5.0).astype(np.float32)
+                    obs_t = torch.tensor(obs_n, dtype=torch.float32, device=device)
+                    tgt_t = torch.tensor(a_seq, dtype=torch.float32, device=device)
+                    d_t = torch.tensor(done_seq, dtype=torch.float32, device=device)
+                    h0 = torch.zeros(1, num_envs, model.hidden_size, dtype=torch.float32, device=device)
+                    pred = model.forward_actor_seq(obs_t, h0, d_t)
+                    loss = F.mse_loss(pred, tgt_t)
+                    bc_optimizer.zero_grad()
+                    loss.backward()
+                    nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                    bc_optimizer.step()
+                    bc_loss_sum += float(loss.item())
+                    bc_batches += 1
+            if ep == 1 or ep % 20 == 0 or ep == bc_epochs:
+                print(f"[BC {ep:2d}/{bc_epochs}] mse={bc_loss_sum / bc_batches:.4f} bc_goals={bc_goals}", flush=True)
+    best_score = -1e9
+    gamma, lam = 0.985, 0.95
     for upd in range(1, updates + 1):
+        raw_obs_buf = torch.zeros((horizon, num_envs, UPPER_GRU_OBS_DIM), dtype=torch.float32, device=device)
         obs_buf = torch.zeros((horizon, num_envs, UPPER_GRU_OBS_DIM), dtype=torch.float32, device=device)
         bc_tgt_buf = torch.zeros((horizon, num_envs, UPPER_ACT_DIM), dtype=torch.float32, device=device)
         c_obs_buf = torch.zeros((horizon, num_envs, UPPER_GRU_CRITIC_DIM), dtype=torch.float32, device=device)
@@ -729,34 +891,52 @@ def train_upper_nav_gru(
         val_buf = torch.zeros((horizon, num_envs), dtype=torch.float32, device=device)
 
         h_init = h_rollout.detach().clone()
+        h_init_m = h_rollout_m.detach().clone()
         goals_hit = 0
         falls_hit = 0
 
         for t in range(horizon):
-            obs_rms.update(obs_np)
+            m_obs_np = obs_np[:, obs_swap_np] * obs_sign_np
+            obs_rms.update(np.concatenate([obs_np, m_obs_np], axis=0))
             critic_rms.update(c_obs_np)
 
             obs_norm = np.clip((obs_np - obs_rms.mean) / np.sqrt(obs_rms.var + 1e-8), -5.0, 5.0).astype(np.float32)
+            m_obs_norm = np.clip((m_obs_np - obs_rms.mean) / np.sqrt(obs_rms.var + 1e-8), -5.0, 5.0).astype(np.float32)
             c_norm = np.clip((c_obs_np - critic_rms.mean) / np.sqrt(critic_rms.var + 1e-8), -10.0, 10.0).astype(np.float32)
             obs_t = torch.tensor(obs_norm, dtype=torch.float32, device=device)
+            m_obs_t = torch.tensor(m_obs_norm, dtype=torch.float32, device=device)
             c_t = torch.tensor(c_norm, dtype=torch.float32, device=device)
 
             with torch.no_grad():
                 mean_t, h_rollout = model.forward_actor_step(obs_t, h_rollout)
+                _, h_rollout_m = model.forward_actor_step(m_obs_t, h_rollout_m)
                 std_t = torch.exp(torch.clamp(model.log_std, -2.5, 0.2))
                 dist_t = torch.distributions.Normal(mean_t, std_t)
-                act_t = torch.clamp(dist_t.sample(), -1.0, 1.0)
-                logp_t = dist_t.log_prob(act_t).sum(dim=-1)
+                raw_act_t = dist_t.sample()
+                logp_t = dist_t.log_prob(raw_act_t).sum(dim=-1)
                 val_t = model.forward_critic(c_t)
 
+            raw_obs_buf[t] = torch.tensor(obs_np, dtype=torch.float32, device=device)
             obs_buf[t] = obs_t
             bc_tgt_buf[t] = torch.tensor(compute_warmstart_action(obs_np), dtype=torch.float32, device=device)
             c_obs_buf[t] = c_t
-            act_buf[t] = act_t
+            act_buf[t] = raw_act_t
             logp_buf[t] = logp_t
             val_buf[t] = val_t
 
-            obs_np, c_obs_np, rew_np, done_np, info = env.step(act_t.cpu().numpy(), apply_pushes=True, add_noise=True)
+            exec_act_np = torch.clamp(raw_act_t, -1.0, 1.0).cpu().numpy()
+            obs_np, c_obs_np, rew_np, done_np, info = env.step(exec_act_np, apply_pushes=True, add_noise=True)
+            if info.get("final_c_obs") is not None and np.any(info["truncated"]):
+                trunc_ids = np.nonzero(info["truncated"])[0]
+                fc_norm = np.clip(
+                    (info["final_c_obs"][trunc_ids] - critic_rms.mean) / np.sqrt(critic_rms.var + 1e-8),
+                    -10.0,
+                    10.0,
+                ).astype(np.float32)
+                with torch.no_grad():
+                    trunc_v = model.forward_critic(torch.tensor(fc_norm, dtype=torch.float32, device=device)).cpu().numpy()
+                rew_np = rew_np.copy()
+                rew_np[trunc_ids] += gamma * trunc_v
             rew_buf[t] = torch.tensor(rew_np, dtype=torch.float32, device=device)
             done_buf[t] = torch.tensor(done_np, dtype=torch.float32, device=device)
             goals_hit += int(np.sum(info["goal_reached"]))
@@ -764,6 +944,7 @@ def train_upper_nav_gru(
 
             keep = (1.0 - done_buf[t]).view(1, num_envs, 1)
             h_rollout = h_rollout * keep
+            h_rollout_m = h_rollout_m * keep
 
         # GAE
         with torch.no_grad():
@@ -772,7 +953,6 @@ def train_upper_nav_gru(
 
         adv = torch.zeros_like(rew_buf)
         last_gae = torch.zeros(num_envs, dtype=torch.float32, device=device)
-        gamma, lam = 0.985, 0.95
         for t in reversed(range(horizon)):
             non_term = 1.0 - done_buf[t]
             next_v = next_val if t == horizon - 1 else val_buf[t + 1]
@@ -782,23 +962,44 @@ def train_upper_nav_gru(
         ret = adv + val_buf
         adv = (adv - adv.mean()) / (adv.std() + 1e-8)
 
-        # Recurrent PPO update (4 epochs)
+        # Recurrent PPO update (4 epochs) + exact L<->R mirror_loss
+        obs_mean_t = torch.tensor(obs_rms.mean, dtype=torch.float32, device=device)
+        obs_std_t = torch.tensor(np.sqrt(obs_rms.var + 1e-8), dtype=torch.float32, device=device)
+        mirror_obs_seq = torch.clamp(
+            ((raw_obs_buf[:, :, obs_swap_t] * obs_sign_t) - obs_mean_t) / obs_std_t,
+            -5.0,
+            5.0,
+        )
+
+        with torch.no_grad():
+            var_y = torch.var(ret)
+            ev = float(1.0 - torch.var(ret - val_buf) / (var_y + 1e-8)) if var_y > 1e-8 else 0.0
+        kl_val, clip_val, mir_val = 0.0, 0.0, 0.0
         for _ in range(4):
             means_seq = model.forward_actor_seq(obs_buf, h_init, done_buf)
+            means_seq_m = model.forward_actor_seq(mirror_obs_seq, h_init_m, done_buf)
+            mir_tgt = means_seq[:, :, act_swap_t] * act_sign_t
+            mirror_loss = F.mse_loss(means_seq_m, mir_tgt)
+
             std_t = torch.exp(torch.clamp(model.log_std, -2.5, 0.2))
             dist_seq = torch.distributions.Normal(means_seq, std_t)
             new_logp = dist_seq.log_prob(act_buf).sum(dim=-1)
             entropy = dist_seq.entropy().sum(dim=-1).mean()
 
-            ratio = torch.exp(new_logp - logp_buf)
+            log_ratio = new_logp - logp_buf
+            ratio = torch.exp(log_ratio)
+            with torch.no_grad():
+                kl_val = float(((ratio - 1.0) - log_ratio).mean().item())
+                clip_val = float(((ratio - 1.0).abs() > 0.2).float().mean().item())
+                mir_val = float(mirror_loss.item())
             surr1 = ratio * adv
             surr2 = torch.clamp(ratio, 0.8, 1.2) * adv
             pi_loss = -torch.min(surr1, surr2).mean()
 
             new_val = model.forward_critic(c_obs_buf.reshape(-1, UPPER_GRU_CRITIC_DIM)).reshape(horizon, num_envs)
             v_loss = 0.5 * F.mse_loss(new_val, ret)
-            bc_anchor = 0.10 * F.mse_loss(means_seq, bc_tgt_buf)
-            loss = pi_loss + 0.5 * v_loss - 0.008 * entropy + bc_anchor
+            bc_anchor = 0.0 if is_resume else 0.02 * F.mse_loss(means_seq, bc_tgt_buf)
+            loss = pi_loss + 0.5 * v_loss - 0.008 * entropy + bc_anchor + 0.50 * mirror_loss
 
             optimizer.zero_grad()
             loss.backward()
@@ -808,16 +1009,18 @@ def train_upper_nav_gru(
         if upd == 1 or upd % 5 == 0 or upd == updates:
             elapsed = time.perf_counter() - t_start
             print(
-                f"[Upd {upd:3d}/{updates}] mean_rew={rew_buf.mean().item():+.3f} "
-                f"goals={goals_hit} falls={falls_hit} std={torch.exp(model.log_std).mean().item():.3f} "
-                f"t={elapsed:.1f}s",
+                f"  [GRU-PPO {upd:3d}/{updates}] Rew={rew_buf.mean().item():+.3f} EV={ev:+.2f} "
+                f"KL={kl_val:.4f} Clip={clip_val:.2f} Mir={mir_val:.4f} Goals={goals_hit} Falls={falls_hit} ({elapsed:.1f}s)",
                 flush=True,
             )
+        score = float(goals_hit) - 0.5 * float(falls_hit) + 20.0 * float(rew_buf.mean().item())
+        if score >= best_score or upd == updates:
+            best_score = max(best_score, score)
+            export_upper_nav_gru_json(model, obs_rms, out_path)
+            NAV_GRU_WEB_ASSET.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(out_path, NAV_GRU_WEB_ASSET)
 
-    export_upper_nav_gru_json(model, obs_rms, out_path)
-    NAV_GRU_WEB_ASSET.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(out_path, NAV_GRU_WEB_ASSET)
-    print(f"Exported & sealed GRU upper brain -> {out_path} and {NAV_GRU_WEB_ASSET}")
+    print(f"Exported & sealed best GRU upper brain (best_score={best_score:.2f}) -> {out_path} and {NAV_GRU_WEB_ASSET}")
     return out_path
 
 
@@ -830,6 +1033,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--lr", type=float, default=3e-4)
     p.add_argument("--out", type=Path, default=NAV_GRU_OUT_ARTIFACT)
+    p.add_argument("--resume-json", type=Path, default=None, help="Resume RL fine-tune from existing policy_nav_gru.json")
     return p.parse_args()
 
 
@@ -843,4 +1047,5 @@ if __name__ == "__main__":
         seed=args.seed,
         lr=args.lr,
         out_path=args.out,
+        resume_json=args.resume_json,
     )
