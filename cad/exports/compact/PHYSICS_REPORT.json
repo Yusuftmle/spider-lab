@@ -1,5 +1,6 @@
 {
   "preset": "compact",
+  "model_xml_sha256": "sha256:ec99195124c45c3555ea235c169f4f18324ff9ff7f057c328cc2afea09b6605d",
   "test_1_static_balance": {
     "passed": true,
     "total_mass_kg": 1.876,

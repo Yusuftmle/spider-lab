@@ -5,6 +5,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { UsarEnvironmentLibrary } from './environment_library';
 import type { TerrainOBB, UsarTerrainCourse } from './terrain';
 import { configureDarkGlassMaterial, createDiagLedMaterial, createVisorLedMaterial, updateDiagLedMaterials, updateVisorLedMaterials } from './visor_leds';
+import {
+  CAMERA_CONTRACT,
+  clampDt,
+  sanitizeFinite,
+} from '../../../packages/web/contracts/safety_switch_contract.ts';
 
 export interface GeomMeshInfo {
   mesh: THREE.Object3D;
@@ -52,6 +57,10 @@ export class SimulationRenderer {
   public renderer: THREE.WebGLRenderer;
   public controls: OrbitControls;
   private sunLight!: THREE.DirectionalLight;
+  private footWasContact: boolean[] = [false, false, false, false, false, false];
+  private footFxPool: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; age: number; maxAge: number; active: boolean }[] = [];
+  private footFxCursor: number = 0;
+  private lastRenderMs: number = performance.now();
   public robotGroup: THREE.Group;
   public footHaloGroup: THREE.Group;
   public customModelGroup: THREE.Group | null = null;
@@ -92,7 +101,9 @@ export class SimulationRenderer {
   };
   public envLibrary: UsarEnvironmentLibrary = UsarEnvironmentLibrary.getInstance();
   public thermalTargets: THREE.Object3D[] = [];
-  public currentPresetId: string = 'mini_spider_gauntlet';
+  public currentPresetId: string = 'rocky_pathfinding_field';
+  public blenderMeshTemplates: Map<string, THREE.Object3D> = new Map();
+  private astarPathGroup: THREE.Group = new THREE.Group();
 
   private readonly UP_VECTOR = new THREE.Vector3(0, 1, 0);
   private readonly tmpVecA = new THREE.Vector3();
@@ -148,7 +159,7 @@ export class SimulationRenderer {
   public rubbleCourseGroup: THREE.Group = new THREE.Group();
   public rubbleColliders: THREE.Object3D[] = [];
   public elevationDots!: THREE.InstancedMesh;
-  public targetSimPos: { x: number; y: number } = { x: 5.20, y: 0.0 };
+  public targetSimPos: { x: number; y: number } = { x: 4.80, y: 0.0 };
   public grabLine!: THREE.Line;
   public grabOrb!: THREE.Mesh;
 
@@ -200,7 +211,10 @@ export class SimulationRenderer {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
-    this.controls.maxPolarAngle = Math.PI / 2 - 0.02; // Zeminin altına inmeyi engelle
+    this.controls.enablePan = false;
+    this.controls.minDistance = CAMERA_CONTRACT.minDistance;
+    this.controls.maxDistance = CAMERA_CONTRACT.maxDistance;
+    this.controls.maxPolarAngle = CAMERA_CONTRACT.maxPolarAngle;
     this.controls.target.set(0, 0.20, 1.2);
 
     // 5. Materials & Textures
@@ -211,6 +225,7 @@ export class SimulationRenderer {
 
     // 7. Ground & Proving Ground Runway
     this.setupGround();
+    this.setupFootstepFxPool();
 
     // 8. Robot & Ayak Temas Halka Gruplari
     this.robotGroup = new THREE.Group();
@@ -219,7 +234,22 @@ export class SimulationRenderer {
     this.scene.add(this.footHaloGroup);
 
     // 9. Gövde Burnuna Gömülü cam_rgb_wide + MLX90640 Termal Sensör
-    this.fpvCamera = new THREE.PerspectiveCamera(75, 244 / 112, 0.04, 40);
+    this.fpvCamera = new THREE.PerspectiveCamera(75, 244 / 112, CAMERA_CONTRACT.fpvNear, 40);
+    this.visorCamera = new THREE.PerspectiveCamera(68, 1.0, 0.015, 50);
+    this.mainFpvCamera = new THREE.PerspectiveCamera(
+      68,
+      window.innerWidth / window.innerHeight,
+      CAMERA_CONTRACT.fpvNear,
+      50
+    );
+    this.visorRenderTarget = new THREE.WebGLRenderTarget(96, 96, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      depthBuffer: true,
+      stencilBuffer: false,
+    });
     const fpvCanvas = document.getElementById('fpv-canvas') as HTMLCanvasElement;
     if (fpvCanvas) {
       this.fpvRenderer = new THREE.WebGLRenderer({ canvas: fpvCanvas, antialias: true, preserveDrawingBuffer: true });
@@ -371,6 +401,56 @@ export class SimulationRenderer {
     });
   }
 
+  private setupFootstepFxPool(): void {
+    const ringGeo = new THREE.RingGeometry(0.012, 0.022, 24);
+    ringGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 12; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const mesh = new THREE.Mesh(ringGeo, mat);
+      mesh.visible = false;
+      mesh.position.set(0, 0.004, 0);
+      this.scene.add(mesh);
+      this.footFxPool.push({ mesh, mat, age: 0, maxAge: 0.45, active: false });
+    }
+  }
+
+  private spawnFootstepRipple(x: number, y: number, z: number): void {
+    if (!this.footFxPool.length) return;
+    const item = this.footFxPool[this.footFxCursor % this.footFxPool.length];
+    this.footFxCursor = (this.footFxCursor + 1) % this.footFxPool.length;
+    item.mesh.position.set(x, Math.max(0.0035, y), z);
+    item.mesh.scale.set(0.6, 1, 0.6);
+    item.mat.opacity = 0.30;
+    item.mesh.visible = true;
+    item.age = 0;
+    item.active = true;
+  }
+
+  private updateFootstepFx(dt: number): void {
+    for (let i = 0; i < this.footFxPool.length; i++) {
+      const item = this.footFxPool[i];
+      if (!item.active) continue;
+      item.age += dt;
+      const t = item.age / item.maxAge;
+      if (t >= 1.0) {
+        item.active = false;
+        item.mesh.visible = false;
+        item.mat.opacity = 0;
+        continue;
+      }
+      const easeOut = 1.0 - Math.pow(1.0 - t, 3);
+      const scale = 0.65 + easeOut * 2.85;
+      item.mesh.scale.set(scale, 1, scale);
+      item.mat.opacity = 0.30 * (1.0 - t) * (1.0 - t);
+    }
+  }
+
   private setupGround(): void {
     // 1. Temiz Stüdyo Laboratuvar Zemin Düzlemi (Dokudan arındırılmış sakin mat zemin)
     const groundGeo = new THREE.PlaneGeometry(60, 60);
@@ -397,6 +477,8 @@ export class SimulationRenderer {
     this.scene.add(this.colliderGroup);
     this.colliderGroup.visible = false;
     this.scene.add(this.rubbleCourseGroup);
+    this.astarPathGroup.name = 'astar_path_ribbon_group';
+    this.scene.add(this.astarPathGroup);
 
     // Target Orb & Waypoint Hologram
     this.setupTargetVisual();
@@ -580,11 +662,51 @@ export class SimulationRenderer {
         console.warn('[Renderer] Taş modelleri yüklenemedi:', stErr);
       }
 
+      // Blender PBR arazi kiti (walk_terrain_kit.glb — gömülü baked PBR materyalleri korunur)
+      try {
+        const kitGltf = await this.gltfLoader.loadAsync('/assets/terrain_blender/walk_terrain_kit.glb');
+        for (const prev of this.blenderMeshTemplates.values()) {
+          this.disposeObjectTree(prev);
+        }
+        this.blenderMeshTemplates.clear();
+
+        const expectedNames = [
+          'rock_boulder_a',
+          'rock_boulder_b',
+          'rock_slab_c',
+          'brick_clay_chipped',
+          'brick_cinder_cracked',
+          'slab_fractured_a',
+        ];
+        for (const name of expectedNames) {
+          const found = kitGltf.scene.getObjectByName(name);
+          if (found) {
+            const tpl = found.clone(true);
+            tpl.position.set(0, 0, 0);
+            tpl.rotation.set(0, 0, 0);
+            tpl.scale.set(1, 1, 1);
+            tpl.traverse((c) => {
+              if ((c as THREE.Mesh).isMesh) {
+                c.castShadow = true;
+                c.receiveShadow = true;
+              }
+            });
+            this.blenderMeshTemplates.set(name, tpl);
+          }
+        }
+        console.log(
+          `[Renderer] Blender PBR terrain kit yüklendi (${this.blenderMeshTemplates.size}/${expectedNames.length} mesh).`
+        );
+      } catch (kitErr) {
+        console.warn('[Renderer] Blender PBR terrain kit (walk_terrain_kit.glb) yüklenemedi, fallback aktif:', kitErr);
+      }
+
       this.assetsLoaded = true;
-      console.log(`[Renderer] Varlıklar yüklendi (${this.stoneVariations.length} normalize taş).`);
+      console.log(`[Renderer] Varlıklar yüklendi (${this.stoneVariations.length} normalize taş, ${this.blenderMeshTemplates.size} Blender PBR mesh).`);
 
       this.envLibrary.setExternalAssets({
         stoneVariations: this.stoneVariations,
+        blenderMeshTemplates: this.blenderMeshTemplates,
       });
 
       // MuJoCo modeli hazırsa sahneyi güncelle
@@ -844,6 +966,65 @@ export class SimulationRenderer {
     }
   }
 
+  /**
+   * 2D A* yolunu zemin/engel yüksekliğinin hemen üzerinde parlayan 3D şerit + ara nokta işaretçileri olarak çizer.
+   */
+  public updateAStarPathVisual(
+    points: ReadonlyArray<{ x: number; y: number }>,
+    terrainCourse?: UsarTerrainCourse
+  ): void {
+    this.disposeObjectTree(this.astarPathGroup);
+    while (this.astarPathGroup.children.length > 0) {
+      this.astarPathGroup.remove(this.astarPathGroup.children[0]);
+    }
+
+    if (!points || points.length < 2) return;
+
+    const course = terrainCourse ?? this.terrainCourse;
+    const pts3: THREE.Vector3[] = [];
+    for (const p of points) {
+      const gz = course ? course.getTerrainHeight(p.x, p.y) : 0.0;
+      const safeZ = Number.isFinite(gz) ? Math.max(0.0, gz) : 0.0;
+      pts3.push(new THREE.Vector3(-p.y, safeZ + 0.018, p.x));
+    }
+
+    // Crisp glowing 3D tube ribbon along the smoothed polyline
+    const pathCurve = new THREE.CurvePath<THREE.Vector3>();
+    for (let i = 0; i < pts3.length - 1; i++) {
+      if (pts3[i].distanceToSquared(pts3[i + 1]) > 1e-6) {
+        pathCurve.add(new THREE.LineCurve3(pts3[i], pts3[i + 1]));
+      }
+    }
+    if (pathCurve.curves.length > 0) {
+      const segs = Math.max(12, Math.min(120, pts3.length * 6));
+      const tubeGeo = new THREE.TubeGeometry(pathCurve, segs, 0.008, 6, false);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.90,
+        depthWrite: false,
+      });
+      const tube = new THREE.Mesh(tubeGeo, tubeMat);
+      tube.renderOrder = 2;
+      this.astarPathGroup.add(tube);
+    }
+
+    // Glowing waypoint markers at each smoothed path vertex
+    const markerGeo = new THREE.SphereGeometry(0.018, 12, 12);
+    const markerMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.95,
+    });
+    for (let i = 1; i < pts3.length; i++) {
+      const m = new THREE.Mesh(markerGeo, markerMat);
+      m.position.copy(pts3[i]);
+      m.position.y += 0.004;
+      m.renderOrder = 3;
+      this.astarPathGroup.add(m);
+    }
+  }
+
   private setupElevationGridVisual(): void {
     // 63 Noktalı 2.5D Algı Izgarası (VL53L5CX ToF Eşdeğeri: Yassı Diskler + Tel Kafes + Frustum Işınları)
     const elevGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.002, 12);
@@ -944,6 +1125,8 @@ export class SimulationRenderer {
     let bestScreenY = 0.5;
 
     // 1. MLX90640 Termal Hedef Tespiti (45° HFOV ≈ ±0.40 rad)
+    this.syncVisorCameras(simPos, simYaw);
+    this.fpvCamera.updateMatrixWorld();
     for (const target of this.thermalTargets) {
       target.getWorldPosition(this.tmpVecA);
       const tSimX = this.tmpVecA.z;
@@ -1047,7 +1230,9 @@ export class SimulationRenderer {
         leftLuma /= 48;
         rightLuma /= 48;
         frontClearanceScore = Math.max(0.2, 1.0 - centerDark / 48);
-        rgbSteer = Math.max(-0.18, Math.min(0.18, (leftLuma - rightLuma) * 0.45));
+        // Compensate for (-simY, simZ, simX) det=-1 reflection:
+        // rendered image x >= 16 (rightLuma) is robot LEFT (+Y_body), x < 8 (leftLuma) is robot RIGHT (-Y_body).
+        rgbSteer = Math.max(-0.18, Math.min(0.18, (rightLuma - leftLuma) * 0.45));
       } catch {
         // Canvas okuma hatası olursa sadece ToF yan kaçınması kullanılır
       }
@@ -2212,6 +2397,11 @@ export class SimulationRenderer {
           leg.footBall.rotation.y = Math.atan2(radial.x, radial.z);
           leg.footHalo.position.set(pFoot.x, Math.max(0.002, pFoot.y - 0.0105), pFoot.z);
           leg.footHalo.rotation.set(-Math.PI / 2, 0, 0);
+          const inContact = pFoot.y < 0.016;
+          if (inContact && !this.footWasContact[k]) {
+            this.spawnFootstepRipple(pFoot.x, Math.max(0.0035, pFoot.y - 0.009), pFoot.z);
+          }
+          this.footWasContact[k] = inContact;
         }
       }
     } else if (
@@ -2226,6 +2416,11 @@ export class SimulationRenderer {
         const pFoot = this.getSimPoint(data.xpos, bFoot, this.tmpVecB);
         leg.footHalo.position.set(pFoot.x, Math.max(0.002, pFoot.y - 0.0105), pFoot.z);
         leg.footHalo.rotation.set(-Math.PI / 2, 0, 0);
+        const inContact = pFoot.y < 0.016;
+        if (inContact && !this.footWasContact[k]) {
+          this.spawnFootstepRipple(pFoot.x, Math.max(0.0035, pFoot.y - 0.009), pFoot.z);
+        }
+        this.footWasContact[k] = inContact;
       }
     }
 
@@ -2347,10 +2542,11 @@ export class SimulationRenderer {
               const dy = u.size[1] ?? 0.068;
               const dz = u.size[2] ?? 0.022;
               const yaw = Math.atan2(m10, m00);
+              const topZ = u.type === 'blender_mesh' ? simZ + dz : simZ + dz * 0.5;
               this.dynamicObbScratch.push({
                 cx: simX,
                 cy: simY,
-                topZ: simZ + dz * 0.5,
+                topZ,
                 hx: dx * 0.5,
                 hy: dy * 0.5,
                 cosYaw: Math.cos(yaw),
@@ -2398,7 +2594,56 @@ export class SimulationRenderer {
   }
 
 
-  public followTarget(targetPos: THREE.Vector3): void {
+  private clampOrbitCameraAboveTerrain(): void {
+    if (
+      !Number.isFinite(this.camera.position.x) ||
+      !Number.isFinite(this.camera.position.y) ||
+      !Number.isFinite(this.camera.position.z)
+    ) {
+      return;
+    }
+    const camSimX = this.camera.position.z;
+    const camSimY = -this.camera.position.x;
+    const rawGroundZ = this.terrainCourse ? this.terrainCourse.getTerrainHeight(camSimX, camSimY) : 0;
+    const groundZ = sanitizeFinite(rawGroundZ, 0);
+    const minY = Math.max(0, groundZ) + CAMERA_CONTRACT.terrainClearanceM;
+    if (this.camera.position.y < minY) {
+      this.camera.position.y = minY;
+    }
+  }
+
+  public getActiveCamera(): THREE.PerspectiveCamera {
+    return this.fpvMode ? this.mainFpvCamera : this.camera;
+  }
+
+  public resetOrbitCameraToRobot(): void {
+    const rx = sanitizeFinite(this.lastSimPos[0], 0);
+    const ry = sanitizeFinite(this.lastSimPos[1], 0);
+    const rz = sanitizeFinite(this.lastSimPos[2], 0.08);
+    const yaw = sanitizeFinite(this.lastSimYaw, 0);
+
+    const targetX = -ry;
+    const targetY = rz + 0.15;
+    const targetZ = rx;
+
+    const backM = 1.25;
+    const sideM = 0.35;
+    const upM = 0.68;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const camSimX = rx - backM * cosY + sideM * sinY;
+    const camSimY = ry - backM * sinY - sideM * cosY;
+
+    this.controls.target.set(targetX, targetY, targetZ);
+    this.camera.position.set(-camSimY, rz + upM, camSimX);
+    this.clampOrbitCameraAboveTerrain();
+    this.controls.update();
+  }
+
+  public followTarget(targetPos: THREE.Vector3, dt: number = 1 / 60): void {
+    if (this.fpvMode) {
+      return;
+    }
     if (
       !Number.isFinite(targetPos.x) ||
       !Number.isFinite(targetPos.y) ||
@@ -2416,14 +2661,17 @@ export class SimulationRenderer {
     ) {
       this.controls.target.set(targetPos.x, targetPos.y + 0.15, targetPos.z);
       this.camera.position.set(targetPos.x + 1.2, targetPos.y + 0.85, targetPos.z - 0.85);
+      this.clampOrbitCameraAboveTerrain();
       return;
     }
-    // Kameranın hedefi ve pozisyonunu robota göre yumuşakça takip ettir (Smooth Chase Cam)
+    // Frame-rate-independent exponential smoothing (Smooth Chase Cam)
+    const alpha = 1 - Math.exp(-CAMERA_CONTRACT.chaseSmoothLambda * clampDt(dt));
     this.followTargetTmp.set(targetPos.x, targetPos.y + 0.15, targetPos.z);
     this.followDeltaTmp.copy(this.controls.target);
-    this.controls.target.lerp(this.followTargetTmp, 0.1);
+    this.controls.target.lerp(this.followTargetTmp, alpha);
     this.followDeltaTmp.subVectors(this.controls.target, this.followDeltaTmp);
     this.camera.position.add(this.followDeltaTmp);
+    this.clampOrbitCameraAboveTerrain();
   }
 
   /**
@@ -2555,19 +2803,24 @@ export class SimulationRenderer {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
 
-    // Stüdyo PBR paleti: FDM/PETG-CF parçalarda düşük envMap (sıfır plastik parlaması), metallerde yüksek yansıma
+    // Stüdyo PBR paleti: FDM/PETG-CF parçalarda düşük envMap (sıfır plastik parlaması), metallerde sakin ton
     const cadPalette: Record<string, { hex: number; metal: number; rough: number; env: number }> = {
       carbon: { hex: 0x363d48, metal: 0.12, rough: 0.48, env: 0.52 },
       titanium: { hex: 0x5c6674, metal: 0.42, rough: 0.30, env: 0.72 },
       chrome: { hex: 0xdce2ec, metal: 0.76, rough: 0.18, env: 1.05 },
-      gold: { hex: 0xdba634, metal: 0.70, rough: 0.24, env: 1.00 },
+      stainless: { hex: 0xcbd5e1, metal: 0.80, rough: 0.24, env: 0.90 },
+      brass: { hex: 0xc49a3a, metal: 0.72, rough: 0.28, env: 0.85 },
+      gold: { hex: 0x222730, metal: 0.52, rough: 0.34, env: 0.62 },
       servo_dark: { hex: 0x262b34, metal: 0.14, rough: 0.52, env: 0.45 },
+      heatshrink_black: { hex: 0x171a20, metal: 0.04, rough: 0.72, env: 0.35 },
       tpu: { hex: 0x1e2228, metal: 0.02, rough: 0.88, env: 0.30 },
       cyan: { hex: 0x10e8ff, metal: 0.08, rough: 0.12, env: 0.80 },
       amber: { hex: 0xf59e0b, metal: 0.22, rough: 0.15, env: 0.80 },
       dark_glass: { hex: 0x12161f, metal: 0.55, rough: 0.08, env: 1.10 },
       lipo_blue: { hex: 0x2b5b9e, metal: 0.14, rough: 0.45, env: 0.50 },
       pcb_green: { hex: 0x1e6f43, metal: 0.20, rough: 0.40, env: 0.55 },
+      pcb_blue: { hex: 0x1d4ed8, metal: 0.18, rough: 0.38, env: 0.55 },
+      term_green: { hex: 0x16a34a, metal: 0.08, rough: 0.46, env: 0.45 },
     };
 
     const matCache = new Map<string, THREE.MeshStandardMaterial>();
@@ -2664,8 +2917,8 @@ export class SimulationRenderer {
   private async buildCadSkin(preset: 'compact' | 'pi5'): Promise<void> {
     const base = `/assets/hexapod_cad/hexapod_cad_${preset}`;
     const [gltf, meta] = await Promise.all([
-      this.gltfLoader.loadAsync(`${base}.glb`),
-      fetch(`${base}.json`)
+      this.gltfLoader.loadAsync(`${base}.glb?v=20270101`),
+      fetch(`${base}.json?v=20270101`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
     ]);
@@ -2788,29 +3041,225 @@ export class SimulationRenderer {
     updateDiagLedMaterials(this.diagLedMats, nowMs, this.visorStartMs, this.visorMode);
   }
 
+  public isFpvMode(): boolean {
+    return this.fpvMode;
+  }
+
+  public setFpvMode(enabled: boolean): void {
+    this.fpvMode = enabled;
+    this.controls.enabled = !enabled;
+    if (enabled) {
+      this.mainFpvCamera.aspect = window.innerWidth / window.innerHeight;
+      this.mainFpvCamera.updateProjectionMatrix();
+      this.syncVisorCameras(this.lastSimPos, this.lastSimYaw);
+    }
+  }
+
+  /**
+   * Synchronize `visorCamera` (64x48) and `mainFpvCamera` (viewport) to the front visor mount
+   * (`+0.125 m` forward, `+0.016 m` up in MuJoCo torso body frame — clear of L1/R1 shoulders).
+   */
+  private syncVisorCameras(
+    simPos?: [number, number, number] | Float64Array | number[],
+    simYaw: number = this.lastSimYaw
+  ): void {
+    const CAM_FWD_M = 0.125;
+    const CAM_UP_M = 0.016;
+
+    let px: number;
+    let py: number;
+    let pz: number;
+    let bx0: number;
+    let bx1: number;
+    let bx2: number;
+    let bz0: number;
+    let bz1: number;
+    let bz2: number;
+
+    const d = this.lastPoseData;
+    const xm = d?.xmat;
+    const xp = d?.xpos;
+    const hasValidTorso =
+      xp &&
+      xm &&
+      xp.length >= 6 &&
+      xm.length >= 18 &&
+      Number.isFinite(xp[3]) &&
+      Number.isFinite(xp[4]) &&
+      Number.isFinite(xp[5]) &&
+      xm[9] * xm[9] + xm[12] * xm[12] + xm[15] * xm[15] > 0.5;
+
+    if (hasValidTorso) {
+      px = xp[3];
+      py = xp[4];
+      pz = xp[5];
+      // MuJoCo row-major 3x3 body 1 rotation matrix columns: +X (forward), +Z (up)
+      bx0 = xm[9];
+      bx1 = xm[12];
+      bx2 = xm[15];
+      bz0 = xm[11];
+      bz1 = xm[14];
+      bz2 = xm[17];
+    } else if (simPos) {
+      px = simPos[0];
+      py = simPos[1];
+      pz = simPos[2];
+      bx0 = Math.cos(simYaw);
+      bx1 = Math.sin(simYaw);
+      bx2 = 0.0;
+      bz0 = 0.0;
+      bz1 = 0.0;
+      bz2 = 1.0;
+    } else {
+      return;
+    }
+
+    const cx = px + CAM_FWD_M * bx0 + CAM_UP_M * bz0;
+    const cy = py + CAM_FWD_M * bx1 + CAM_UP_M * bz1;
+    const cz = pz + CAM_FWD_M * bx2 + CAM_UP_M * bz2;
+
+    // Scene maps MuJoCo world (x, y, z) -> Three.js (-y, +z, +x)
+    this.visorPosTmp.set(-cy, cz, cx);
+    this.visorLookTmp.set(-(cy + 2.0 * bx1), cz + 2.0 * bx2, cx + 2.0 * bx0);
+    this.visorUpTmp.set(-bz1, bz2, bz0).normalize();
+
+    this.visorCamera.position.copy(this.visorPosTmp);
+    this.visorCamera.up.copy(this.visorUpTmp);
+    this.visorCamera.lookAt(this.visorLookTmp);
+    this.visorCamera.updateMatrixWorld();
+
+    this.mainFpvCamera.position.copy(this.visorPosTmp);
+    this.mainFpvCamera.up.copy(this.visorUpTmp);
+    this.mainFpvCamera.lookAt(this.visorLookTmp);
+    this.mainFpvCamera.updateMatrixWorld();
+
+    // Sync cam_rgb_wide (fpvCamera) with full 3D torso orientation (pitch + roll + yaw)
+    // and a -5 deg downward pitch in torso frame so ground + horizon stay framed.
+    const fpvFwdM = this.activeSkin === 'cad_real' ? 0.112 : 0.068;
+    const fpvUpM = 0.012;
+    const fcx = px + fpvFwdM * bx0 + fpvUpM * bz0;
+    const fcy = py + fpvFwdM * bx1 + fpvUpM * bz1;
+    const fcz = pz + fpvFwdM * bx2 + fpvUpM * bz2;
+    const lookDist = 2.0;
+    const pitchDrop = 0.175; // ~ -5 deg in torso -Z_body direction
+    this.fpvCamera.position.set(-fcy, fcz, fcx);
+    this.fpvCamera.up.copy(this.visorUpTmp);
+    this.fpvCamera.lookAt(
+      -(fcy + lookDist * bx1 - pitchDrop * bz1),
+      fcz + lookDist * bx2 - pitchDrop * bz2,
+      fcx + lookDist * bx0 - pitchDrop * bz0
+    );
+    this.fpvCamera.updateMatrixWorld();
+  }
+
+  /**
+   * Capture a `96x96` top-down RGBA frame from the front visor camera using normal studio lighting
+   * for `FomoDetectorRunner` + FPV HUD preview. Renders only when called (10 Hz — zero cost otherwise).
+   *
+   * Pixel flips:
+   *   - Vertical (`srcY = 95 - y`): WebGL `readRenderTargetPixels` is bottom-up; output is top-down.
+   *   - Horizontal (`srcX = 95 - x`): `apps/web_demo` maps MuJoCo `(x, y, z) -> (-y, +z, +x)` (det=-1),
+   *     so horizontal flip aligns FOMO `normX < 0` with MuJoCo LEFT (`+Y_body`, `tof.clearLeft`).
+   */
+  public captureVisorFrame(): Uint8Array {
+    this.syncVisorCameras(this.lastSimPos, this.lastSimYaw);
+
+    const prevTarget = this.renderer.getRenderTarget();
+    const prevTorsoCadVis = this.cadSkinTorso ? this.cadSkinTorso.visible : false;
+    const prevTorsoMechaVis = this.mechaTorsoGroup ? this.mechaTorsoGroup.visible : false;
+    const prevCustomVis = this.customModelGroup ? this.customModelGroup.visible : false;
+    const prevTofVis = this.tofVisualGroup ? this.tofVisualGroup.visible : false;
+    const prevElevVis = this.elevationDots ? this.elevationDots.visible : false;
+
+    try {
+      if (this.cadSkinTorso) this.cadSkinTorso.visible = false;
+      if (this.mechaTorsoGroup) this.mechaTorsoGroup.visible = false;
+      if (this.customModelGroup) this.customModelGroup.visible = false;
+      if (this.tofVisualGroup) this.tofVisualGroup.visible = false;
+      if (this.elevationDots) this.elevationDots.visible = false;
+
+      this.renderer.setRenderTarget(this.visorRenderTarget);
+      this.renderer.render(this.scene, this.visorCamera);
+      this.renderer.readRenderTargetPixels(this.visorRenderTarget, 0, 0, 96, 96, this.visorReadBuf);
+    } finally {
+      this.renderer.setRenderTarget(prevTarget);
+      if (this.cadSkinTorso) this.cadSkinTorso.visible = prevTorsoCadVis;
+      if (this.mechaTorsoGroup) this.mechaTorsoGroup.visible = prevTorsoMechaVis;
+      if (this.customModelGroup) this.customModelGroup.visible = prevCustomVis;
+      if (this.tofVisualGroup) this.tofVisualGroup.visible = prevTofVis;
+      if (this.elevationDots) this.elevationDots.visible = prevElevVis;
+    }
+
+    const src = this.visorReadBuf;
+    const dst = this.visorRgbaBuf;
+    for (let y = 0; y < 96; y++) {
+      const srcRow = (95 - y) * 96;
+      const dstRow = y * 96;
+      for (let x = 0; x < 96; x++) {
+        const sOff = (srcRow + (95 - x)) * 4;
+        const dOff = (dstRow + x) * 4;
+        dst[dOff] = src[sOff];
+        dst[dOff + 1] = src[sOff + 1];
+        dst[dOff + 2] = src[sOff + 2];
+        dst[dOff + 3] = 255;
+      }
+    }
+    return dst;
+  }
+
   public render(simPos?: [number, number, number] | Float64Array | number[], simYaw: number = 0): void {
-    this.updateVisorLeds(performance.now());
-    this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    const nowMs = performance.now();
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastRenderMs) * 0.001));
+    this.lastRenderMs = nowMs;
+    this.updateVisorLeds(nowMs);
+    this.updateFootstepFx(dt);
 
-    // FPV Spider Cam Viewport Rendering (cam_rgb_wide: +0.068m veya CAD vizor onu +0.080m)
+    if (simPos) {
+      this.lastSimPos[0] = simPos[0];
+      this.lastSimPos[1] = simPos[1];
+      this.lastSimPos[2] = simPos[2];
+    }
+    this.lastSimYaw = simYaw;
+
+    if (this.fpvMode) {
+      this.syncVisorCameras(simPos, simYaw);
+      const prevTorsoCadVis = this.cadSkinTorso ? this.cadSkinTorso.visible : false;
+      const prevTorsoMechaVis = this.mechaTorsoGroup ? this.mechaTorsoGroup.visible : false;
+      const prevCustomVis = this.customModelGroup ? this.customModelGroup.visible : false;
+      try {
+        if (this.cadSkinTorso) this.cadSkinTorso.visible = false;
+        if (this.mechaTorsoGroup) this.mechaTorsoGroup.visible = false;
+        if (this.customModelGroup) this.customModelGroup.visible = false;
+        this.renderer.render(this.scene, this.mainFpvCamera);
+      } finally {
+        if (this.cadSkinTorso) this.cadSkinTorso.visible = prevTorsoCadVis;
+        if (this.mechaTorsoGroup) this.mechaTorsoGroup.visible = prevTorsoMechaVis;
+        if (this.customModelGroup) this.customModelGroup.visible = prevCustomVis;
+      }
+    } else {
+      this.controls.update();
+      this.clampOrbitCameraAboveTerrain();
+      this.renderer.render(this.scene, this.camera);
+    }
+
+    // FPV Spider Cam Viewport Rendering (cam_rgb_wide with full 3D torso orientation)
     if (this.fpvRenderer && simPos) {
-      const cy = Math.cos(simYaw);
-      const sy = Math.sin(simYaw);
-      const camFwd = this.activeSkin === 'cad_real' ? 0.112 : 0.068;
-      const headX = -(simPos[1] + sy * camFwd);
-      const headY = simPos[2] + 0.008;
-      const headZ = simPos[0] + cy * camFwd;
-
-      this.fpvCamera.position.set(headX, headY, headZ);
-
-      const lookDist = 2.0;
-      const targetX = headX - sy * lookDist;
-      const targetY = headY - 0.18; // -5° hafif aşağı eğim (zemin + ufuk)
-      const targetZ = headZ + cy * lookDist;
-
-      this.fpvCamera.lookAt(targetX, targetY, targetZ);
-      this.fpvRenderer.render(this.scene, this.fpvCamera);
+      if (!this.fpvMode) {
+        this.syncVisorCameras(simPos, simYaw);
+      }
+      const prevTorsoCadVis = this.cadSkinTorso ? this.cadSkinTorso.visible : false;
+      const prevTorsoMechaVis = this.mechaTorsoGroup ? this.mechaTorsoGroup.visible : false;
+      const prevCustomVis = this.customModelGroup ? this.customModelGroup.visible : false;
+      try {
+        if (this.cadSkinTorso) this.cadSkinTorso.visible = false;
+        if (this.mechaTorsoGroup) this.mechaTorsoGroup.visible = false;
+        if (this.customModelGroup) this.customModelGroup.visible = false;
+        this.fpvRenderer.render(this.scene, this.fpvCamera);
+      } finally {
+        if (this.cadSkinTorso) this.cadSkinTorso.visible = prevTorsoCadVis;
+        if (this.mechaTorsoGroup) this.mechaTorsoGroup.visible = prevTorsoMechaVis;
+        if (this.customModelGroup) this.customModelGroup.visible = prevCustomVis;
+      }
     }
 
     // Animate target halo pulsing
@@ -2852,6 +3301,11 @@ export class SimulationRenderer {
       this.disposeObjectTree(st);
     }
     this.stoneVariations = [];
+    for (const tpl of this.blenderMeshTemplates.values()) {
+      this.disposeObjectTree(tpl);
+    }
+    this.blenderMeshTemplates.clear();
+    this.disposeObjectTree(this.astarPathGroup);
     this.envLibrary.setExternalAssets({});
 
     this.disposeObjectTree(this.scene);

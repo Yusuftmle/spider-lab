@@ -39,7 +39,9 @@ CAD_TO_THREE = np.array(
 
 
 def _shape_to_trimesh(shape: bd.Shape, mat_key: str, tmp_stl: Path) -> trimesh.Trimesh:
-    bd.export_stl(shape, str(tmp_stl))
+    tol = 0.14 if (mat_key.startswith("wire_") or mat_key in ("gold", "brass", "stainless")) else 0.08
+    ang_tol = 0.45 if mat_key.startswith("wire_") else 0.25
+    bd.export_stl(shape, str(tmp_stl), tolerance=tol, angular_tolerance=ang_tol)
     mesh = trimesh.load(str(tmp_stl), force="mesh")
     mesh.apply_transform(CAD_TO_THREE)
     mesh.fix_normals()
@@ -62,11 +64,11 @@ def _group_logical_parts(groups: List[Tuple[str, bd.Shape, str]]) -> Dict[str, L
         buckets.setdefault(key, []).append((sh, mat))
 
     for name, sh, mat in groups:
-        if name in ("chassis_lower", "gold_lower_trim", "tpu_seals", "smoked_lower_optics"):
+        if name in ("chassis_lower", "gold_lower_trim", "tpu_seals", "smoked_lower_optics", "brass_inserts_lower"):
             add("chassis_lower", sh, mat)
         elif name in ("chassis_top", "titanium_lid_trim", "gold_lid_trim", "cyan_lid_optics", "smoked_lid_optics") or "mlx90640" in name or "tof_side" in name or "tof_top" in name:
             add("chassis_top", sh, mat)
-        elif name in ("visor_pod", "titanium_lower_trim", "gold_visor_trim", "chrome_lower_trim", "cyan_lower_optics", "amber_optics") or name.startswith("elec_tof_") or name.startswith("elec_cam_"):
+        elif name in ("visor_pod", "titanium_lower_trim", "gold_visor_trim", "chrome_lower_trim", "cyan_lower_optics", "amber_optics", "brass_inserts_visor") or name.startswith("elec_tof_") or name.startswith("elec_cam_"):
             add("visor_pod", sh, mat)
         elif name in ("dark_optics", "visor_leds"):
             continue
@@ -74,15 +76,17 @@ def _group_logical_parts(groups: List[Tuple[str, bd.Shape, str]]) -> Dict[str, L
             add("chrome_lid_fasteners", sh, mat)
         elif name in ("lipo_door", "rear_usbc_door"):
             add(name, sh, mat)
+        elif name.startswith("elec_kcd1_"):
+            add("rear_kcd1_switch", sh, mat)
         elif name == "skid_rails":
             add("skid_rails", sh, mat)
-        elif name == "brain_tray":
+        elif name in ("brain_tray", "brass_inserts_tray", "fasteners_tray"):
             add("brain_tray", sh, mat)
-        elif name == "bus_bridge":
+        elif name in ("bus_bridge", "brass_inserts_shelf", "fasteners_shelf"):
             add("bus_bridge", sh, mat)
         elif name == "lipo_3s" or name.startswith("elec_lipo_"):
             add("lipo_3s", sh, mat)
-        elif name == "brain_pcb" or name.startswith("elec_esp32_") or name == "elec_brain_step":
+        elif name == "brain_pcb" or name.startswith("elec_esp") or name in ("elec_brain_step", "elec_usbc_extension"):
             add("elec_brain_pcb", sh, mat)
         elif name.startswith("elec_ubec_"):
             add("elec_ubec_5v", sh, mat)
@@ -131,6 +135,7 @@ def _build_manifest(keys: List[str]) -> Dict[str, dict]:
         "visor_pod": {"label": "02_VISOR_POD (Ön Sensör Vizörü)", "cat": "Gövde", "vec": [0.0, 0.75, 0.0], "blockedBy": ["chassis_top"]},
         "lipo_door": {"label": "14_LIPO_SNAP_DOOR (Pil Kapağı)", "cat": "Vida & Kapak", "vec": [0.0, -0.55, 0.0], "blockedBy": []},
         "rear_usbc_door": {"label": "USB-C Toz Kapağı (Açılır/Kapanır)", "cat": "Vida & Kapak", "vec": [-0.35, 0.0, 0.12], "blockedBy": []},
+        "rear_kcd1_switch": {"label": "KCD1-101 Ana Güç Şalteri", "cat": "Pil & Güç", "vec": [-0.45, 0.0, 0.0], "blockedBy": []},
         "lipo_3s": {"label": "3S LiPo Batarya + XT60", "cat": "Pil & Güç", "vec": [0.0, -0.75, 0.0], "blockedBy": ["lipo_door"]},
         "skid_rails": {"label": "05_SKID_RAILS (TPU Kızaklar)", "cat": "Gövde", "vec": [0.0, -0.50, 0.0], "blockedBy": []},
         "wires_harness": {"label": "Kablo Demeti (UART/I2C/Güç)", "cat": "Kablo", "vec": [0.0, 0.65, 0.0], "blockedBy": ["chassis_top"]},
@@ -185,6 +190,7 @@ def _build_manifest(keys: List[str]) -> Dict[str, dict]:
         "lipo_3s": (1, 3, "1. Alt Şase & Pil"),
         "lipo_door": (1, 4, "1. Alt Şase & Pil"),
         "rear_usbc_door": (1, 5, "1. Alt Şase & Pil"),
+        "rear_kcd1_switch": (1, 6, "1. Alt Şase & Pil"),
         "servos_yaw": (2, 10, "2. Gövde Servoları & Vizör"),
         "passive_horns": (2, 11, "2. Gövde Servoları & Vizör"),
         "visor_pod": (2, 12, "2. Gövde Servoları & Vizör"),

@@ -78,6 +78,10 @@ scratch/
 # Rust build artifacts
 spider_rs/target/
 spider_rs/crates/firmware_esp32s3/target/
+mini_spider/rust/target/
+
+# Local telemetry streams
+apps/web_demo/telemetry_stream.jsonl
 
 # OS
 .DS_Store

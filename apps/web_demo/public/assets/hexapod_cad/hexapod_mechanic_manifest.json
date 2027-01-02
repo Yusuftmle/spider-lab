@@ -161,6 +161,19 @@
     "order": 21,
     "group": "3. İç Elektronik & Kablolar"
   },
+  "rear_kcd1_switch": {
+    "label": "KCD1-101 Ana Güç Şalteri",
+    "cat": "Pil & Güç",
+    "vec": [
+      -0.45,
+      0.0,
+      0.0
+    ],
+    "blockedBy": [],
+    "step": 1,
+    "order": 6,
+    "group": "1. Alt Şase & Pil"
+  },
   "elec_ubec_5v": {
     "label": "5V 3A UBEC Regülatör",
     "cat": "Elektronik",

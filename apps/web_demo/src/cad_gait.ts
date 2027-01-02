@@ -54,6 +54,19 @@ export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+/** Minimum-jerk quintic smoothstep (0 -> 1 with zero vel & accel at endpoints). */
+export function quinticSmooth(u: number): number {
+  const t = clamp(u, 0.0, 1.0);
+  return t * t * t * (10.0 + t * (-15.0 + 6.0 * t));
+}
+
+/** Asymmetric foot swing arc: crisp lift-off, gentle damped touchdown. */
+export function swingLift(u: number): number {
+  const t = clamp(u, 0.0, 1.0);
+  const skewed = Math.pow(t, 0.78);
+  return Math.sin(skewed * Math.PI);
+}
+
 /**
  * 1:1 uretim CAD bacak kinematigi (yaw -> +Z, hip -> +Y, knee -> +Y).
  * Hedef (px, py, pz) yaw_link kokune gore yerel metre cinsindendir (+X disari, +Z yukari).
@@ -93,6 +106,9 @@ export class CadHexapodController {
 
   private gaitPhase = 0.0;
   private sweepTime = 0.0;
+  private idleTime = 0.0;
+  private filteredVx = 0.0;
+  private filteredYaw = 0.0;
   private smoothedTargets: Float32Array = new Float32Array(18);
   private initialized = false;
 
@@ -210,6 +226,23 @@ export class CadHexapodController {
     const yawRate = clamp(ctrl.cmdYaw, -1.6, 1.6);
     const speedMag = Math.hypot(vx, vy) + Math.abs(yawRate) * 0.14;
 
+    // Smooth acceleration & turning rates for organic body banking / pitch
+    const dtSafe = Math.max(0.002, Math.min(0.08, dt));
+    const filterAlpha = 1.0 - Math.exp(-dtSafe * 5.5);
+    this.filteredVx += (vx - this.filteredVx) * filterAlpha;
+    this.filteredYaw += (yawRate - this.filteredYaw) * filterAlpha;
+    const isIdle = speedMag <= 0.02 && ctrl.skill !== 'threat';
+    if (isIdle) {
+      this.idleTime += dtSafe;
+    } else {
+      this.idleTime = (this.idleTime + dtSafe * 0.25) % (Math.PI * 20);
+    }
+    const idleBreathZ = isIdle ? 0.0020 * Math.sin(this.idleTime * 1.85) : 0.0;
+    const idleSwayX = isIdle ? 0.0012 * Math.sin(this.idleTime * 0.92 + 0.6) : 0.0;
+    const idleSwayY = isIdle ? 0.0010 * Math.cos(this.idleTime * 0.74) : 0.0;
+    const accelPitchFactor = clamp(this.filteredVx * 0.032, -0.012, 0.012);
+    const turnBankFactor = clamp(this.filteredYaw * 0.009, -0.011, 0.011);
+
     const ceilCrouch = ctrl.clearCeil !== undefined ? clamp((0.185 - ctrl.clearCeil) / 0.065, 0.0, 1.0) : 0.0;
     const isProwl = ctrl.skill === 'prowl' || ceilCrouch > 0.35;
     const stepZRaw = ctrl.frontStepMaxZ ?? (ctrl.tofMinFront < 0.22 ? 0.055 : 0.0);
@@ -305,8 +338,8 @@ export class CadHexapodController {
         } else {
           inSwing = true;
           const u = (legPhase - 0.5) / 0.5;
-          sinU = Math.sin(u * Math.PI);
-          strideAlpha = Math.cos(u * Math.PI);
+          sinU = swingLift(u);
+          strideAlpha = 1.0 - 2.0 * quinticSmooth(u);
           liftZ = (stepHeight + legStepUp) * sinU;
           if (legStepUp > 0.018) {
             extraFwdX = (i < 2 ? 0.018 : 0.012) * sinU;
@@ -342,10 +375,11 @@ export class CadHexapodController {
 
       const imuDz = clamp(nomX * Math.sin(pitch) * 0.35 - nomY * Math.sin(roll) * 0.45, -0.018, 0.018);
       const threatTilt = isThreat ? -nomX * 0.14 : 0.0;
+      const dynamicBodyDz = clamp(-nomX * accelPitchFactor + nomY * turnBankFactor, -0.008, 0.008);
 
-      const fxTorso = nomX + offX;
-      const fyTorso = nomY + offY;
-      const fzTorsoCenter = -standZ + liftZ + imuDz + threatTilt + this.meta.foot_radius_m;
+      const fxTorso = nomX + offX + idleSwayX;
+      const fyTorso = nomY + offY + idleSwayY;
+      const fzTorsoCenter = -standZ + liftZ + imuDz + threatTilt + idleBreathZ + dynamicBodyDz + this.meta.foot_radius_m;
 
       const dx = fxTorso - leg.yaw_x_m;
       const dy = fyTorso - leg.yaw_y_m;

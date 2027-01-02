@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/spider_lab_blender_showcase.gif" alt="Spider Lab 1:1 CAD Hexapod — Blender Cycles & Physics Showcase" width="520" />
+<img src="docs/media/spider_lab_blender_showcase.gif" alt="Spider Lab 1:1 Stealth Brutalism CAD — Blender 5.3 Cycles OptiX Showcase" width="600" />
 
 # 🕷️ Spider Lab — 18-DOF Hexapod Simulation & CAD-to-RL Workflow
 
@@ -18,6 +18,7 @@
 [3D Web Infrastructure](#-3d-interactive-web-infrastructure-appsweb_demo) ·
 [System Architecture](#️-end-to-end-system-architecture) ·
 [CAD & 5-Gate Pipeline](#-hardware-morphologies-parametric-cad--5-gate-fail-closed-pipeline) ·
+[FEA Structural Strength](#️-structural-strength--calculix-fea-verification-fdm-petg) ·
 [Locomotion & BAM v3](#-hierarchical-locomotion-bam-v3-physics--reactive-reflex-stack) ·
 [Rust Runtime](#-fail-closed-rust-hardware-runtime-runtime_rust) ·
 [Benchmarks](#-verified-benchmarks--golden-parity) ·
@@ -36,7 +37,7 @@
 
 **Spider Lab** is a contract-first hexapod simulation and CAD-to-RL workflow built around four connected modules:
 
-1. **3D Interactive Browser Infrastructure ([apps/web_demo/](apps/web_demo/))** — A zero-server **MuJoCo 3.17 WASM + Three.js** physics simulator running 1:1 CAD geometries directly in the browser, complete with an **18-Joint Servo Lab**, live **VL53L8CX ToF & 2D SLAM + A\*** HUD, **8 USAR/parkour arenas**, an interactive **Presentation Deck**, an **Executive BOM** viewer, an **Interactive Engineering Guide**, and a **Car-Mechanic-Style 3D CAD Teardown & Assembly Inspector** (`cad_mechanic.html`).
+1. **3D Interactive Browser Infrastructure ([apps/web_demo/](apps/web_demo/))** — A zero-server **MuJoCo 3.17 WASM + Three.js** physics simulator running 1:1 **Stealth Brutalism** CAD geometries directly in the browser, complete with an **18-Joint Servo Lab**, live **VL53L8CX ToF & 2D SLAM + A\*** HUD, **8 USAR/parkour arenas**, an interactive **Presentation Deck**, an **Executive BOM** viewer, an **Interactive Engineering Guide**, a **Car-Mechanic-Style 3D CAD Teardown & Assembly Inspector** (`cad_mechanic.html`, **81 interactive parts**), and the **MINI-04** 4-legged companion simulator (`mini04.html`).
 2. **Single-Blueprint CAD-to-Sim Pipeline ([cad/](cad/), [robots/bundles/](robots/bundles/))** — A single `blueprint.yaml` drives watertight STLs, `180×180 mm` / `220×220 mm` print-bed layouts, 1:1 MuJoCo XMLs, BOM CSVs, and LEGO-style illustrated assembly manuals, all enforced by **ADR 0004's 5 fail-closed contract gates**.
 3. **Hierarchical Multi-Skill RL, BAM v3 & Reactive Reflexes ([packages/](packages/))** — A 10 Hz high-level ToF/vision navigator paired with 50 Hz specialist skills (`walk`, `wallclimb`, `squeeze`, `descent`, `righting`, `prowl`, `threat`), realistic **BAM v3** actuator/backlash/voltage-sag physics, a live **Weight-Space Surgery Lab**, and a 5-stage reactive fall-prevention & climbing reflex stack.
 4. **Fail-Closed Rust Runtimes ([spider_rs/](spider_rs/) & [runtime_rust/](runtime_rust/))** — A standalone, Linux-free **`#![no_std]` ESP32-S3 + Windows Host stack ([spider_rs/](spider_rs/))** featuring real STS3215 Protocol 1.0 I/O, Dense + GRU `.spol` inference, ToF/IMU/foot filters, slew-rate & thermal hysteresis protection, rate-limited blackbox logging, USB-CDC 1:1 MuJoCo mirroring, and ESP32-S3 Wi-Fi + A/B OTA, alongside the original `runtime_rust/` daemon workspace.
@@ -45,19 +46,19 @@
 
 ## 📖 Illustrated LEGO-Style Assembly & Wiring Guide
 
-Every printable component is designed around solder-free M3 nut pockets, internal color-coded power/UART/I2C wire channels, `Ø14 mm` coxa flex-cable pockets, and snap-fit femur spine wire bridges. *(Digitally verified in CAD; physical 3D-print tolerance calibration is pending.)*
+Every printable component follows the **Stealth Brutalism** industrial design language (`#363D48` matte carbon + `#222730` dark anodized gunmetal rings, crisp `45°` chamfers, flush rear `KCD1-101` power switch + `USB-C` access, tool-less `14_LIPO_SNAP_DOOR`), built around solder-free M3 nut pockets, internal color-coded power/UART/I2C wire channels, `Ø14 mm` coxa flex-cable pockets, and snap-fit femur spine wire bridges. *(Digitally verified in CAD & CalculiX FEA; physical 3D-print tolerance calibration is pending.)*
 
 - 📖 Full Assembly & Wiring Manual: [docs/ASSEMBLY_GUIDE.md](docs/ASSEMBLY_GUIDE.md) ([Bundle Edition](robots/bundles/hexapod_compact/release/manual/KURULUM_KITAPCIGI.md)) · Bill of Materials: [BOM.csv](robots/bundles/hexapod_compact/release/manual/BOM.csv)
 
 <div align="center">
-<img src="cad/renders/compact_exploded_internals.png" alt="Full Robot & Exploded Internals (Current 1:1 CAD)" width="820" />
+<img src="cad/renders/compact_exploded_internals.png" alt="Full Robot and Exploded Internals — Stealth Brutalism 1:1 CAD" width="820" />
 </div>
 
 <br />
 
-| 1:1 CAD Hero | Front Visor & 3×3 LED Eyes | 3-DOF Leg Clamshell |
+| 1:1 CAD Hero (Stealth Brutalism) | Front Visor & 3×3 LED Eyes | 3-DOF Leg Clamshell |
 | :---: | :---: | :---: |
-| <img src="cad/renders/compact_hero_3_4.png" alt="1:1 CAD Hero" width="275" /> | <img src="cad/renders/compact_front_visor.png" alt="Front Visor and 3x3 LED Eyes" width="275" /> | <img src="cad/renders/compact_leg_detail.png" alt="3-DOF Leg Clamshell" width="275" /> |
+| <img src="cad/renders/compact_hero_3_4.png" alt="Stealth Brutalism 1:1 CAD Hero" width="275" /> | <img src="cad/renders/compact_front_visor.png" alt="Front Visor and 3x3 LED Eyes" width="275" /> | <img src="cad/renders/compact_leg_detail.png" alt="3-DOF Leg Clamshell" width="275" /> |
 
 ---
 
@@ -65,25 +66,23 @@ Every printable component is designed around solder-free M3 nut pockets, interna
 
 The browser runtime is a full engineering cockpit—not a passive viewer. Every joint angle, foot contact, LiDAR/ToF ray, and neural network forward pass executes client-side with **zero backend dependencies**, using direct client-side MLP inference (plus an optional Two-Brain Parkour orchestrator, snag reflex, and experimental weight-space lab).
 
-### Live 3D Simulator Showcase
+### Stealth Brutalism CAD Motion Showcase (Blender 5.3 Cycles OptiX)
 
-<div align="center">
-<img src="docs/media/spider_lab_live_demo.gif" alt="Live 3D MuJoCo WASM + Three.js Simulator (Current 1:1 CAD)" width="520" />
-</div>
+Rendered directly from `apps/web_demo/public/assets/hexapod_cad/hexapod_cad_compact.glb` (`960×540`, Cycles OptiX, 32 samples, world-pinned IK gait verified at `0.000 mm` max IK error and `5.65 mm` min belly clearance):
 
-<br />
-
-| Rubble & Debris Traversal (Current 1:1 CAD) | Low-Clearance Tunnel Crawl |
+| Front Visor Boot-Up & 3×3 LED Eyes | World-Pinned Tripod Gait Walk |
 | :---: | :---: |
-| <img src="docs/media/sim_rocks_current.png" alt="Rubble and Debris Traversal" width="380" /> | <img src="docs/media/sim_tunnel_current.png" alt="Low-Clearance Tunnel Crawl" width="380" /> |
-| **Stairs Descent & Goal Approach** | **Head-On Visor & Gait Stability** |
-| <img src="docs/media/sim_stairs_current.png" alt="Stairs Descent" width="380" /> | <img src="docs/media/sim_headon_current.png" alt="Head-On Visor and Gait" width="380" /> |
+| <img src="docs/media/stealth_shot1_visor_boot.png" alt="Stealth Brutalism Front Visor Boot-Up" width="380" /> | <img src="docs/media/stealth_shot2_tripod_walk.png" alt="World-Pinned Tripod Gait Walk" width="380" /> |
+| **Rear `KCD1-101` Switch & `USB-C` Orbit** | **Hero 3/4 Stance & R1 Salute** |
+| <img src="docs/media/stealth_shot3_rear_kcd1_orbit.png" alt="Rear KCD1-101 Switch and USB-C Orbit" width="380" /> | <img src="docs/media/stealth_shot4_hero_salute.png" alt="Hero 3/4 Stance and R1 Salute" width="380" /> |
 
-### Four Bundled Interactive Web Interfaces
+### Six Bundled Interactive Web Interfaces
 
 | Route | Source | Purpose |
 | :--- | :--- | :--- |
 | `/` | [index.html](apps/web_demo/index.html) | **1:1 CAD MuJoCo WASM + Three.js Physics & Policy Simulator** with live 50 Hz telemetry & control |
+| `/cad_mechanic.html` | [cad_mechanic.html](apps/web_demo/cad_mechanic.html) | **3D CAD Mechanic Teardown & Motion Inspector** (**81 interactive parts**, dependency checks & X-ray view) |
+| `/mini04.html` | [mini04.html](apps/web_demo/mini04.html) | **MINI-04 Companion Simulator** — cute 4-legged `MG90S` desktop quadruped |
 | `/presentation.html` | [presentation.html](apps/web_demo/presentation.html) | **Interactive Engineering Presentation Deck** with clickable hardware hotspots & animated system flows |
 | `/summary.html` | [summary.html](apps/web_demo/summary.html) | **Executive Summary & Hardware BOM Viewer** |
 | `/webinar.html` | [webinar.html](apps/web_demo/webinar.html) | **Interactive Engineering Guide** |
@@ -163,16 +162,25 @@ flowchart TB
 
 | Platform | DOF | Chassis (`L×W×H`) | Link Lengths (`Coxa/Femur/Tibia`) | Compute & Power | Actuators & Sensors | Print Bed & Materials |
 | :--- | :---: | :--- | :--- | :--- | :--- | :--- |
-| **[hexapod_compact](robots/bundles/hexapod_compact/blueprint.yaml)** | 18 | `180×128×40.8 mm` | `54 / 70 / 92 mm` | ESP32-S3 DevKitC-1 · 3S `1500 mAh` LiPo | 18× STS3215 12V Dual-UART (`2.94 N·m`), `6× VL53L8CX ToF` in live web sim (`2×` front in v1 blueprint), MPU6050, MLX90640 Thermal, OV2640 Cam, TCA9548A Mux | `180×180 mm` bed · PETG + TPU 95A feet |
+| **[hexapod_compact](robots/bundles/hexapod_compact/blueprint.yaml)** | 18 | `180×128×40.8 mm` (`180.0×129.6×38.9 mm` lower hull) | `54 / 70 / 92 mm` | ESP32-S3 DevKitC-1 · 3S `1500 mAh` LiPo (`1904.9 g` est.) | 18× STS3215 12V Dual-UART (`2.94 N·m`), `6× VL53L8CX ToF` in live web sim (`2×` front in v1 blueprint), MPU6050, MLX90640 Thermal, OV2640 Cam, TCA9548A Mux | `180×180 mm` bed · PETG + TPU 95A feet |
 | **[hexapod_pi5](robots/bundles/hexapod_pi5/blueprint.yaml)** | 18 | `206×161×40.8 mm` | `55 / 82 / 100 mm` | Raspberry Pi 5 + Active Cooler · 3S `2200 mAh` LiPo | 18× STS3215 12V Dual-UART (`2.94 N·m`), `6× VL53L8CX ToF` in live web sim (`2×` front in v1 blueprint), MPU6050, MLX90640 Thermal, RPi Wide Cam, TCA9548A Mux | `220×220 mm` bed · PETG + TPU 95A feet |
 
 *Legacy simulation-only MJCF archetypes ([octopod_8leg](robots/octopod_8leg/robot.yaml) 24-DOF and [quadruped_8dof](robots/quadruped_8dof/robot.yaml) 8-DOF) also remain in the repository for schema and Curriculum DAgger regression tests.*
 
+### Stealth Brutalism Design Language & 4-Gate Mechanical CI
+
+- **Industrial Design Language:** `#363D48` matte carbon shell + `#222730` dark anodized gunmetal rings, `45°` structural chamfers, flush rear `KCD1-101` power switch + `USB-C` panel access, tool-less `14_LIPO_SNAP_DOOR`, rear-down `02_VISOR_POD` (`2.57%` overhang), and `03B_BUS_SHELF` (`2.30%` overhang).
+- **4-Gate Mechanical CI (Compact Edition):**
+  - **Watertight & Bed Fit:** `16/16` watertight STLs, all plates within `180×180 mm` bed bounds (`min_z = 0.0 mm`).
+  - **Fastener Engagement:** `97.4%–100.0%` fastener wall engagement across clamshells and brass insert bosses.
+  - **Clash & Kinematics:** `0.00 mm³` static interference, `0` ghost pushrods.
+  - **100% BOM Parity (`1904.9 g` est. total mass):** `4× M3×25`, `12× M3×40`, `18× M3×45`, `12× M3×22`, `6× M3×16`, `48` DIN 934 M3 nuts, `29` brass heat-set inserts (`4× M3` + `25× M2.5`), `97` M2.5 screws, `12` M2 screws.
+
 ### CAD Hardware Visual Gallery
 
-| 1:1 CAD Hero | Tachikoma Front Visor | Exploded Internals | Leg Clamshell Mechanism |
+| 1:1 CAD Hero | Front Visor & 3×3 LEDs | Exploded Internals | Leg Clamshell Mechanism |
 | :---: | :---: | :---: | :---: |
-| <img src="cad/renders/compact_hero_3_4.png" alt="Compact Hero" width="210" /> | <img src="cad/renders/compact_front_visor.png" alt="Tachikoma Front Visor" width="210" /> | <img src="cad/renders/compact_exploded_internals.png" alt="Exploded Internals" width="210" /> | <img src="cad/renders/compact_leg_detail.png" alt="Leg Detail" width="210" /> |
+| <img src="cad/renders/compact_hero_3_4.png" alt="Compact Hero" width="210" /> | <img src="cad/renders/compact_front_visor.png" alt="Front Visor and 3x3 LEDs" width="210" /> | <img src="cad/renders/compact_exploded_internals.png" alt="Exploded Internals" width="210" /> | <img src="cad/renders/compact_leg_detail.png" alt="Leg Detail" width="210" /> |
 
 <details>
 <summary><b>📖 Print Plates, Wiring Schematic & 18-Servo ID Map (Click to Expand)</b></summary>
@@ -193,6 +201,32 @@ No CAD bundle can be sealed or deployed to hardware unless all five gates pass s
 3. **Gate 3 — 1:1 MuJoCo + BAM Physics:** Enforces static tilt $\le 2.5^\circ$, `2.94 N·m` torque limit, `22 mm` step-climb clearance, `200`-pose self-collision check, and `12.0 V → 10.2 V` voltage-sag survival.
 4. **Gate 4 — Assembly Manual & BOM Integrity:** Verifies `KURULUM_KITAPCIGI.html`, `.md`, `BOM.csv`, and every referenced render image exist on disk.
 5. **Gate 5 — Golden Parity & Cryptographic Seal:** Enforces `< 1e-5` Python/JS/Rust inference parity and seals all artifact hashes into `bundle.seal.json`.
+
+---
+
+## 🛡️ Structural Strength — CalculiX FEA Verification (FDM PETG)
+
+Linear-static finite-element verification executed with **CalculiX `ccx 2.20`** and **Gmsh `4.13.1`** using quadratic **`C3D10` tetrahedra** (`0.0%` force equilibrium error across all load cases). Conservative isotropic FDM PETG properties: **`E = 2100 MPa`**, **`ν = 0.38`**, **`ρ = 1270 kg/m³`**, and conservative yield limit **`30 MPa`**.
+
+### Before → After Reinforcement Results
+
+| Part | Load Case | Peak Stress (Before → After) | Max Deflection (Before → After) | Safety Factor (Before → After) | Basis |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **`11_TIBIA_L`** | `25 N` Y | `88.97 → 19.53 MPa` | `4.88 → 0.74 mm` | **`0.67 → 3.07`** | 2-half shared |
+| **`11_TIBIA_L`** | `50 N` Y | `161.88 → 28.70 MPa` | `9.68 → 1.47 mm` | **`0.37 → 2.09`** | 2-half shared |
+| **`08_FEMUR_L`** | `25 N` Y | `38.94 → 22.91 MPa` | `1.89 → 1.51 mm` | **`1.54 → 2.62`** | 2-half shared |
+| **`06_COXA_BOT`** | `25 N` Z | `49.35 → 17.35 MPa` | `1.49 → 0.52 mm` | **`1.22 → 3.46`** | 2-half shared |
+| **`01_CH_LOWER`** | `50 N` Z | **`6.65 MPa`** | **`0.23 mm`** | **`4.51`** | Single piece |
+
+### Verified CalculiX Von Mises Contour Plots
+
+| `11_TIBIA_L` — `25 N` Y (After) | `08_FEMUR_L` — `25 N` Y (After) |
+| :---: | :---: |
+| <img src="docs/media/fea_tibia_25n_after.png" alt="CalculiX FEA Contour — 11_TIBIA_L 25N Y After" width="390" /> | <img src="docs/media/fea_femur_25n_after.png" alt="CalculiX FEA Contour — 08_FEMUR_L 25N Y After" width="390" /> |
+| **`06_COXA_BOT` — `25 N` Z (After)** | **`01_CH_LOWER` — `50 N` Z (Single Piece)** |
+| <img src="docs/media/fea_coxa_25n_after.png" alt="CalculiX FEA Contour — 06_COXA_BOT 25N Z After" width="390" /> | <img src="docs/media/fea_chassis_50n.png" alt="CalculiX FEA Contour — 01_CH_LOWER 50N Z" width="390" /> |
+
+> *Note: Peak stress numbers in the table are evaluated from full `C3D10` solver extrema (used for conservative SF calculations). Contour plot color bars (`8.22`, `19.0`, `10.9`, `4.99 MPa`) use element-averaged shading scales so bulk load paths remain legible.* *(Digital FEA only; anisotropic FDM layer adhesion must still be confirmed on physical prints.)*
 
 ---
 
@@ -291,7 +325,8 @@ npm run web:dev
 ```
 Once Vite starts, open:
 - `http://localhost:5173/` — 3D MuJoCo WASM + Three.js Simulator
-- `http://localhost:5173/cad_mechanic.html` — Interactive 3D CAD Teardown, Dependency Check & Live Joint Motion Inspector
+- `http://localhost:5173/cad_mechanic.html` — Interactive 3D CAD Teardown (**81 interactive parts**), Dependency Check & Live Joint Motion Inspector
+- `http://localhost:5173/mini04.html` — **MINI-04** Cute 4-Legged `MG90S` Companion Simulator
 - `http://localhost:5173/presentation.html` — Interactive Engineering Presentation Deck
 - `http://localhost:5173/summary.html` — Executive Summary & Hardware BOM
 - `http://localhost:5173/webinar.html` — Interactive Engineering Guide

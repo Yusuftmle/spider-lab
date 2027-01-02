@@ -14,6 +14,7 @@ import trimesh
 from .components import (
     SERVO,
     build_electronics_proxies,
+    load_mlx90640_layers,
     load_normalized_sts3215,
     sts3215_cable_keepout,
 )
@@ -77,14 +78,15 @@ def gate_2_fastener_perpendicularity(cfg) -> List[str]:
         ("bus_shelf_foot", ch["bus_bridge"], (45.2, 10.5, sled_bot_z + 3.5), (0, 0, 1)),
         ("bus_shelf_rear", ch["bus_bridge"], (29.5, -14.0, sled_bot_z + 3.5), (0, 0, 1)),
         ("sled_bus_mount", ch["brain_tray"], (45.2, 10.5, sled_bot_z + 1.2), (0, 0, 1)),
-        ("visor_lock", ch["visor_pod"], (nose_x - 2.0, 24.0, -16.5), (0, 0, 1)),
+        ("visor_lock", ch["visor_pod"], (nose_x - 3.8, 24.0, -16.5), (0, 0, 1)),
+        ("visor_lock_ch", ch["chassis_lower"], (nose_x - 3.8, 24.0, -19.1), (0, 0, 1)),
         ("coxa_m3", coxa["coxa_top"], (16.0, 13.5, 19.5), (0, 0, 1)),
         ("femur_m3", femur["femur_l"], (14.5, 19.95, 13.4), (0, 1, 0)),
         ("tibia_m3_top", tibia["tibia_l"], (34.0, 11.1, 0.0), (0, 1, 0)),
         ("tibia_m3_bot", tibia["tibia_l"], (48.5, 11.1, 0.0), (0, 1, 0)),
     ]
     for label, part, pt, axis in probes:
-        # Check solid ring around hole (r_in=1.9, r_out=3.0) has uniform material (>= 85% of ideal ring volume)
+        # Check solid ring around hole (r_in=1.85, r_out=3.0) has >= 90% wall engagement per Gate 2 DFM spec.
         ring = bd.Cylinder(3.0, 1.6) - bd.Cylinder(1.85, 2.2)
         if axis == (0, 1, 0):
             ring = ring.rotate(bd.Axis.X, 90.0)
@@ -92,10 +94,11 @@ def gate_2_fastener_perpendicularity(cfg) -> List[str]:
         ideal_vol = ring.volume
         actual_vol = _intersect_vol(part, ring)
         ratio = actual_vol / ideal_vol if ideal_vol > 0 else 0.0
-        ok = ratio >= 0.70
-        print(f"  {'PASS' if ok else 'FAIL'} {label:18s} wall_engagement={ratio*100:5.1f}%")
+        ok = ratio >= 0.90
+        flag = "" if ok else "  <-- BELOW 90% MIN ENGAGEMENT"
+        print(f"  {'PASS' if ok else 'FAIL'} {label:18s} wall_engagement={ratio*100:5.1f}%{flag}")
         if not ok:
-            failures.append(f"Gate2:{label}({ratio:.2f})")
+            failures.append(f"Gate2:{label}({ratio*100:.1f}%<90%)")
     return failures
 
 
@@ -113,6 +116,12 @@ def gate_3_static_interference(cfg) -> List[str]:
     hip_plug = plug.rotate(bd.Axis.X, -90.0).translate((cfg.coxa_len_mm, 0.0, 0.0))
     knee_plug = plug.rotate(bd.Axis.X, -90.0).translate((cfg.femur_len_mm, 0.0, 0.0))
 
+    vis_map = {vname: vsh for vname, vsh, _, _ in elec.get("_visual_layers", [])}
+    door_open_core = bd.Compound(list(
+        ch["lipo_door"].translate((-8.0, 0.0, 0.0)).intersect(
+            bd.Box(77.0, 44.0, 3.0).translate((0.1, 0.0, -18.8))
+        )
+    ))
     pairs = [
         ("bus_bridge <-> tca9548a_mux", ch["bus_bridge"], elec["tca9548a_mux"]),
         ("bus_bridge <-> brain_pcb", ch["bus_bridge"], elec["brain_pcb"]),
@@ -124,7 +133,13 @@ def gate_3_static_interference(cfg) -> List[str]:
         ("lipo_3s <-> chassis_lower", elec["lipo_3s"], ch["chassis_lower"]),
         ("lipo_3s <-> lipo_door", elec["lipo_3s"], ch["lipo_door"]),
         ("lipo_3s <-> brain_tray", elec["lipo_3s"], ch["brain_tray"]),
+        ("lipo_body <-> lipo_door", vis_map["elec_lipo_body"], ch["lipo_door"]),
+        ("lipo_xt60 <-> lipo_door", vis_map["elec_lipo_xt60"], ch["lipo_door"]),
+        ("lipo_jst <-> lipo_door", vis_map["elec_lipo_jst"], ch["lipo_door"]),
+        ("lipo_xt60 <-> chassis_lower", vis_map["elec_lipo_xt60"], ch["chassis_lower"]),
+        ("lipo_jst <-> chassis_lower", vis_map["elec_lipo_jst"], ch["chassis_lower"]),
         ("lipo_door <-> chassis_lower", ch["lipo_door"], ch["chassis_lower"]),
+        ("lipo_door_open <-> chassis", door_open_core, ch["chassis_lower"]),
         ("skid_rails <-> chassis_lower", ch["skid_rails"], ch["chassis_lower"]),
         ("skid_rails <-> lipo_door", ch["skid_rails"], ch["lipo_door"]),
         ("lipo_3s <-> skid_rails", elec["lipo_3s"], ch["skid_rails"]),
@@ -155,7 +170,28 @@ def gate_3_static_interference(cfg) -> List[str]:
     pairs.extend([
         ("visor_leds <-> tof_front_l", visor_leds_comp, elec["tof_front_l"]),
         ("visor_leds <-> tof_front_r", visor_leds_comp, elec["tof_front_r"]),
+        ("femur_spine <-> femur_plates", femur["femur_spine"], femur["femur_plates"]),
     ])
+    mlx_step_layers = load_mlx90640_layers()
+    if mlx_step_layers:
+        mlx_vis_parts = [vsh for vname, vsh in vis_map.items() if vname.startswith("elec_cam_mlx90640_")]
+        if mlx_vis_parts:
+            mlx_real_step = bd.Compound(mlx_vis_parts)
+        else:
+            dome_len_c = min(cfg.chassis_total_length_mm - 18.0, cfg.bay_length_mm + 44.0)
+            mlx_bx = dome_len_c / 2.0 - 1.5
+            mlx_real_step = bd.Compound([sh.translate((mlx_bx - 2.6, 0.0, +27.5)) for _, sh, _ in mlx_step_layers])
+        pairs.append(("chassis_top <-> mlx90640_step", ch["chassis_top"], mlx_real_step))
+    else:
+        print("  FAIL chassis_top <-> mlx90640_step    missing real MLX90640 STEP")
+        failures.append("Gate3:mlx90640_step_missing")
+    if "elec_usbc_extension" in vis_map:
+        pairs.extend([
+            ("usbc_ext <-> chassis_lower", vis_map["elec_usbc_extension"], ch["chassis_lower"]),
+            ("usbc_ext <-> brain_tray", vis_map["elec_usbc_extension"], ch["brain_tray"]),
+        ])
+    if "elec_cam_ov2640_fpc" in vis_map:
+        pairs.append(("ov2640_fpc <-> visor_pod", vis_map["elec_cam_ov2640_fpc"], ch["visor_pod"]))
     nose_x = cfg.chassis_total_length_mm / 2.0
     tof_y_ci = 19.2 if cfg.preset != "pi5" else 23.2
     for side_key, side_s in (("l", +1.0), ("r", -1.0)):

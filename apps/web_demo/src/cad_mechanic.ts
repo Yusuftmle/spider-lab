@@ -320,11 +320,12 @@ const diagLedMats = new Map<string, THREE.MeshStandardMaterial>();
 const visorStartMs = performance.now();
 
 async function init(): Promise<void> {
-  const raw = await fetch('/assets/hexapod_cad/hexapod_mechanic_manifest.json').then((r) => r.json() as Promise<Record<string, any>>);
+  const v = Date.now();
+  const raw = await fetch(`/assets/hexapod_cad/hexapod_mechanic_manifest.json?v=${v}`).then((r) => r.json() as Promise<Record<string, any>>);
   const kinObj = (raw._kinematics ?? {}) as Record<string, LegKin>;
   for (const [lk, kv] of Object.entries(kinObj)) kinematics.set(lk, kv);
 
-  const gltf = await new GLTFLoader().loadAsync('/assets/hexapod_cad/hexapod_mechanic_parts.glb');
+  const gltf = await new GLTFLoader().loadAsync(`/assets/hexapod_cad/hexapod_mechanic_parts.glb?v=${v}`);
   scene.add(gltf.scene);
 
   for (const [key, meta] of Object.entries(raw)) {
@@ -353,6 +354,21 @@ async function init(): Promise<void> {
           m.material = dMat;
           m.castShadow = false;
           diagLedMats.set(m.name, dMat);
+        } else if (
+          !key.startsWith('elec_') &&
+          !key.startsWith('brass_inserts_') &&
+          !Array.isArray(m.material) &&
+          (m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial
+        ) {
+          const stdMat = m.material as THREE.MeshStandardMaterial;
+          const c = stdMat.color;
+          if (c && c.r > 0.65 && c.g > 0.42 && c.b < 0.30) {
+            const darkRing = stdMat.clone();
+            darkRing.color.setHex(0x222730);
+            darkRing.metalness = 0.52;
+            darkRing.roughness = 0.34;
+            m.material = darkRing;
+          }
         }
         meshes.push(m);
         origMaterials.set(m, m.material);

@@ -137,9 +137,12 @@ def render_manual_plates(
         item for item in exp_wiring.groups
         if item[0] in (
             "chassis_lower", "visor_pod", "chassis_top", "brain_tray", "bus_bridge",
-            "lipo_3s", "brain_pcb", "wire_i2c", "wire_power", "wire_ch1_left", "wire_ch2_right",
+            "lipo_3s", "brain_pcb", "wire_i2c", "wire_power", "wire_gnd", "wire_uart",
+            "wire_ch1_left", "wire_ch2_right",
             "titanium_lower_trim", "chrome_lower_trim", "gold_lower_trim", "cyan_lower_optics",
             "amber_optics", "dark_optics", "chrome_lid_fasteners", "servos_yaw",
+            "brass_inserts_lower", "brass_inserts_visor",
+            "brass_inserts_tray", "brass_inserts_shelf", "fasteners_tray", "fasteners_shelf",
         ) or item[0].startswith("elec_")
     ]
     p03 = manual_renders / f"{preset}_manual_03_visor_and_brain_sled.png"
@@ -246,28 +249,34 @@ def _compute_bom_rows(
         batt_id = "lipo_3s_2200mah_xt60" if preset == "pi5" else "lipo_3s_1500mah_xt60"
         bus_adapter_id = "waveshare_bus_adapter_a"
         sensors_list = [
-            {"model": "vl53l8cx_tof", "count": 2},
-            {"model": "mpu6050_gy521", "count": 1},
-            {"model": "tca9548a_mux", "count": 1},
-            {"model": "ubec_5v_3a", "count": 1},
-            {"model": "mlx90640_thermal", "count": 1},
-            {"model": "ov2640_cam", "count": 1},
+            {"model": "vl53l8cx_tof", "count": 5, "bus": "i2c_mux (0x29 @ TCA9548A 0x70 ch0–4)"},
+            {"model": "mpu6050_gy521", "count": 1, "bus": "i2c_main (0x68)"},
+            {"model": "tca9548a_mux", "count": 1, "bus": "i2c_main (0x70, 8-kanal mux)"},
+            {"model": "ubec_5v_3a", "count": 1, "bus": "5V ray (yük ≤ 2.0 A, LED ≤ %30)"},
+            {"model": "mlx90640_thermal", "count": 1, "bus": "i2c_mux/main (0x33)"},
+            {"model": "ov2640_cam", "count": 1, "bus": "i2c SCCB (0x30) / DVP"},
         ]
         struct_mat = "Düz PETG (Karbonsuz)"
         flex_mat = "TPU 95A"
 
     ctrl_name = CONTROLLERS[ctrl_id].display_name if ctrl_id in CONTROLLERS else ctrl_id
     batt_name = BATTERIES[batt_id].display_name if batt_id in BATTERIES else batt_id
+    if batt_id == "lipo_3s_1500mah_xt60" and "25C" not in batt_name:
+        batt_name = f"{batt_name} (≥25C–35C)"
     adapter_name = BUS_ADAPTERS[bus_adapter_id].display_name if bus_adapter_id in BUS_ADAPTERS else bus_adapter_id
     servo_name = SERVOS[servo_model].display_name if servo_model in SERVOS else servo_model
     needs_passive = SERVOS[servo_model].requires_passive_horn if servo_model in SERVOS else True
     has_coxa = "06_COXA_BOT" in parts
 
-    m3_x10_qty = 4 + num_legs * (4 if has_coxa else 2)  # Kapak + Coxa/Tibia birleşimi
-    m3_x40_qty = num_legs * 3
-    m3_x12_qty = num_legs
-    m3_nut_qty = m3_x10_qty + m3_x40_qty
-    m25_qty = servo_total * 4 + 12
+    m3_x25_qty = 4                                      # 04_CH_TOP_LID (4x M3 brass heat-set insert'e girer)
+    m3_x40_qty = num_legs * 2 if has_coxa else 0        # Coxa iki-yarım kapak kilidi
+    m3_x45_qty = num_legs * 3                           # Femur iki-yarım kapak kilidi
+    m3_x22_qty = num_legs * 2                           # Tibia iki-yarım kapak kilidi
+    m3_x16_qty = num_legs                               # Tibia/ayak ucu eksenel kilit
+    m3_nut_qty = m3_x40_qty + m3_x45_qty + m3_x22_qty + m3_x16_qty  # 48 (42 bacak + 6 ayak ucu; üst kapak pirinç insertlü)
+    m25_qty = servo_total * 4 + 25                      # 72 aktif horn + 3 M2.5×12 raf + 22 insert montaj = 97
+    m2_qty = 12                                         # 2 ESP32 + 4 UBEC + 2 MPU6050 + 2 Mux + 2 arka USB-C flanş
+    insert_total_qty = 29                               # 4× M3 (üst kapak) + 25× M2.5 (12 yaw, 4 kızak, 2 vizör, 3 raf, 4 Waveshare)
 
     rows: List[Dict[str, Any]] = [
         {"category": "Filament", "item": f"{struct_mat} (Gövde, Kapak, Bacaklar)", "qty": f"{round(petg_g, 1)} g", "spec": "0.4mm nozul, 4-5 duvar, %35 Gyroid, PLA YASAK", "source": "Plate_00..03"},
@@ -280,21 +289,42 @@ def _compute_bom_rows(
         rows.append({"category": "Mekanik", "item": "Passive_Horn_01 Karşı Yatak Diski", "qty": passive_qty, "spec": "Ø20.0 × 3.1 mm", "source": passive_src})
 
     rows.extend([
-        {"category": "Bağlantı", "item": "M3×10 mm İmbus Cıvata", "qty": m3_x10_qty, "spec": "Üst kapak + bacak birleşimi", "source": "04_CH_TOP_LID / Bacaklar"},
-        {"category": "Bağlantı", "item": "M3×40 mm İmbus Cıvata", "qty": m3_x40_qty, "spec": "Femur/Üst bacak çift kapak kilidi", "source": "08_FEMUR_L + 09_FEMUR_R"},
-        {"category": "Bağlantı", "item": "M3×12 mm İmbus Cıvata", "qty": m3_x12_qty, "spec": "Ayak ucu eksenel kilit", "source": "13_FOOT_TPU_CLAW"},
-        {"category": "Bağlantı", "item": "DIN 934 M3 Altıgen Somun", "qty": m3_nut_qty, "spec": "5.80 mm havyasız basma cebi", "source": "Tüm somun cepleri"},
-        {"category": "Bağlantı", "item": "M2.5×8 mm Vida", "qty": m25_qty, "spec": "Servo horn + kart kuleleri", "source": "Horn & 03_BRAIN_SLED"},
-        {"category": "Elektronik", "item": ctrl_name, "qty": 1, "spec": "Ana beyin kontrolcü", "source": "03_BRAIN_SLED"},
-        {"category": "Elektronik", "item": adapter_name, "qty": 1, "spec": "Çift UART seri servo sürücü", "source": "03B_BUS_SHELF"},
-        {"category": "Güç", "item": batt_name, "qty": 1, "spec": "Ana batarya paketi", "source": "01_CH_LOWER pil cebi"},
+        {"category": "Bağlantı", "item": "M3×25 mm İmbus Cıvata", "qty": m3_x25_qty, "spec": "Üst kapak kilidi (4× M3 pirinç insert)", "source": "04_CH_TOP_LID"},
+    ])
+    if m3_x40_qty > 0:
+        rows.append({"category": "Bağlantı", "item": "M3×40 mm İmbus Cıvata", "qty": m3_x40_qty, "spec": "Coxa çift kapak kilidi", "source": "06_COXA_BOT + 07_COXA_TOP"})
+    rows.extend([
+        {"category": "Bağlantı", "item": "M3×45 mm İmbus Cıvata", "qty": m3_x45_qty, "spec": "Femur/Üst bacak çift kapak kilidi", "source": "08_FEMUR_L + 09_FEMUR_R"},
+        {"category": "Bağlantı", "item": "M3×22 mm İmbus Cıvata", "qty": m3_x22_qty, "spec": "Tibia/Alt bacak çift kapak kilidi", "source": "11_TIBIA_L + 12_TIBIA_R"},
+        {"category": "Bağlantı", "item": "M3×16 mm İmbus Cıvata", "qty": m3_x16_qty, "spec": "Ayak ucu eksenel kilit (somunlu)", "source": "13_FOOT_TPU_CLAW"},
+        {"category": "Bağlantı", "item": "DIN 934 M3 Altıgen Somun", "qty": m3_nut_qty, "spec": "5.80 mm basma cebi (42 bacak + 6 ayak ucu)", "source": "Bacak ve ayak ucu cepleri"},
+        {"category": "Bağlantı", "item": "M2.5 Vida (Horn + Insert)", "qty": m25_qty, "spec": "72× aktif horn + 3× M2.5×12 raf + 22× gövde/kızak/vizör/Waveshare", "source": "Horn, 01_CH_LOWER, 02_VISOR_POD, 03/03B"},
+        {"category": "Bağlantı", "item": "M2 Vida", "qty": m2_qty, "spec": "ESP32 (2), UBEC (4), IMU (2), Mux (2), USB-C (2)", "source": "03_BRAIN_SLED & arka USB-C flanş"},
+        {"category": "Bağlantı", "item": "Pirinç Heat-Set Insert (M3 & M2.5)", "qty": insert_total_qty, "spec": "4× M3×5×4 + 25× M2.5×4×3.5 (havya gerekir)", "source": "01_CH_LOWER, 02_VISOR_POD, 03_BRAIN_SLED, 03B_BUS_SHELF"},
+        {"category": "Elektronik", "item": ctrl_name, "qty": 1, "spec": "Ana beyin (standart DevKitC-1 N16R8'de DVP yok)", "source": "03_BRAIN_SLED"},
+        {"category": "Elektronik", "item": adapter_name, "qty": 1, "spec": "1 paylaşılan half-duplex UART (2× 3-pin paralel)", "source": "03B_BUS_SHELF"},
+        {"category": "Güç", "item": batt_name, "qty": 1, "spec": "3S 1500mAh ≥25C–35C ana batarya paketi", "source": "01_CH_LOWER pil cebi"},
+        {"category": "Güç", "item": "Velcro Pil Kayışı", "qty": 2, "spec": "3S LiPo titreşimsiz sabitleme", "source": "01_CH_LOWER pil cebi"},
         {"category": "Güç", "item": "KCD1 Harici Güç Anahtarı (19×13 mm)", "qty": 1, "spec": "Acil dıştan kapatma", "source": "01_CH_LOWER arka duvar"},
         {"category": "Güç", "item": "XT60 Konnektör + Kablo Çifti", "qty": 1, "spec": "12V ana güç hattı", "source": "Arka XT60 tüneli"},
+        {"category": "Optik/LED", "item": "WS2812B-2020 Adreslenebilir LED", "qty": 18, "spec": "5V, parlaklık ≤ %30 (UBEC toplam < 2.0 A)", "source": "02_VISOR_POD ön şerit"},
+        {"category": "Optik/LED", "item": "940 nm IR-Pass Akrilik Cam (f1_front_glass)", "qty": 1, "spec": "VL53L8CX lazer geçişine uygun koyu cam", "source": "02_VISOR_POD ön pencere"},
+        {"category": "Kablo/Conta", "item": "USB-C Panel Uzatma Kablosu", "qty": 1, "spec": "Arka erişim → ESP32-S3 UART portu", "source": "01_CH_LOWER arka duvar"},
+        {"category": "Kablo/Conta", "item": "TPU Conta / Sızdırmazlık Şeridi", "qty": 1, "spec": "USB-C / şasi kenar contası", "source": "01_CH_LOWER / arka port"},
     ])
+    sensor_meta = {
+        "vl53l8cx_tof": ("I2C 0x29 — TCA9548A (0x70) ch0–4", "02_VISOR_POD (2× ön) + 04_CH_TOP_LID (2× yan, 1× tavan)"),
+        "mlx90640_thermal": ("I2C 0x33 — doğrudan veya mux", "04_CH_TOP_LID ön alnı (vizör içinde değil)"),
+        "mpu6050_gy521": ("I2C 0x68 — ana I2C0", "03_BRAIN_SLED"),
+        "tca9548a_mux": ("I2C 0x70 — 8-kanal mux (ch0–4 ToF)", "03_BRAIN_SLED"),
+        "ov2640_cam": ("I2C 0x30 (SCCB) / DVP (DevKitC-1 uyumsuz)", "02_VISOR_POD merkez"),
+        "ubec_5v_3a": ("5V 3A — yük ≤ 2.0 A (LED ≤ %30)", "03_BRAIN_SLED"),
+    }
     for sen in sensors_list:
         sid = sen["model"]
         sname = SENSORS[sid].display_name if sid in SENSORS else sid
-        rows.append({"category": "Sensör/Güç", "item": sname, "qty": int(sen["count"]), "spec": sen.get("bus", "I2C / SPI"), "source": "02_VISOR_POD / Kızak"})
+        default_spec, default_src = sensor_meta.get(sid, ("I2C / SPI", "02_VISOR_POD / Kızak"))
+        rows.append({"category": "Sensör/Güç", "item": sname, "qty": int(sen["count"]), "spec": sen.get("bus", default_spec), "source": default_src})
     return rows
 
 
@@ -486,10 +516,10 @@ def generate_manual_documents(
         desc = {
             "00_TEST_COUPON": "25 dk kalibrasyon test kuponu (ilk bunu bas!)",
             "01_CH_LOWER": "Ana alt tekne (`Yaw/Hip` yuvaları, kablo kanalları, USB-C, anahtar)",
-            "02_VISOR_POD": "Tak-çıkar ön sensör kartuşu (`ToF` + `MLX90640` + `OV2640`)",
+            "02_VISOR_POD": "Tak-çıkar ön sensör kartuşu (`2× ToF` + `OV2640` + `18× WS2812B` + `940 nm IR-pass cam`)",
             "03_BRAIN_SLED": "Altı tam kapalı yalıtımlı kızak (`ESP32-S3/Pi5`, `UBEC`, `Mux`, `IMU`)",
             "03B_BUS_SHELF": f"Üst `{adapter_label}` rafı",
-            "04_CH_TOP_LID": f"`{lid_mat}` `4× M3` hızlı açılır RF-dostu üst kapak",
+            "04_CH_TOP_LID": f"`{lid_mat}` `4× M3` RF-dostu üst kapak (ön alında `MLX90640`, yan/tavan `ToF`)",
             "05_SKID_RAILS": "Alt kırlangıç kızak rayları",
             "06_COXA_BOT": "Alt Coxa kapağı (`Ø20.5 Passive_Horn` yatağı + `M3` somun)",
             "07_COXA_TOP": "Üst Coxa kapağı (`Ø14 mm` kablo esneme cebi + `0°` çentik)",
@@ -541,9 +571,9 @@ def generate_manual_documents(
 
     md_lines += [
         "1. **Servolara ID Yaz:** Montajdan önce tüm servoları `Bus Servo Adapter` ile bilgisayara tek tek bağlayıp ID ata ve hepsini **`2048` (`0°` orta nokta)** konumuna getir!",
-        "2. **`M3` Altıgen Somunları Yerleştir (`4` köşe):** `01_CH_LOWER` üst flanşındaki **`5.80 mm` altıgen ceplere** elinle `M3` somunlarını bastır (havya gerekmez).",
-        "3. **Gövde Servolarını Tak:** Sol servolar `CH1-L`, sağ servolar `CH2-R` orta koridora bakacak şekilde yerleştir.",
-        "4. **Alt Tarafa LiPo + KCD1 Anahtar:** Pil yuvasından `Velcro` kayışı geçirip pili bağla; `XT60` ucunu arka şalter/sigorta boşluğundan (`SW/XT60`) çek.",
+        "2. **`29×` Pirinç Heat-Set Insert & `M3` Somun:** `01_CH_LOWER` (`4× M3` kapak + `12× M2.5` yaw + `4× M2.5` kızak), `02_VISOR_POD` (`2× M2.5`), `03_BRAIN_SLED` (`3× M2.5`) ve `03B_BUS_SHELF` (`4× M2.5`) yuvalarına havya ile pirinç insert yerleştir. Bacak ve ayak ucundaki `5.80 mm` ceplere `DIN 934 M3` somunları bastır (`48×` toplam somun: 42 bacak + 6 ayak ucu).",
+        "3. **Gövde Servolarını Tak:** Sol servolar `CH1-L`, sağ servolar `CH2-R` orta koridora bakacak şekilde yerleştir (`L1/R1` içe Yaw mekanik limiti **`-10°`** — `02_VISOR_POD`'a çarpmaması için).",
+        "4. **Alt Tarafa LiPo + KCD1 Anahtar:** `3S 1500mAh ≥25C–35C LiPo` için `2× Velcro` kayışı geçirip bağla; `XT60` ucunu arka şalter/sigorta boşluğundan (`SW/XT60`) çek.",
         "",
         "---",
         "",
@@ -551,16 +581,21 @@ def generate_manual_documents(
         "",
         f"![Ön Vizor ve Elektronik Kızak]({vtk_img('03_visor_and_brain_sled')})",
         "",
+        "> ⚠️ **UART / UBEC / I²C Mimari Notları:**",
+        "> - **`Waveshare Bus Servo Adapter (A)`:** İki adet 3-pin çıkışı **paralel bağlı tek paylaşılan half-duplex UART hattıdır** (bağımsız `UART1`/`UART2` değildir!). Sol/sağ bacak kabloları fiziksel ayrım için iki kanala dağılır.",
+        "> - **`UBEC 5V 3A` Yük Bütçesi:** `18× WS2812B-2020` LED parlaklığını **`≤ %30`** ile sınırla; böylece toplam 5V yükü güvenle **`< 2.0 A`** altında kalır.",
+        "> - **`I²C` Adres Haritası:** `TCA9548A (0x70)` kanal `0–4` → **`5× VL53L8CX (0x29)`**, **`MLX90640 (0x33)`** (`04_CH_TOP_LID` ön alnı), **`MPU6050 (0x68)`**, **`OV2640 (0x30)`** *(not: standart `ESP32-S3-DevKitC-1 N16R8` kartında DVP kamera soketi yoktur; `GPIO 33–37` Octal PSRAM'a ayrılıdır)*.",
+        "",
         "| Kablo Rengi | Hat Adı | Başlangıç | Geçtiği Gömülü Kanal | Bitiş Noktası |",
         "| :--- | :--- | :--- | :--- | :--- |",
-        "| 🔵 **Mavi** | `CH1-L` (UART-1) | `Bus Adapter UART-L` | `01_CH_LOWER` **Sol kanal (`CH1-L`)** | Sol bacak servoları |",
-        "| 🟡 **Sarı** | `CH2-R` (UART-2) | `Bus Adapter UART-R` | `01_CH_LOWER` **Sağ kanal (`CH2-R`)** | Sağ bacak servoları |",
-        "| 🔴 **Kırmızı/Siyah** | `12V + 5V Güç` | `LiPo XT60` → KCD1 Şalter | Arka güç tüneli → Alt kat yan | Direkt `12V → Bus Adapter` + `UBEC → 5V Kontrolcü` |",
-        "| 🟢 **Yeşil** | `I²C + Kam` | `02_VISOR_POD` (`ToF`, `MLX`) | Kartuş arkası merkez tünel | `TCA9548A` Çoklayıcı → Kontrolcü SDA/SCL |",
+        "| 🔵 **Mavi** | `CH1-L` (Paylaşılan UART — sol kol) | `Bus Adapter` 3-pin (paralel) | `01_CH_LOWER` **Sol kanal (`CH1-L`)** | Sol bacak servoları (`L1–L3`) |",
+        "| 🟡 **Sarı** | `CH2-R` (Paylaşılan UART — sağ kol) | `Bus Adapter` 3-pin (paralel) | `01_CH_LOWER` **Sağ kanal (`CH2-R`)** | Sağ bacak servoları (`R1–R3`) |",
+        "| 🔴 **Kırmızı/Siyah** | `12V + 5V Güç` | `LiPo XT60` → KCD1 Şalter | Arka güç tüneli → Alt kat yan | Direkt `12V → Bus Adapter` + `UBEC → 5V Kontrolcü (<2.0A)` |",
+        "| 🟢 **Yeşil** | `I²C + Kam` | `02_VISOR_POD` + `04_CH_TOP_LID` | Merkez tünel (`GPIO 8 SDA / 9 SCL`) | `TCA9548A (0x70)` ch0–4 → `5× VL53L8CX (0x29)`, `MLX90640 (0x33)`, `MPU6050 (0x68)`, `OV2640 (0x30)` |",
         "",
-        "1. **`03_BRAIN_SLED` Kartları (`M2.5×8 mm`):** Kontrolcü (`USB-C` ucu arka pencereye bakar!), `UBEC 5V`, `MPU-6050` ve `TCA9548A`'yı yalıtımlı kızağın üstüne tak ve kızağı raylara oturt.",
-        "2. **`03B_BUS_SHELF` Rafı:** `Waveshare Bus Servo Adapter (A)` (`28×37 mm` delikler) üzerine bağlanır (`TX-TX, RX-RX, GND`!).",
-        "3. **`02_VISOR_POD` Ön Kartuş:** Sensörleri yuvaya geçir, ön kırlangıç raydan aşağı sürüp kilitle.",
+        "1. **`03_BRAIN_SLED` Kartları (`M2` / `M2.5`):** Kontrolcü (`USB-C` arka uzatma kablosuyla arka pencereye bağlanır), `UBEC 5V`, `MPU-6050 (0x68)` ve `TCA9548A (0x70)` yalıtımlı kızağa takılır ve raylara oturtulur.",
+        "2. **`03B_BUS_SHELF` Rafı:** `Waveshare Bus Servo Adapter (A)` (`28×37 mm` delikler) üzerine `4× M2.5` ile bağlanır (`TX-TX, RX-RX, GND`, tek paylaşılan half-duplex UART!).",
+        "3. **`02_VISOR_POD` Ön Kartuş:** `2× VL53L8CX`, `OV2640`, `18× WS2812B-2020` ve `940 nm IR-pass` camı takıp ön kırlangıç raydan kilitle (**`MLX90640` `04_CH_TOP_LID` ön alnına takılır**).",
         "",
         "---",
         "",
@@ -575,27 +610,27 @@ def generate_manual_documents(
     step3_md: List[str] = []
     step3_html_items: List[str] = []
     if has_coxa:
-        step3_md.append("1. **Kök / Coxa (`06_COXA_BOT` + `07_COXA_TOP`):** `Passive_Horn_01`'i alt yuvaya oturt, kabloyu esneme cebinden geçir ve `2× M3` ile sık (**`0°` çentiklere dikkat!**).")
-        step3_md.append("2. **Üst Bacak / Femur (`08_FEMUR_L` + `09_FEMUR_R` + `10_FEMUR_SPINE_SNAP`):** Sağ kapaktaki `5.80 mm` somun ceplerine `M3` somunları bastır, `3× M3×40 mm` cıvatayla kilitle ve kablo çıtçıt kapağını tak.")
-        step3_md.append("3. **Alt Bacak & Pençe (`11_TIBIA_L` + `12_TIBIA_R` + `13_FOOT_TPU_CLAW`):** `Passive_Horn_01` üstünde `2× M3` ile kapat; TPU pençe botunu altıgen uca geçirip ucundan tek `M3×12` vidayla sabitle.")
-        step3_html_items.append("<li><b>Kök / Coxa:</b> Alt yuvaya <code>Passive_Horn_01</code> koy, kabloyu esneme halkası cebinden geçir ve <code>2× M3</code> ile kilitle.</li>")
+        step3_md.append("1. **Kök / Coxa (`06_COXA_BOT` + `07_COXA_TOP`):** `Passive_Horn_01`'i alt yuvaya oturt, kabloyu esneme cebinden geçir ve `2× M3×40 mm` + `M3` somun ile sık (**`0°` çentiklere dikkat!** `L1/R1` içe Yaw limiti `-10°`).")
+        step3_md.append("2. **Üst Bacak / Femur (`08_FEMUR_L` + `09_FEMUR_R` + `10_FEMUR_SPINE_SNAP`):** Sağ kapaktaki `5.80 mm` somun ceplerine `M3` somunları bastır, `3× M3×45 mm` cıvatayla kilitle ve kablo çıtçıt kapağını tak.")
+        step3_md.append("3. **Alt Bacak & Pençe (`11_TIBIA_L` + `12_TIBIA_R` + `13_FOOT_TPU_CLAW`):** `Passive_Horn_01` üstünde `2× M3×22 mm` + `M3` somun ile kapat; TPU pençe botunu altıgen uca geçirip ucundan tek `M3×16 mm` cıvata + `M3` somun ile sabitle.")
+        step3_html_items.append("<li><b>Kök / Coxa:</b> Alt yuvaya <code>Passive_Horn_01</code> koy, kabloyu esneme halkası cebinden geçir ve <code>2× M3×40 mm</code> + <code>M3</code> somun ile kilitle (<code>L1/R1</code> içe Yaw limiti <code>-10°</code>).</li>")
     else:
-        step3_md.append("1. **Üst Bacak / Femur (`08_FEMUR_L` + `09_FEMUR_R` + `10_FEMUR_SPINE_SNAP`):** Sağ kapaktaki `5.80 mm` somun ceplerine `M3` somunları bastır, `3× M3×40 mm` cıvatayla kilitle ve kablo çıtçıt kapağını tak.")
-        step3_md.append("2. **Alt Bacak & Pençe (`11_TIBIA_L` + `12_TIBIA_R` + `13_FOOT_TPU_CLAW`):** `Passive_Horn_01` üstünde `2× M3` ile kapat; TPU pençe botunu altıgen uca geçirip ucundan tek `M3×12` vidayla sabitle.")
+        step3_md.append("1. **Üst Bacak / Femur (`08_FEMUR_L` + `09_FEMUR_R` + `10_FEMUR_SPINE_SNAP`):** Sağ kapaktaki `5.80 mm` somun ceplerine `M3` somunları bastır, `3× M3×45 mm` cıvatayla kilitle ve kablo çıtçıt kapağını tak.")
+        step3_md.append("2. **Alt Bacak & Pençe (`11_TIBIA_L` + `12_TIBIA_R` + `13_FOOT_TPU_CLAW`):** `Passive_Horn_01` üstünde `2× M3×22 mm` + `M3` somun ile kapat; TPU pençe botunu altıgen uca geçirip ucundan tek `M3×16 mm` cıvata + `M3` somun ile sabitle.")
     step3_html_items.extend([
-        "<li><b>Üst Bacak / Femur:</b> Sağ kapaktaki <code>5.80 mm</code> somun ceplerine <code>M3</code> somunları bastır, <code>3× M3×40</code> ile sık ve kablo çıtçıt kapağını bas.</li>",
-        "<li><b>Alt Bacak &amp; Pençe:</b> İki yarım şaftı <code>Passive_Horn_01</code> üstünde <code>2× M3</code> ile kapat; TPU pençe botunu altıgen uca bastırıp tek <code>M3×12</code> ile kilitle.</li>",
+        "<li><b>Üst Bacak / Femur:</b> Sağ kapaktaki <code>5.80 mm</code> somun ceplerine <code>M3</code> somunları bastır, <code>3× M3×45 mm</code> ile sık ve kablo çıtçıt kapağını bas.</li>",
+        "<li><b>Alt Bacak &amp; Pençe:</b> İki yarım şaftı <code>Passive_Horn_01</code> üstünde <code>2× M3×22 mm</code> + <code>M3</code> somun ile kapat; TPU pençe botunu altıgen uca bastırıp tek <code>M3×16 mm</code> + <code>M3</code> somun ile kilitle.</li>",
     ])
     md_lines.extend(step3_md)
     md_lines += [
         "",
         "---",
         "",
-        "## 🧭 ADIM 4: Son Kontrol, Servo ID Haritası & Kapağı Kapat (`4× M3×10`)",
+        "## 🧭 ADIM 4: Son Kontrol, Servo ID Haritası & Kapağı Kapat (`4× M3×25`)",
         "",
         f"![Üstten Kablo ve Servo ID Haritası]({vtk_img('05_wiring_and_servo_id_map')})",
         "",
-        f"* **`04_CH_TOP_LID`:** `{lid_mat}` kapağı trapez hizalama dişleri üzerinden oturtup **`4× M3×10 mm`** vidayla kapat. Kod atarken kapağı açmana gerek kalmaz — arka **`USB-C`** penceresini kullan!",
+        f"* **`04_CH_TOP_LID`:** `{lid_mat}` kapağı trapez hizalama dişleri üzerinden oturtup **`4× M3×25 mm`** vidayla kapat (`01_CH_LOWER` köşelerindeki `4× M3` pirinç heat-set insert'lere girer). Kod atarken kapağı açmana gerek kalmaz — arka **`USB-C`** penceresini kullan!",
         "",
     ]
     if servo_rows_md:
@@ -742,8 +777,8 @@ def generate_manual_documents(
     <h2>🔩 Adım 1 — M3 Somunları Bastır &amp; Gövde Servo Yerleşimi</h2>
     {html_gallery(vtk_img('02_chassis_electronics_wiring'), lego_imgs.get('chassis', ''))}
     <ul>
-      <li><b>Servo Ön Hazırlığı:</b> Tüm servolara ID atayıp hepsini <code>2048 (0°)</code> orta konuma getirin.</li>
-      <li><b>Havyasız Somun:</b> <code>01_CH_LOWER</code> üst köşelerindeki <code>5.80 mm</code> yuvalara elinizle <code>M3</code> altıgen somunları bastırın.</li>
+      <li><b>Servo Ön Hazırlığı:</b> Tüm servolara ID atayıp hepsini <code>2048 (0°)</code> orta konuma getirin. <code>L1/R1</code> içe Yaw mekanik limiti <code>-10°</code>'dir.</li>
+      <li><b>Hibrit Bağlantı (Insert + Somun):</b> Gövde, vizör, kızak ve raf yuvalarındaki <code>29×</code> pirinç heat-set insert'ü (<code>4× M3 + 25× M2.5</code>) havya ile takın; bacak ve ayak ucundaki <code>5.80 mm</code> ceplere <code>DIN 934 M3</code> somunları bastırın (toplam <code>48×</code>: 42 bacak + 6 ayak ucu).</li>
       <li><b>Kablo Koridoru:</b> Fiş çıkışları iç kablo koridoruna bakacak şekilde oturtun.</li>
     </ul>
   </div>
@@ -751,11 +786,17 @@ def generate_manual_documents(
   <div class="card">
     <h2>🔌 Adım 2 — Renkli Kablolar, Kızak &amp; Tak-Çıkar Ön Sensör Podu</h2>
     {html_gallery(vtk_img('03_visor_and_brain_sled'))}
+    <div class="warn">
+      <b>Elektrik / I²C Mimarisi:</b>
+      <code>Waveshare Bus Servo Adapter (A)</code> iki 3-pin çıkışı <b>paralel bağlı tek paylaşılan half-duplex UART hattıdır</b> (bağımsız <code>UART1</code>/<code>UART2</code> değil).
+      <b>I²C Haritası:</b> <code>TCA9548A (0x70)</code> ch0–4 → <code>5× VL53L8CX (0x29)</code>, <code>MLX90640 (0x33)</code> (<code>04_CH_TOP_LID</code> ön alnı), <code>MPU6050 (0x68)</code>, <code>OV2640 (0x30)</code> (standart DevKitC-1'de DVP yok).
+      <b>UBEC 5V 3A:</b> <code>18× WS2812B-2020</code> parlaklık <b>≤ %30</b> (toplam 5V yükü <b>&lt; 2.0 A</b>).
+    </div>
     <ul>
-      <li><b>Alt Pil:</b> LiPo pil tabana Velcro ile bağlanır, XT60 arkadaki <code>KCD1</code> güç şalterine gider.</li>
-      <li><b><code>03_BRAIN_SLED</code> (Yalıtım Kalkanı):</b> Üstüne kontrolcü (USB-C arkaya bakar), <code>UBEC 5V</code>, <code>MPU-6050</code> ve <code>TCA9548A</code> <code>M2.5×8 mm</code> ile vidalanır.</li>
-      <li><b><code>03B_BUS_SHELF</code>:</b> <code>{adapter_label}</code> üst rafta durur.</li>
-      <li><b><code>02_VISOR_POD</code>:</b> ToF ve kamera sensörleri kartuşa takılıp öndeki raydan aşağı sürülerek kilitlenir.</li>
+      <li><b>Alt Pil:</b> <code>3S 1500mAh ≥25C–35C</code> LiPo tabana <code>2× Velcro</code> kayışla bağlanır, XT60 arkadaki <code>KCD1</code> güç şalterine gider.</li>
+      <li><b><code>03_BRAIN_SLED</code> (Yalıtım Kalkanı):</b> Üstüne kontrolcü (USB-C arka uzatma kablosuyla arkaya bakar), <code>UBEC 5V</code>, <code>MPU-6050 (0x68)</code> ve <code>TCA9548A (0x70)</code> <code>M2/M2.5</code> ile vidalanır.</li>
+      <li><b><code>03B_BUS_SHELF</code>:</b> <code>{adapter_label}</code> üst rafta durur (<code>4× M2.5</code>).</li>
+      <li><b><code>02_VISOR_POD</code>:</b> <code>2× VL53L8CX</code>, <code>OV2640</code>, <code>18× WS2812B-2020</code> ve <code>940 nm IR-pass</code> cam kartuşa takılıp öndeki raydan aşağı sürülerek kilitlenir (<code>MLX90640</code> üst kapak ön alnındadır).</li>
     </ul>
   </div>
 
@@ -770,7 +811,7 @@ def generate_manual_documents(
   <div class="card">
     <h2>🧭 Adım 4 — Üstten Kablo Haritası, Servo ID &amp; Kapağı Kapat</h2>
     {html_gallery(vtk_img('05_wiring_and_servo_id_map'))}
-    <p><b>Son Adım:</b> <code>{lid_mat}</code> <code>04_CH_TOP_LID</code> kapağını kapatıp <code>4× M3×10 mm</code> vidayı sık. Kod güncellerken kapağı açma — arkadaki <b>USB-C</b> penceresini kullan!</p>
+    <p><b>Son Adım:</b> <code>{lid_mat}</code> <code>04_CH_TOP_LID</code> kapağını kapatıp <code>4× M3×25 mm</code> vidayı sık. Kod güncellerken kapağı açma — arkadaki <b>USB-C</b> penceresini kullan!</p>
     {('<table><thead><tr><th>Eklem</th><th>ID</th><th>Bus</th><th>Aktüatör</th><th>Zero</th><th>Yön</th><th>Limit (rad)</th></tr></thead><tbody>' + servo_rows_html + '</tbody></table>') if servo_rows_html else ''}
   </div>
 

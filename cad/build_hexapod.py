@@ -51,15 +51,20 @@ PALETTE: Dict[str, Tuple[Tuple[float, float, float], float, float]] = {
     "carbon": ((0.09, 0.10, 0.12), 0.06, 0.72),
     "titanium": ((0.50, 0.55, 0.62), 0.65, 0.30),
     "chrome": ((0.86, 0.89, 0.93), 0.85, 0.20),
-    "gold": ((0.86, 0.64, 0.22), 0.72, 0.28),
+    "stainless": ((0.80, 0.83, 0.87), 0.88, 0.24),
+    "brass": ((0.88, 0.66, 0.22), 0.84, 0.36),
+    "gold": ((0.133, 0.153, 0.188), 0.58, 0.38),
     "servo_dark": ((0.10, 0.11, 0.13), 0.08, 0.50),
     "tpu": ((0.06, 0.065, 0.075), 0.02, 0.88),
+    "heatshrink_black": ((0.05, 0.055, 0.065), 0.02, 0.58),
     "cyan": ((0.06, 0.70, 0.84), 0.12, 0.18),
     "amber": ((0.98, 0.56, 0.06), 0.25, 0.15),
     "dark_glass": ((0.015, 0.02, 0.03), 0.08, 0.05),
     "smoked_glass": ((0.065, 0.085, 0.115), 0.38, 0.06),
     "lipo_blue": ((0.14, 0.32, 0.62), 0.14, 0.42),
     "pcb_green": ((0.09, 0.44, 0.24), 0.20, 0.38),
+    "pcb_blue": ((0.08, 0.24, 0.54), 0.18, 0.36),
+    "term_green": ((0.12, 0.60, 0.26), 0.04, 0.42),
     "pcb_black": ((0.08, 0.10, 0.11), 0.16, 0.42),
     "pcb_purple": ((0.38, 0.16, 0.54), 0.18, 0.36),
     "pcb_red": ((0.68, 0.12, 0.14), 0.18, 0.36),
@@ -137,7 +142,19 @@ def assemble_hexapod(
     add_torso("titanium_lower_trim", chassis["titanium_lower_trim"], "titanium", extra_x=pod_lift_x)
     add_torso("titanium_lid_trim", chassis["titanium_lid_trim"], "titanium", extra_z=explode_top_z)
     add_torso("chrome_lower_trim", chassis["chrome_lower_trim"], "chrome", extra_x=pod_lift_x)
-    add_torso("chrome_lid_fasteners", chassis["chrome_lid_fasteners"], "chrome", extra_z=bolt_lift)
+    add_torso("chrome_lid_fasteners", chassis["chrome_lid_fasteners"], "stainless", extra_z=bolt_lift)
+    if "brass_inserts_lower" in chassis:
+        add_torso("brass_inserts_lower", chassis["brass_inserts_lower"], "brass")
+    if "brass_inserts_visor" in chassis:
+        add_torso("brass_inserts_visor", chassis["brass_inserts_visor"], "brass", extra_x=pod_lift_x)
+    if "brass_inserts_tray" in chassis:
+        add_torso("brass_inserts_tray", chassis["brass_inserts_tray"], "brass", extra_z=tray_lift)
+    if "brass_inserts_shelf" in chassis:
+        add_torso("brass_inserts_shelf", chassis["brass_inserts_shelf"], "brass", extra_z=shelf_lift)
+    if "fasteners_tray" in chassis:
+        add_torso("fasteners_tray", chassis["fasteners_tray"], "stainless", extra_z=tray_lift + (6.0 if explode_top_z > 0.0 else 0.0))
+    if "fasteners_shelf" in chassis:
+        add_torso("fasteners_shelf", chassis["fasteners_shelf"], "stainless", extra_z=shelf_lift + (6.0 if explode_top_z > 0.0 else 0.0))
     add_torso("gold_lower_trim", chassis["gold_lower_trim"], "gold")
     if "gold_visor_trim" in chassis:
         add_torso("gold_visor_trim", chassis["gold_visor_trim"], "gold", extra_x=pod_lift_x)
@@ -166,7 +183,7 @@ def assemble_hexapod(
         lift_map = {
             "lipo": (0.0, 0.0),
             "pcb": (pcb_lift, 0.0),
-            "shelf": (shelf_lift + 2.0, 0.0),
+            "shelf": (shelf_lift + (2.0 if explode_top_z > 0.0 else 0.0), 0.0),
             "visor": (0.0, pod_lift_x),
             "lid": (explode_top_z, 0.0),
             "lower": (0.0, 0.0),
@@ -181,10 +198,14 @@ def assemble_hexapod(
     for k, sh in electronics.items():
         if k in ("lipo_3s", "brain_pcb", "_visual_layers"):
             continue
-        if vis_layers and k in ("ubec_5v", "imu_mpu6050", "tca9548a_mux", "waveshare_bus_adapter", "tof_front_l", "tof_front_r"):
+        if vis_layers and k in (
+            "ubec_5v", "imu_mpu6050", "tca9548a_mux", "waveshare_bus_adapter",
+            "tof_front_l", "tof_front_r", "cam_ov2640", "cam_rgb_wide", "cam_mlx90640",
+            "tof_side_l", "tof_side_r",
+        ):
             continue
         if "bus_adapter" in k:
-            mat, ez, ex = "pcb_green", shelf_lift + 2.0, 0.0
+            mat, ez, ex = "pcb_green", shelf_lift + (2.0 if explode_top_z > 0.0 else 0.0), 0.0
         elif "cooler" in k:
             mat, ez, ex = "chrome", pcb_lift, 0.0
         elif "ubec" in k:
@@ -399,7 +420,7 @@ def export_bundle(bundle: AssemblyBundle) -> Dict[str, object]:
     mults = {
         "00_TEST_COUPON": 0,
         "01_CH_LOWER": 1, "02_VISOR_POD": 1, "03_BRAIN_SLED": 1, "03B_BUS_SHELF": 1,
-        "04_CH_TOP_LID": 1, "05_SKID_RAILS": 1,
+        "04_CH_TOP_LID": 1, "05_SKID_RAILS": 1, "14_LIPO_SNAP_DOOR": 1,
         "06_COXA_BOT": 6, "07_COXA_TOP": 6,
         "08_FEMUR_L": 6, "09_FEMUR_R": 6, "10_FEMUR_SPINE_SNAP": 6,
         "11_TIBIA_L": 6, "12_TIBIA_R": 6, "13_FOOT_TPU_CLAW": 6,
@@ -437,6 +458,7 @@ def export_bundle(bundle: AssemblyBundle) -> Dict[str, object]:
             ("02_VISOR_POD", pp["02_VISOR_POD"], 1),
             ("03_BRAIN_SLED", pp["03_BRAIN_SLED"], 1),
             ("03B_BUS_SHELF", pp["03B_BUS_SHELF"], 1),
+            ("14_LIPO_SNAP_DOOR", pp["14_LIPO_SNAP_DOOR"], 1),
         ], 1),
         ("Plate_03_1x_Bacak_Seti", [
             ("06_COXA_BOT", pp["06_COXA_BOT"], 1),
@@ -478,7 +500,9 @@ def export_bundle(bundle: AssemblyBundle) -> Dict[str, object]:
     tmp_stl = out_dir / "_tmp_export.stl"
     pbr_cache: Dict[str, PBRMaterial] = {}
     for idx, (gname, sh, mat_key) in enumerate(bundle.groups):
-        bd.export_stl(sh, str(tmp_stl))
+        tol = 0.14 if (gname.startswith("wire_") or mat_key in ("gold", "brass", "stainless")) else 0.08
+        ang_tol = 0.45 if gname.startswith("wire_") else 0.25
+        bd.export_stl(sh, str(tmp_stl), tolerance=tol, angular_tolerance=ang_tol)
         rd = vtk.vtkSTLReader()
         rd.SetFileName(str(tmp_stl))
         nm = vtk.vtkPolyDataNormals()
@@ -594,7 +618,9 @@ def _render_vtk_scene(
 
     tmp_stl = out_png.parent / "_tmp_vtk.stl"
     for gname, sh, mat_key in groups:
-        bd.export_stl(sh, str(tmp_stl))
+        tol = 0.14 if (gname.startswith("wire_") or mat_key in ("gold", "brass", "stainless")) else 0.08
+        ang_tol = 0.45 if gname.startswith("wire_") else 0.25
+        bd.export_stl(sh, str(tmp_stl), tolerance=tol, angular_tolerance=ang_tol)
         rd = vtk.vtkSTLReader()
         rd.SetFileName(str(tmp_stl))
         rd.Update()

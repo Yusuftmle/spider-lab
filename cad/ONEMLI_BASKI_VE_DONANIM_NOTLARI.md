@@ -30,9 +30,9 @@
 2. **Z-Ekseni Plastik Pim Yasağı:** Katman arası çekmeye dayanamayıp kırılan dikey `+Z` plastik pimler kullanılmaz; yerine geniş **`45°` trapez kilit dişi + `M3` cıvata ekseni** uygulanır.
 3. **Fil Ayağı (*Elephant's Foot*) Pahı:** Tüm `Z = 0` temas tabanlarında **`0.45 mm × 45°` pah** vardır (yuvarlak *fillet* kullanılmaz); baskı kırlangıçları kazımadan geçer.
 4. **Yatay Deliklerde `45°` Damla (*Teardrop*):** Baskı tablasına paralel açılan deliklerin üstü sarkıp ovalleşmesin diye tepe açısı `45°` damla profillidir.
-5. **Havyasız Hibrit `M3` Bağlantısı:**
-   * **DIN 934 `M3` Altıgen Somun Cebi:** Düz kenarlar arası **`5.80 mm`** (`5.50 mm + 0.30 mm` FDM büzülme payı) × `2.70 mm` derinlik.
-   * **Alternatif Heat-Set Insert:** Aynı eksende **`Ø4.20 × 5.50 mm`** pirinç burç uyumu.
+5. **Hibrit `M3` Somun + Pirinç Insert Bağlantısı (havya gerekir!):**
+   * **DIN 934 `M3` Altıgen Somun Cebi (`52×`):** Düz kenarlar arası **`5.80 mm`** (`5.50 mm + 0.30 mm` FDM büzülme payı) × `2.70 mm` derinlik (bacak ve `6×` ayak ucu somunu dahil).
+   * **Pirinç Heat-Set Insert (`29×` — havya gerekir):** Gövde (`4× M3` üst kapak, `12× M2.5` yaw, `4× M2.5` kızak), vizör (`2× M2.5`), kızak rafı (`3× M2.5`) ve `Waveshare` (`4× M2.5`) yuvalarında **`Ø4.20 × 5.50 mm`** (`M3×5×4`) ve **`Ø3.50 mm`** (`M2.5×4×3.5`) pirinç burç kullanılır.
    * Tüm burç çevre duvarları **`>= 2.4 mm`**.
 6. **Isı, Kısa Devre, Sıfırlama & Acil Kapatma:**
    * `STS3215` yuvalarında **soğutma hava yarıkları**.
@@ -49,6 +49,23 @@
 * **`ESP32-S3-DevKitC-1 N16R8` (`YD-ESP32-S3`):** Gerçek boy `62.74 × 25.4 mm` / klon `57.2–63 × 28 mm` → Kızak yuvası **`70.0 × 30.0 × 12.0 mm`**.
 * **`Waveshare Bus Servo Adapter (A)`:** `42.0 × 33.0 × 10.0 mm` (`M2.5` delikleri `37 × 28 mm`) — `Yaw` üstü rafta.
 * **`UBEC 5V 3A` (`26×21×8`), `TCA9548A` (`31×18×4`), `MPU-6050 GY-521` (`21×16×4`)**.
-* **`2× VL53L5CX/L8CX` (`20×24 mm` uyumlu cep)**, **`MLX90640` (`29×19 mm` uyumlu cep)**, **`OV2640 / ESP32-CAM`** (Pi MIPI-CSI kamerası ESP32-S3'e uymaz).
-* **`3S 1500mAh LiPo XT60`:** `68–76 × 33–35 × 21–29 mm` → Pil cebi **`90 × 36 × 26 mm`** (+ üst raf altı boşluk).
+* **`5× VL53L8CX` (`2×` ön vizör + `2×` yan + `1×` tavan, `20×24 mm` uyumlu cep)**, **`MLX90640` (`04_CH_TOP_LID` ön alnında — `02_VISOR_POD` içinde değil!, `29×19 mm` cep)**, **`OV2640` (`02_VISOR_POD` merkez; uyarı: standart `ESP32-S3-DevKitC-1 N16R8`'de DVP soketi yoktur, `GPIO 33–37` Octal PSRAM'a ayrılıdır)**.
+* **`3S 1500mAh ≥25C–35C LiPo XT60`:** `68–76 × 33–35 × 21–29 mm` → Pil cebi **`90 × 36 × 26 mm`** (`2× Velcro` pil kayışı ile sabitlenir).
+* **Düzeltilmiş Bağlantı & Tamamlayıcı BOM:**
+  * `M3×10`: **`4×`** (üst kapak) · `M3×40`: **`12×`** (Coxa) · `M3×45`: **`18×`** (Femur) · `M3×22`: **`12×`** (Tibia) · `M3×16`: **`6×`** (ayak ucu eksenel)
+  * `DIN 934 M3` somun: **`52×`** (`6×` ayak ucu dahil) · `M2.5`: **`97×`** (`72` horn + `25` insert) · `M2`: **`12×`** (`2` ESP32, `4` UBEC, `2` IMU, `2` Mux, `2` USB-C flanş)
+  * Pirinç heat-set insert: **`29×`** (`4× M3` + `25× M2.5`) · **`18× WS2812B-2020`** LED · **`1× 940 nm IR-pass` akrilik (`f1_front_glass`)** · **`1× USB-C` panel uzatma** · **`1× TPU` conta** · **`2× Velcro` pil kayışı**.
+
+---
+
+## 4. Elektrik, Paylaşılan UART & I²C Mimarisi
+
+* **`Waveshare Bus Servo Adapter (A)`:** İki adet 3-pin servo çıkışı **paralel bağlı tek paylaşılan half-duplex UART hattıdır** (bağımsız `UART1` / `UART2` değildir!). `L1–L3` ve `R1–R3` aynı hatta olduğundan tüm `18` servonun ID'si benzersiz olmalıdır.
+* **`I²C` Adres Haritası (`GPIO 8 SDA / GPIO 9 SCL`):**
+  * **`TCA9548A (0x70)`** kanal **`0–4`** → **`5× VL53L8CX (0x29)`**
+  * **`MLX90640 (0x33)`** (`04_CH_TOP_LID` ön alnı)
+  * **`MPU6050 (0x68)`** (`03_BRAIN_SLED`)
+  * **`OV2640 (0x30)`** (SCCB/I²C — `02_VISOR_POD` merkez; standart `DevKitC-1 N16R8`'de DVP soketi yoktur)
+* **`UBEC 5V 3A` Yük Bütçesi:** `18× WS2812B-2020` LED parlaklığını **`≤ %30`** ile sınırlayın; böylece toplam 5V yükü güvenle **`< 2.0 A`** altında kalır.
+* **Mekanik Yaw Limiti:** `L1/R1` içe Yaw hareketi **`-10°`** ile sınırlandırılmalıdır (`02_VISOR_POD`'a çarpmaması için).
 * **Türkiye 2026 Gümrük & Alım Stratejisi:** `7 Ocak 2026` Resmî Gazete kararıyla `30 Euro` yurtdışı bireysel muafiyeti kaldırıldığından AliExpress/Çin siparişlerinde `%60` vergi + ithalat prosedürü doğar; parçaları TR içi tedarikçilerden (`Direnc.net`, `Robot Sepeti`, `Robocombo`, `Robotistan`, `Motorobit`, `f1depo`; `VL53L5CX/L8CX` için `e-komponent`, `Kompent`, `Mouser/RS TR`) almak ve önce **`3 × ST3215` + `ESP32-S3` (1 bacak testi)** ile başlayıp doğrulamadan 15 servo daha almamak önerilir.

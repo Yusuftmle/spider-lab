@@ -1,21 +1,30 @@
 category,item,qty,spec,source
-Filament,"Düz PETG (Karbonsuz) (Gövde, Kapak, Bacaklar)",615.9 g,"0.4mm nozul, 4-5 duvar, %35 Gyroid, PLA YASAK",Plate_00..03
-Filament,TPU 95A (Ayak & Alt Kızaklar),10.8 g,"0.4mm nozul, esnek taban",Plate_04
+Filament,"Düz PETG (Karbonsuz) (Gövde, Kapak, Bacaklar)",601.8 g,"0.4mm nozul, 4-5 duvar, %35 Gyroid, PLA YASAK",Plate_00..03
+Filament,TPU 95A (Ayak & Alt Kızaklar),12.4 g,"0.4mm nozul, esnek taban",Plate_04
 Aktüatör,Feetech/Waveshare STS3215 12V 30kg.cm,18,"0-4095 tick, sıfır=2048",Her bacak eklemleri
 Mekanik,Passive_Horn_01 Karşı Yatak Diski,12,Ø20.0 × 3.1 mm,Yaw & Knee karşı duvar
-Bağlantı,M3×10 mm İmbus Cıvata,28,Üst kapak + bacak birleşimi,04_CH_TOP_LID / Bacaklar
-Bağlantı,M3×40 mm İmbus Cıvata,18,Femur/Üst bacak çift kapak kilidi,08_FEMUR_L + 09_FEMUR_R
-Bağlantı,M3×12 mm İmbus Cıvata,6,Ayak ucu eksenel kilit,13_FOOT_TPU_CLAW
-Bağlantı,DIN 934 M3 Altıgen Somun,46,5.80 mm havyasız basma cebi,Tüm somun cepleri
-Bağlantı,M2.5×8 mm Vida,84,Servo horn + kart kuleleri,Horn & 03_BRAIN_SLED
-Elektronik,ESP32-S3-DevKitC-1 N16R8 (YD-ESP32-S3),1,Ana beyin kontrolcü,03_BRAIN_SLED
-Elektronik,Waveshare Bus Servo Adapter (A),1,Çift UART seri servo sürücü,03B_BUS_SHELF
-Güç,3S 1500mAh LiPo XT60,1,Ana batarya paketi,01_CH_LOWER pil cebi
+Bağlantı,M3×25 mm İmbus Cıvata,4,Üst kapak kilidi (4× M3 pirinç insert),04_CH_TOP_LID
+Bağlantı,M3×40 mm İmbus Cıvata,12,Coxa çift kapak kilidi,06_COXA_BOT + 07_COXA_TOP
+Bağlantı,M3×45 mm İmbus Cıvata,18,Femur/Üst bacak çift kapak kilidi,08_FEMUR_L + 09_FEMUR_R
+Bağlantı,M3×22 mm İmbus Cıvata,12,Tibia/Alt bacak çift kapak kilidi,11_TIBIA_L + 12_TIBIA_R
+Bağlantı,M3×16 mm İmbus Cıvata,6,Ayak ucu eksenel kilit (somunlu),13_FOOT_TPU_CLAW
+Bağlantı,DIN 934 M3 Altıgen Somun,48,5.80 mm basma cebi (42 bacak + 6 ayak ucu),Bacak ve ayak ucu cepleri
+Bağlantı,M2.5 Vida (Horn + Insert),97,72× aktif horn + 3× M2.5×12 raf + 22× gövde/kızak/vizör/Waveshare,"Horn, 01_CH_LOWER, 02_VISOR_POD, 03/03B"
+Bağlantı,M2 Vida,12,"ESP32 (2), UBEC (4), IMU (2), Mux (2), USB-C (2)",03_BRAIN_SLED & arka USB-C flanş
+Bağlantı,Pirinç Heat-Set Insert (M3 & M2.5),29,4× M3×5×4 + 25× M2.5×4×3.5 (havya gerekir),"01_CH_LOWER, 02_VISOR_POD, 03_BRAIN_SLED, 03B_BUS_SHELF"
+Elektronik,ESP32-S3-DevKitC-1 N16R8 (YD-ESP32-S3),1,Ana beyin (standart DevKitC-1 N16R8'de DVP yok),03_BRAIN_SLED
+Elektronik,Waveshare Bus Servo Adapter (A),1,1 paylaşılan half-duplex UART (2× 3-pin paralel),03B_BUS_SHELF
+Güç,3S 1500mAh LiPo XT60 (≥25C–35C),1,3S 1500mAh ≥25C–35C ana batarya paketi,01_CH_LOWER pil cebi
+Güç,Velcro Pil Kayışı,2,3S LiPo titreşimsiz sabitleme,01_CH_LOWER pil cebi
 Güç,KCD1 Harici Güç Anahtarı (19×13 mm),1,Acil dıştan kapatma,01_CH_LOWER arka duvar
 Güç,XT60 Konnektör + Kablo Çifti,1,12V ana güç hattı,Arka XT60 tüneli
-Sensör/Güç,ST VL53L8CX 8x8 ToF,2,I2C / SPI,02_VISOR_POD / Kızak
-Sensör/Güç,GY-521 MPU-6050 6-DOF IMU,1,I2C / SPI,02_VISOR_POD / Kızak
-Sensör/Güç,TCA9548A 8-Kanal I2C Çoklayıcı,1,I2C / SPI,02_VISOR_POD / Kızak
-Sensör/Güç,UBEC 5V 3A Step-Down Regülatör,1,I2C / SPI,02_VISOR_POD / Kızak
-Sensör/Güç,MLX90640 32x24 Termal Kamera,1,I2C / SPI,02_VISOR_POD / Kızak
-Sensör/Güç,OV2640 / ESP32-CAM DVP/SPI Kamera,1,I2C / SPI,02_VISOR_POD / Kızak
+Optik/LED,WS2812B-2020 Adreslenebilir LED,18,"5V, parlaklık ≤ %30 (UBEC toplam < 2.0 A)",02_VISOR_POD ön şerit
+Optik/LED,940 nm IR-Pass Akrilik Cam (f1_front_glass),1,VL53L8CX lazer geçişine uygun koyu cam,02_VISOR_POD ön pencere
+Kablo/Conta,USB-C Panel Uzatma Kablosu,1,Arka erişim → ESP32-S3 UART portu,01_CH_LOWER arka duvar
+Kablo/Conta,TPU Conta / Sızdırmazlık Şeridi,1,USB-C / şasi kenar contası,01_CH_LOWER / arka port
+Sensör/Güç,ST VL53L8CX 8x8 ToF,5,i2c_mux (0x29 @ TCA9548A 0x70 ch0–4),"02_VISOR_POD (2× ön) + 04_CH_TOP_LID (2× yan, 1× tavan)"
+Sensör/Güç,GY-521 MPU-6050 6-DOF IMU,1,i2c_main (0x68),03_BRAIN_SLED
+Sensör/Güç,TCA9548A 8-Kanal I2C Çoklayıcı,1,"i2c_main (0x70, 8-kanal mux)",03_BRAIN_SLED
+Sensör/Güç,UBEC 5V 3A Step-Down Regülatör,1,"5V ray (yük ≤ 2.0 A, LED ≤ %30)",03_BRAIN_SLED
+Sensör/Güç,MLX90640 32x24 Termal Kamera,1,i2c_mux/main (0x33),04_CH_TOP_LID ön alnı (vizör içinde değil)
+Sensör/Güç,OV2640 / ESP32-CAM DVP/SPI Kamera,1,i2c SCCB (0x30) / DVP,02_VISOR_POD merkez
